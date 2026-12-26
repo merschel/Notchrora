@@ -907,8 +907,10 @@ final class LipMorphView: NSView {
             return
         }
         let t = LipSpot.motionDuration
+        // Beim Abbruch mitten im Schließen ist die Lippe noch nicht zu sehen; stünde sie hier trotzdem auf, blitzte sie durch die Tönung.
+        let standing: CGFloat = apart && (lip.layer?.presentation()?.opacity ?? Float(lip.alphaValue)) > 0.5 ? 1 : asleep
         move(t)
-        if on { hold(glass, 1, t, then: 1); hold(lip, apart ? 1 : 0, Self.early, then: asleep); fade(glyph, 0, 0.06); fade(card, 1, 0.22, after: 0.16) }
+        if on { hold(glass, 1, t, then: 1); hold(lip, standing, Self.early, then: asleep); fade(glyph, 0, 0.06); fade(card, 1, 0.22, after: 0.16) }
         else { hold(glass, 1, t - Self.early, then: asleep); hold(lip, asleep, t - Self.early, then: 1); fade(glyph, 1, 0.15, after: 0.2); fade(card, 0, 0.09) }
         CATransaction.flush()        // erst die Bewegung losschicken, dann das Menü aufbauen
         if on { DispatchQueue.main.async { [weak self] in if self?.open == true { self?.mount.on = true } } }
