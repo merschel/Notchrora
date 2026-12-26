@@ -2189,7 +2189,7 @@ struct ClaudeTile: View {
             VStack(alignment: .leading, spacing: 4) {
                 HStack(spacing: 8) {
                     Text(s.project).font(Theme.font(TypeScale.body, .semibold)).foregroundStyle(Theme.text).lineLimit(1)
-                    Text(sentence(s)).font(Theme.font(TypeScale.small)).foregroundStyle(waiting ? Theme.accent : Theme.muted).lineLimit(1)
+                    Text(sentence(s)).font(Theme.font(TypeScale.small)).foregroundStyle(waiting ? Theme.gold : Theme.muted).lineLimit(1)
                 }
                 if !second.isEmpty {
                     Text(second).font(Theme.font(TypeScale.small)).foregroundStyle(Theme.faint).lineLimit(1).truncationMode(.tail)
@@ -2243,42 +2243,38 @@ struct ClaudeTile: View {
         }
     }
 
-    /// Große Szene: Leuchtfeuer links, rechts Projekt + Satz, darunter was gerade läuft.
+    /// Große Szene: links der Ring in seiner Linse, bündig am Innenrand der Karte; rechts drei Zeilen, mittig zum Ring:
+    /// Projekt und Satz, was gerade läuft, Schritt und Rahmendaten. Die Planschritte zeigt der Ring selbst.
     private func scene(_ s: ClaudeSession) -> some View {
-        sceneRow(s, ring: true)
-    }
-
-    private func sceneRow(_ s: ClaudeSession, ring: Bool) -> some View {
-        HStack(alignment: .center, spacing: 16) {
-            if ring { Mascot(size: 54, state: s.status == .working ? .working : s.status == .waiting ? .waiting : .idle, plan: Mascot.plan(s)) }
-            VStack(alignment: .leading, spacing: 8) {
-                HStack(spacing: 8) {
-                    Dot(color: s.status == .done ? Theme.faint : Theme.accent, pulsing: s.status != .done).id("\(s.id)-\(s.status)")
-                    Text(s.project).font(Theme.font(TypeScale.body, .semibold)).foregroundStyle(Theme.text).lineLimit(1)
-                    Text(sentence(s)).font(Theme.font(TypeScale.small)).foregroundStyle(Theme.muted).lineLimit(1)
-                }
-                let chip = s.status == .waiting ? s.message : s.status == .working ? s.detail : ""
-                if !chip.isEmpty {
-                    Text(chip).font(Theme.font(TypeScale.small)).foregroundStyle(Theme.soft)
-                        .lineLimit(1).truncationMode(.tail)
-                        .padding(.horizontal, 12).padding(.vertical, 8)
-                        .background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(Theme.raised))
-                }
-                Text(meta(s)).font(Theme.font(TypeScale.small)).monospacedDigit().foregroundStyle(Theme.faint).lineLimit(1)
-                // Mit Plan ein Abschnitt je Schritt; der Ring links schließt sich im selben Takt.
-                if s.status == .working, s.planTotal > 1 {
-                    PlanTrack(done: s.planDone, total: s.planTotal, thickness: 4).frame(width: 300)
+        let now = s.status == .waiting ? s.message : s.status == .working ? s.detail : ""
+        let step = s.status == .working && s.planTotal > 0 ? "Schritt \(min(s.planDone + 1, s.planTotal)) von \(s.planTotal)" : ""
+        let rest = Text((step.isEmpty ? "" : " · ") + meta(s)).font(Theme.font(TypeScale.small)).foregroundStyle(Theme.faint)
+        var lines = [AnyView(HStack(alignment: .firstTextBaseline, spacing: 8) {
+            Text(s.project).font(Theme.font(TypeScale.body, .semibold)).foregroundStyle(Theme.text)
+            Text(sentence(s)).font(Theme.font(TypeScale.small)).foregroundStyle(Theme.muted)
+        })]
+        if !now.isEmpty { lines.append(AnyView(Text(now).font(Theme.font(TypeScale.body)).foregroundStyle(Color.white.opacity(0.92)))) }
+        lines.append(AnyView(Text("\(Text(step).font(Theme.font(TypeScale.small, .medium)).foregroundStyle(Theme.soft))\(rest)").monospacedDigit()))
+        return HStack(alignment: .center, spacing: 22) {
+            LensRing(state: s.status == .working ? .working : s.status == .waiting ? .waiting : .idle, plan: Mascot.plan(s))
+            // Grundlinien im festen Abstand, auch bei verschieden großer Schrift.
+            ZStack(alignment: Alignment(horizontal: .leading, vertical: .firstTextBaseline)) {
+                ForEach(lines.indices, id: \.self) { i in
+                    lines[i].lineLimit(1).truncationMode(.tail).offset(y: Self.lineStep * (CGFloat(i) - CGFloat(lines.count - 1) / 2))
                 }
             }
-            Spacer(minLength: 0)
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
         .contentShape(Rectangle())
     }
 
     private func meta(_ s: ClaudeSession) -> String {
+        // So hoch wie die Szene mit Feld und Planleiste war: Die Karte ist mit und ohne den neuen Aufbau gleich hoch.
+        .frame(minHeight: now.isEmpty ? nil : s.status == .working && s.planTotal > 1 ? 89 : 77)
         var parts: [String] = []
         if !s.model.isEmpty { parts.append(s.model) }
-        if s.planTotal > 0, s.status != .done { parts.append("Schritt \(min(s.planDone + 1, s.planTotal)) von \(s.planTotal)") }
+    /// Abstand der Grundlinien in der großen Szene.
+    private static let lineStep: CGFloat = 21
         if let c = s.contextPercent { parts.append("Kontext \(c) %") }
         parts.append(Fmt.ago(s.updated, now: model.now))
         return parts.joined(separator: " · ")
@@ -2291,7 +2287,7 @@ struct ClaudeTile: View {
                    spoken: s.status == .working && !s.detail.isEmpty)
             Text(s.project).font(Theme.font(TypeScale.body, .medium)).foregroundStyle(Theme.text).lineLimit(1)
             Text(s.status == .working && !s.detail.isEmpty ? s.detail : sentence(s))
-                .font(Theme.font(TypeScale.small)).foregroundStyle(s.status == .waiting ? Theme.accent : Theme.muted).lineLimit(1)
+                .font(Theme.font(TypeScale.small)).foregroundStyle(s.status == .waiting ? Theme.gold : Theme.muted).lineLimit(1)
             Spacer(minLength: 6)
             // Bei arbeitenden Sessions zählt, wie weit sie sind und wie lange sie schon laufen.
             if s.status == .working {
@@ -2353,13 +2349,7 @@ struct Meter: View {
                     Text(reset(r)).font(Theme.font(TypeScale.small)).foregroundStyle(Theme.faint).lineLimit(1)
                 }
             }
-            GeometryReader { g in
-                ZStack(alignment: .leading) {
-                    Capsule().fill(Theme.raised)
-                    if !pending { Capsule().fill(UsageTone.color(limit.percent)).frame(width: max(3, g.size.width * min(1, limit.percent / 100))) }
-                }
-            }
-            .frame(height: 3)
+            MeterBar(share: pending ? nil : limit.percent / 100, color: UsageTone.color(limit.percent))
         }
         .frame(maxWidth: .infinity)
         .accessibilityElement(children: .ignore)
@@ -2378,6 +2368,42 @@ struct Meter: View {
 struct CalendarTile: View {
     @ObservedObject var model: IslandModel
     var compact = false
+
+/// Die Leiste eines Limits im Licht des Rings: Der gefüllte Teil wird zum Ende hin heller, dort sitzt der Lichtpunkt (`spark`) in einem
+/// Schein. Punkt und Schein ragen über die Leiste hinaus, ohne Platz zu beanspruchen (gebaut wie `LipProgress`).
+private struct MeterBar: View {
+    /// nil = noch kein Wert: leere Bahn ohne Licht.
+    var share: Double?
+    var color: Color
+    private static let height: CGFloat = 3, reach: CGFloat = 7
+
+    var body: some View {
+        Capsule().fill(Color.white.opacity(0.13))
+            .overlay {
+                if let share {
+                    Canvas { c, sz in
+                        let h = Self.height, x0 = Self.reach, y = sz.height / 2
+                        // Nie kürzer als hoch: Sonst wäre das Ende kein Halbkreis, und das Licht stünde neben der Leiste.
+                        let end = max(h, (sz.width - 2 * x0) * min(1, max(0, share)))
+                        let bar = CGRect(x: x0, y: y - h / 2, width: end, height: h)
+                        let tip = Color(nsColor: NSColor(color).usingColorSpace(.sRGB)?.blended(withFraction: 0.5, of: NSColor(Theme.cream)) ?? NSColor(color))
+                        c.fill(Capsule().path(in: bar), with: .linearGradient(
+                            Gradient(stops: [.init(color: color.opacity(0.30), location: 0), .init(color: color.opacity(0.85), location: 0.75), .init(color: tip, location: 1)]),
+                            startPoint: CGPoint(x: bar.minX, y: y), endPoint: CGPoint(x: bar.maxX, y: y)))
+                        let m = CGPoint(x: bar.maxX - h / 2, y: y), r = Self.reach
+                        c.fill(Path(ellipseIn: CGRect(x: m.x - r, y: m.y - r, width: 2 * r, height: 2 * r)), with: .radialGradient(
+                            Gradient(stops: [.init(color: color.opacity(0.5), location: 0), .init(color: color.opacity(0.25), location: 0.4),
+                                             .init(color: color.opacity(0.07), location: 0.72), .init(color: color.opacity(0), location: 1)]),
+                            center: m, startRadius: 0, endRadius: r))
+                        spark(c, m, core: 1.6, glow: 4.2)
+                    }
+                    .padding(.horizontal, -Self.reach).padding(.vertical, Self.height / 2 - Self.reach)
+                    .allowsHitTesting(false)
+                }
+            }
+            .frame(height: Self.height)
+    }
+}
 
     /// Der Tag, um den es geht: heute, solange noch etwas ansteht – sonst morgen.
     private var day: (label: String, date: Date, events: [CalEvent]) {
