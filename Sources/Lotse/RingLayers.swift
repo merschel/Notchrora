@@ -136,7 +136,7 @@ final class RingLayerView: NSView {
             planBase.locations = at; shineMask.locations = at
             let end = p >= 1 ? high : low, endShine = p >= 1 ? 1 : rest
             planBase.colors = [k.shade.cg(high), k.shade.cg(high), k.shade.cg(end), k.shade.cg(end)]
-            shineMask.colors = [mix(rest, 1, done), mix(rest, 1, done), endShine, endShine].map { CGColor(gray: 0, alpha: $0) }
+            shineMask.colors = grays([mix(rest, 1, done), mix(rest, 1, done), endShine, endShine])
             shine.colors = RingLook.turns.map { k.shade.cg(pow($0, 5)) }
             shine.locations = RingLook.places
         }
@@ -145,10 +145,7 @@ final class RingLayerView: NSView {
         if r.printing < 1 {
             let tip = RingLook.tip, end = r.printing * (1 + tip), from = max(0, end - tip)
             func a(_ x: Double) -> Double { min(1, max(0, (end - x) / tip)) }
-            // Typen ausgeschrieben: Der Compiler aus Xcode auf GitHub leitet sie hier nicht selbst her.
-            let light: [Double] = [a(0), a(from), a(min(1, end)), a(1)]
-            let colors: [CGColor] = light.map { CGColor(gray: 0, alpha: CGFloat($0)) }
-            revealMask.colors = colors
+            revealMask.colors = grays([a(0), a(from), a(min(1, end)), a(1)])
             revealMask.locations = [0, from, min(1, end), 1].map { NSNumber(value: $0) }
             if reveal.mask == nil { reveal.mask = revealMask }
         } else if building {
@@ -189,7 +186,7 @@ final class RingLayerView: NSView {
             l.add(a, forKey: "build." + key)
         }
         // Feste Stützstellen rundum, nur ihre Deckkraft wandert: Bewegte `locations` stehen in einer Maske still.
-        run(revealMask, "colors", looks.map { x in Self.stops.map { CGColor(gray: 0, alpha: min(1, max(0, (x.p * (1 + tip) - $0) / tip))) } })
+        run(revealMask, "colors", looks.map { x in grays(Self.stops.map { min(1, max(0, (x.p * (1 + tip) - $0) / tip)) }) })
         for (l, part) in [(halo, \RingLook.haloLow), (pulse, \RingLook.haloSwing)] as [(CAGradientLayer, KeyPath<RingLook, Double>)] {
             run(l, "colors", looks.map { x in x.k.haloStops(x.k[keyPath: part]).map { $0.color.cg($0.alpha) } })
         }
@@ -222,7 +219,7 @@ final class RingLayerView: NSView {
         let glass = CAGradientLayer()
         glass.type = .radial; glass.startPoint = CGPoint(x: 0.5, y: 0.5); glass.endPoint = CGPoint(x: 1, y: 1)
         glass.frame = disc; glass.cornerRadius = r; glass.masksToBounds = true
-        glass.colors = [0.03, 0.05, 0].map { CGColor(gray: 1, alpha: $0) }; glass.locations = [0, 0.7, 1]
+        glass.colors = grays([0.03, 0.05, 0], white: 1); glass.locations = [0, 0.7, 1]
         lens.addSublayer(glass)
         for (inset, a, w) in [(0.5, 0.85, max(0.75, u * 0.022)), (u * 0.075, 0.22, max(0.5, u * 0.025))] {
             let rim = CAGradientLayer(), line = CAShapeLayer()

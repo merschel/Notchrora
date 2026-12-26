@@ -185,6 +185,8 @@ struct RGB {
     func color(_ a: Double = 1) -> Color { Color(.sRGB, red: r, green: g, blue: b, opacity: min(1, max(0, a))) }
 }
 
+/// Graustufen für Verläufe und Masken. Mit festen Typen, weil ältere Swift-6-Compiler sie in `colors = […].map { CGColor(…) }` nicht herleiten.
+func grays(_ alphas: [Double], white: Double = 0) -> [CGColor] { alphas.map { CGColor(gray: white, alpha: $0) } }
 func mix(_ a: Double, _ b: Double, _ k: Double) -> Double { a + (b - a) * k }
 func smooth(_ a: Double, _ b: Double, _ x: Double) -> Double {
     let t = min(1, max(0, (x - a) / (b - a)))
