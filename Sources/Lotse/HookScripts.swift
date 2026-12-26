@@ -82,13 +82,23 @@ enum HookScripts {
         let events = home.appendingPathComponent("Library/Application Support/Lotse/events")
         defer { try? fm.removeItem(at: home) }
         do { try fm.createDirectory(at: events, withIntermediateDirectories: true) } catch { return ["Hook: Testordner – \(error)"] }
+        // Die Skripte fragen mit `pgrep`, ob Lotse läuft. Den eigenen Vorfahren, also diesen Selbsttest, zeigt es nicht an:
+        // Ein Stellvertreter antwortet, damit der Test nicht davon abhängt, ob nebenbei eine installierte App läuft.
+        let bin = home.appendingPathComponent("bin")
+        func running(_ yes: Bool) {
+            let u = bin.appendingPathComponent("pgrep")
+            try? fm.createDirectory(at: bin, withIntermediateDirectories: true)
+            try? "#!/bin/sh\nexit \(yes ? 0 : 1)\n".write(to: u, atomically: true, encoding: .utf8)
+            try? fm.setAttributes([.posixPermissions: 0o755], ofItemAtPath: u.path)
+        }
+        running(true)
 
         /// Schickt `input` durch das Skript, gibt die neuen Dateien zurück und räumt sie weg.
         func run(_ input: String, _ script: String = event) -> [(name: String, text: String, rights: Int)] {
             let p = Process(), pipe = Pipe()
             p.executableURL = URL(fileURLWithPath: "/bin/sh")
             p.arguments = ["-c", script]
-            p.environment = ProcessInfo.processInfo.environment.merging(["HOME": home.path]) { $1 }
+            p.environment = ProcessInfo.processInfo.environment.merging(["HOME": home.path, "PATH": bin.path + ":/usr/bin:/bin"]) { $1 }
             p.standardInput = pipe
             guard (try? p.run()) != nil else { return [] }
             pipe.fileHandleForWriting.write(Data(input.utf8))
@@ -118,6 +128,8 @@ enum HookScripts {
             if !asked.contains(where: { $0.name.hasSuffix(".json") }) { bad.append("Hook: Freigabe für \(tool) nicht abgelegt") }
             if asked.contains(where: { $0.text.contains("GEHEIM") }) { bad.append("Hook: Freigabe für \(tool) legt Inhalte ab") }
         }
+        running(false)
+        if !run(#"{"hook_event_name":"Stop"}"#).isEmpty || !run(#"{"tool_name":"Bash"}"#, ask).isEmpty { bad.append("Hook: legt etwas ab, obwohl Lotse nicht läuft") }
         return bad
     }
 }
