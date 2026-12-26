@@ -877,9 +877,9 @@ final class IslandModel: ObservableObject {
     func runStow(_ job: Stow.Job) {
         let files = stowFiles
         stowBusy = true
-        DispatchQueue.global(qos: .userInitiated).async {
+        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
             let out = Stow.run(job, files: files)
-            DispatchQueue.main.async { [weak self] in
+            DispatchQueue.main.async {
                 guard let self else { return }
                 withAnimation(Motion.content) {
                     self.stowBusy = false
@@ -894,7 +894,7 @@ final class IslandModel: ObservableObject {
 
     func open(_ notice: Notice) {
         if let sid = notice.sessionID, let s = sessions.first(where: { $0.id == sid }) { openSession?(s) }
-        else if let url = notice.url { log("Öffne \(url.scheme ?? "")://\(url.host ?? "")"); NSWorkspace.shared.open(url) }
+        else if let url = notice.url, Guard.canOpen(url) { log("Öffne \(url.scheme ?? "")://\(url.host ?? "")"); NSWorkspace.shared.open(url) }
         // Eine Termin-Erinnerung ohne Beitritts-Link wird nur weggeklickt – die Kalender-App bleibt zu.
         else if notice.kind == .calendar {}
         else if let id = notice.appID { log("Öffne App \(id) (Mitteilung ohne Ziel)"); Apps.activate(id) }

@@ -51,7 +51,7 @@ enum Sonos {
                 guard let uuid = first(#"UUID="([^"]+)""#, attrs), let name = first(#"ZoneName="([^"]+)""#, attrs) else { continue }
                 if uuid == coord { host = first(#"Location="http://([^:/"]+)"#, attrs) ?? ""; names.insert(name, at: 0) } else { names.append(name) }
             }
-            if !host.isEmpty, !names.isEmpty { out.append(SonosRoom(id: coord, name: names.joined(separator: " + "), host: host)) }
+            if Guard.isLocalHost(host), !names.isEmpty { out.append(SonosRoom(id: coord, name: names.joined(separator: " + "), host: host)) }
         }
         return out.sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
     }
@@ -81,7 +81,7 @@ enum Sonos {
                     let n = recv(fd, &buf, buf.count, 0)
                     guard n > 0 else { continue }
                     let text = String(decoding: buf[0..<n], as: UTF8.self)
-                    if let h = first(#"(?i)LOCATION:\s*http://([^:/\s]+)"#, text), !hosts.contains(h) { hosts.append(h) }
+                    if let h = first(#"(?i)LOCATION:\s*http://([^:/\s]+)"#, text), Guard.isLocalHost(h), !hosts.contains(h) { hosts.append(h) }
                 }
                 cont.resume(returning: hosts)
             }

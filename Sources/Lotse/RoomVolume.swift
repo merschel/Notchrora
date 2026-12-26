@@ -238,7 +238,7 @@ final class RoomVolumeSource {
             case .spotify(let d):
                 let ok = await SpotifyConnect.shared.setVolume(d, v)
                 // Spotify begrenzt die Zahl der Anfragen und meldet den neuen Wert erst kurz danach: das Nachsehen beginnt neu zu zählen.
-                await MainActor.run { self?.ticks = 0 }
+                await MainActor.run { [weak self] in self?.ticks = 0 }
                 try? await Task.sleep(nanoseconds: 300_000_000)
                 return ok
             case .mac:

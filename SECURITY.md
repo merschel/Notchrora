@@ -14,6 +14,6 @@ Gepflegt wird der aktuelle Stand von `main`. Das Projekt ist ein Freizeitprojekt
 
 ## Bekannte Grenzen
 
-- Programme, die unter deinem Benutzerkonto laufen, können Lotses Ereignis-Ordner beschreiben. macOS trennt sie dort nicht voneinander.
+- Programme, die unter deinem Benutzerkonto laufen, können Lotses Ereignis-Ordner beschreiben. macOS trennt sie dort nicht voneinander. Ein solches Programm könnte auch eine wartende Freigabe selbst beantworten. Es hat dann aber bereits Zugriff auf deinen Mac und deine Claude-Einstellungen.
 - Die Risiko-Erkennung arbeitet mit Mustern und kann Befehle übersehen.
 - Die App ist mit einem selbst erzeugten Zertifikat signiert und nicht von Apple beglaubigt. Deshalb wird sie auf deinem Mac gebaut und nicht als fertiger Download angeboten.

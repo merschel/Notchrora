@@ -57,7 +57,8 @@ Protokoll: `~/Library/Logs/Lotse.log`. Einstellungen: `defaults read local.lotse
 - **Selbsttest:** `.build/release/Lotse --selftest` (Insel-Abläufe, Risiko-Regeln, Einrast-Zonen, Hook-Einträge).
 - **Durchtesten in der laufenden App:** `scripts/e2e.sh [filter]` spielt `scripts/e2e-szenarien.json` über den Testtreiber `LotseDrive` (`Drive.swift`) ab: virtuelle Maus im Controller, Knöpfe über dieselben Modell-Funktionen, Zustand + Bild je Schritt nach `~/Library/Application Support/Lotse/e2e/`. Die Bilder zeigen echte Termine – nie ins Repo. Testmatrix: `docs/e2e-matrix.md`. Neue Knöpfe bekommen eine benannte Modell-Funktion (keine Inline-Closure), damit der Treiber sie erreicht.
 - **Beim Zuklappen** setzt `IslandModel.resetTransient()` alles Vorübergehende zurück (Woche, Vorhersage, Festhalten per ⌃⌥I, Ablage-Ziel). Neue Zustände dieser Art gehören dort hinein, nicht in Einzelfixes.
-- **Beispiele in der echten Insel:** eine JSON-Datei mit `"hook_event_name":"LotseDemo"` (Felder `title`, `body`, `brief`, `symbol`, `card`, `app`) oder `"LotseTour"` nach `~/Library/Application Support/Lotse/events/` legen.
+- **Beispiele in der echten Insel:** eine JSON-Datei mit `"hook_event_name":"LotseDemo"` (Felder `title`, `body`, `brief`, `symbol`, `card`, `app`) oder `"LotseTour"` nach `~/Library/Application Support/Lotse/events/` legen. Alle Ereignisse, die mit `Lotse` beginnen, sind ab Werk aus und werden verworfen. Einschalten: `defaults write local.lotse.app testbefehle -bool true`, danach mit `defaults delete local.lotse.app testbefehle` wieder aus. `e2e.sh` und `live.sh` schalten für ihren Lauf selbst um.
+- **Eingaben von außen** (Links aus Einladungen, Dateinamen, Antworten aus dem WLAN) gehen durch `Guard.swift`. Neue Wege nach draußen prüfen dort, nicht an Ort und Stelle.
 
 ### Was man wissen muss, bevor man etwas ändert
 

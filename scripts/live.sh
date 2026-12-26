@@ -30,7 +30,11 @@ zurueck() {
   [ -n "$film" ] && kill "$film" 2>/dev/null
   if [ -n "$lauf" ]; then sende '{"hook_event_name":"LotseDrive","cancel":true}'; warte "$aus/$lauf/result.json" 400 || echo "Achtung: Lauf $lauf hat sich nicht beendet"; fi
   [ -n "$offen" ] && rm -f "$offen" "${offen%.*}.csv"
+  [ -n "$schalter" ] && defaults delete local.lotse.app testbefehle 2>/dev/null
 }
+# Testbefehle nur für diesen Lauf einschalten (ab Werk aus). Waren sie schon an, bleiben sie an.
+schalter=""
+[ "$(defaults read local.lotse.app testbefehle 2>/dev/null)" = 1 ] || { schalter=1; defaults write local.lotse.app testbefehle -bool true; }
 trap zurueck EXIT; trap 'zurueck; exit 130' INT TERM HUP
 
 lage=$("$w" lage)

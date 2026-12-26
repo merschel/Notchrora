@@ -10,6 +10,12 @@ ev="$base/events"; out="$base/e2e"
 pgrep -xq Lotse || { echo "Lotse läuft nicht – erst ./build.sh"; exit 2; }
 command -v jq >/dev/null || { echo "jq fehlt"; exit 2; }
 filter="${1:-}"
+# Testbefehle nur für diesen Lauf einschalten (ab Werk aus). Waren sie schon an, bleiben sie an.
+if [ "$(defaults read local.lotse.app testbefehle 2>/dev/null)" != 1 ]; then
+  defaults write local.lotse.app testbefehle -bool true
+  trap 'defaults delete local.lotse.app testbefehle 2>/dev/null' EXIT
+  trap 'exit 130' INT TERM HUP
+fi
 n=$(jq length "$list"); ok=0; bad=0; checks=0
 mkdir -p "$out"; : > "$out/protokoll.txt"
 i=0

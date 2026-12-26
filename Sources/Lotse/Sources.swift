@@ -185,14 +185,9 @@ final class CalendarSource {
         e.attendees?.first { $0.isCurrentUser }?.participantStatus == .declined
     }
 
-    private static let linkPattern = try! NSRegularExpression(
-        pattern: #"https://[^\s<>"]*(zoom\.us|teams\.microsoft\.com|teams\.live\.com|meet\.google\.com|webex\.com|whereby\.com)/[^\s<>"]+"#)
-
     private static func joinURL(_ e: EKEvent) -> URL? {
         let hay = [e.url?.absoluteString, e.location, e.notes].compactMap { $0 }.joined(separator: " ")
-        guard let m = linkPattern.firstMatch(in: hay, range: NSRange(hay.startIndex..., in: hay)),
-              let r = Range(m.range, in: hay) else { return nil }
-        return URL(string: String(hay[r]))
+        return Guard.meetingLink(in: hay)
     }
 }
 
@@ -281,7 +276,10 @@ final class ClaudeSource {
     // MARK: Ereignisse
 
     private func handle(_ j: [String: Any], file: String) {
-        // Beispiel-Hinweise zum Ansehen (ausgelöst über eine Datei im Ereignis-Ordner).
+        // Vorführung und Testtreiber (ausgelöst über eine Datei im Ereignis-Ordner) sind ab Werk aus.
+        if let e = j["hook_event_name"] as? String, Guard.isTestCommand(e), !Guard.testCommands {
+            log("Testbefehl verworfen, Testbefehle sind ausgeschaltet"); return
+        }
         if j["hook_event_name"] as? String == "LotseTour" { model.runTour(); return }
         if j["hook_event_name"] as? String == "LotseDrive" { Driver.shared?.run(j); return }
         if j["hook_event_name"] as? String == "LotseFleet" { model.runFleet(); return }
@@ -298,7 +296,7 @@ final class ClaudeSource {
             let kind = Notice.Kind(demo: j["kind"] as? String ?? "")
             var demo = Notice(kind: j["card"] != nil && j["app"] == nil ? .info : kind, appID: j["app"] as? String, appName: j["name"] as? String ?? "Beispiel",
                               title: j["title"] as? String ?? "", body: j["body"] as? String ?? "",
-                              url: (j["url"] as? String).flatMap { URL(string: $0) },
+                              url: (j["url"] as? String).flatMap { URL(string: $0) }.flatMap { Guard.canOpen($0) ? $0 : nil },
                               brief: j["brief"] as? Bool ?? false, symbol: j["symbol"] as? String, card: j["card"] as? String)
             demo.hold = (j["hold"] as? NSNumber)?.doubleValue; demo.sound = j["sound"] as? Bool ?? false
             // Probe einer Termin-Erinnerung: "start_in" (Sekunden bis zum Beginn), dazu "minutes", "place", "role", "url".
