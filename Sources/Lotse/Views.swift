@@ -896,6 +896,10 @@ struct TopRow: View {
     }
 
     var body: some View {
+        ZStack { row.id(model.mode == .peek).transition(Motion.swap) }
+    }
+
+    private var row: some View {
         HStack(spacing: 8) {
             if model.mode == .compact, !model.hasNotch, status.text.isEmpty, !Self.hasTrail(model) {
                 // Nichts zu melden: nur das Leuchtfeuer, mittig.
@@ -954,6 +958,7 @@ struct TopRow: View {
         } else {
             Text(model.hasNotch && !(s.short.isEmpty && model.mode == .peek) ? s.short : s.text)
                 .font(Theme.bar).foregroundStyle(Theme.text).lineLimit(1)
+                .contentTransition(.identity)       // ein neuer Text ersetzt den alten sofort, statt durch ihn hindurchzublenden
                 .layoutPriority(1)
         }
     }
@@ -1083,6 +1088,7 @@ struct TopRow: View {
                     }
                 }
             }
+            .transition(.identity)      // geht mit dem Auftrag sofort, sonst steht die Uhr kurz im neuen Text
         }
     }
 }
