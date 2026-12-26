@@ -18,6 +18,7 @@ import SwiftUI
         out += probeTest()
         out += cornerTest()
         out += lensTest()
+        out += LensOrbit.selfTest()
         out += textTest()
         out += setupTest()
         out += liveHintTest()

@@ -1471,26 +1471,19 @@ struct SlideIn: ViewModifier {
 struct LensIcon: View {
     var symbol: String
     var size: CGFloat = LensIcon.large
-    /// Kurz-Hinweis: Die Linse blendet mit der Form ein, danach geht einmal der Lichtpunkt an. In Listen steht sie einfach da, ohne Punkt.
+    /// Kurz-Hinweis: Die Linse blendet mit der Form ein, danach läuft der Lichtpunkt einmal um die Glaskante (`LensOrbit`). In Listen steht sie einfach da, ohne Punkt.
     var staged = false
     /// So groß wie die Linse des Leuchtfeuers in einem Hinweis (0,74 × 46) und wie ein App-Symbol dort.
     static let large: CGFloat = 34
     @State private var here = false
-    @State private var lit = false
 
     var body: some View {
         let still = Theme.calm || StagedMascot.instant      // Probebilder und „Bewegung reduzieren“: gleich alles da
         ZStack {
             Canvas { g, sz in LightRing.glass(g, CGPoint(x: sz.width / 2, y: sz.height / 2), Double(sz.width) / 2 / 0.74, .accent, 0) }
             LensGlyph(symbol: symbol, size: size)
-            if staged {
-                // Oben rechts auf der Glaskante; der Hof bleibt im Rahmen der Linse, sonst stünde er näher am Rand der Insel.
-                Canvas { g, sz in
-                    let r = Double(sz.width) / 2, d = (r - 0.5) * 0.5.squareRoot()
-                    spark(g, CGPoint(x: r + d, y: r - d), core: 1.9, glow: 5)
-                }
-                .opacity(lit || still ? 1 : 0)
-            }
+            // Oben rechts auf der Glaskante; in Ruhe bleibt der Hof im Rahmen der Linse, sonst stünde er näher am Rand der Insel.
+            if staged { if still || !LightRing.live { LensSpot() } else { LensOrbit(size: size) } }
         }
         .frame(width: size, height: size)
         .opacity(LayoutProbe.active || (staged && !here && !still) ? 0 : 1)
@@ -1498,7 +1491,6 @@ struct LensIcon: View {
         .onAppear {
             guard staged, !still else { return }
             withAnimation(Motion.arrive()) { here = true }
-            withAnimation(Motion.fade.delay(Motion.drawDelay + Motion.fadeTime)) { lit = true }
         }
         .accessibilityHidden(true)
     }
@@ -1528,7 +1520,7 @@ struct LensGlyph: View {
 }
 
 /// Karte für neue Mails und verbundene Kopfhörer: Linse mit Zeichen, daneben zwei Zeilen. Der Text beginnt an derselben Stelle wie in
-/// jedem anderen Hinweis (`FinishedText.textInset`). Der Inhalt kommt mit der Form, danach geht einmal der Lichtpunkt an.
+/// jedem anderen Hinweis (`FinishedText.textInset`). Der Inhalt kommt mit der Form, danach läuft einmal der Lichtpunkt um die Linse.
 struct DeviceCard: View {
     var kind = "headphones"
     var title: String
