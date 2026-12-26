@@ -16,12 +16,74 @@ import SwiftUI
             out += measure(img, mode: mode)
         }
         out += probeTest()
+        out += textTest()
         // Wo nicht gezeichnet werden kann (Systemglas, Musik-Menü): die Radien müssen konzentrisch sein.
         if Raster.islandRadius != Raster.cardRadius + Raster.edge { out.append("Abstände: Inselecken nicht konzentrisch zu den Karten") }
         if LipSpot.menuRadius != LipSpot.itemRadius + LipSpot.menuPad { out.append("Abstände: Musik-Menü nicht konzentrisch") }
         if DockSpot.radius(height: 70) - DockShelfLayout.padding != DockShelfLayout.tileRadius {
             out.append("Abstände: Ablage-Kacheln nicht konzentrisch zum Dock-Glas")
         }
+        return out
+    }
+
+    /// Kein Text der Kopfzeile wird gekürzt, solange die Insel noch breiter werden dürfte (520 pt). Am 26.12.2026 fehlten der kleinen
+    /// Insel 8 pt, weil rechts ein leerer Platzhalter seinen Abstand behielt.
+    static func textTest() -> [String] {
+        var out: [String] = []
+        var measured = [false: 0, true: 0]
+        func check(_ name: String, demo: String? = nil, notch: Bool, _ change: (IslandModel) -> Void = { _ in }) {
+            let (m, _) = Demo.build(mode: demo ?? "compact", notch: notch)
+            if demo == nil { m.unread = 0; m.track = nil; m.events = []; m.asks = [] }
+            change(m)
+            var got: [String: CGFloat] = [:]
+            TextFit.probe = { got[$0] = $1 }
+            _ = render(m)
+            TextFit.probe = nil
+            measured[notch, default: 0] += got.count
+            if got.isEmpty, !notch, !TopRow.status(for: m).text.isEmpty {   // am Notch steht der volle Text, wenn er in den Flügel passt
+                out.append("Text \(name): nichts gemessen") }
+            let full = m.mode == .compact && !notch && IslandView.compactWidth(m) >= 520
+            for (text, width) in got where !full {
+                let need = (text as NSString).size(withAttributes: [.font: NSFont.menuBarFont(ofSize: 0)]).width
+                if width < need - 0.5 { out.append("Text \(name) \(notch ? "mit" : "ohne") Notch gekürzt: „\(text)“ hat \(Int(width)) statt \(Int(ceil(need))) pt") }
+            }
+        }
+        let ask = { (question: Bool) in Demo.build(mode: question ? "question" : "ask", notch: false).0.asks }
+        for notch in [false, true] {
+            for project in ["Lotse", "Retail Media Dashboard"] {
+                func one(_ status: ClaudeSession.Status, plan: Bool = true, clock: Bool = true) -> (IslandModel) -> Void {
+                    { m in
+                        var s = m.sessions[0]; s.project = project; s.status = status
+                        if !plan { s.planTotal = 0; s.planStep = ""; s.detail = "" }
+                        if !clock { s.startedAt = nil }
+                        m.sessions = [s]
+                    }
+                }
+                check("braucht dich, \(project)", notch: notch, one(.waiting))
+                check("fertig, \(project)", notch: notch, one(.done))
+                check("zwei Sessions, eine wartet, \(project)", notch: notch) { m in one(.waiting)(m); m.sessions.append(ClaudeSession(id: "zwei", project: "Video", status: .working, message: "", updated: Date())) }
+                check("arbeitet mit Plan, \(project)", notch: notch, one(.working))
+                check("arbeitet ohne Plan, \(project)", notch: notch, one(.working, plan: false))
+                check("arbeitet ohne Uhr, \(project)", notch: notch, one(.working, plan: false, clock: false))
+                check("arbeitet, 2 Mitteilungen, \(project)", notch: notch) { m in one(.working)(m); m.unread = 2 }
+                check("braucht dich, 12 Mitteilungen, \(project)", notch: notch) { m in one(.waiting)(m); m.unread = 12 }
+                check("braucht dich, Besprechung, \(project)", notch: notch) { m in one(.waiting)(m); m.inCall = true }
+                for q in [false, true] {
+                    check(q ? "Frage, \(project)" : "wartet auf OK, \(project)", notch: notch) { m in
+                        one(.waiting)(m); m.asks = ask(q); for i in m.asks.indices { m.asks[i].project = project }
+                    }
+                }
+                check("zwei Sessions, \(project)", notch: notch) { m in one(.working)(m); m.sessions.append(ClaudeSession(id: "zwei", project: "Video", status: .working, message: "", updated: Date())) }
+            }
+            check("Musik", notch: notch) { $0.sessions = []; $0.track = Track(title: "Weightless", artist: "Marconi Union", isPlaying: true) }
+            for mode in ["peek", "peek-system", "peek-cal", "peek-cal-long", "ask", "ask-risk", "ask-long", "question", "done", "done-plain", "done-app", "mail", "brief", "leave"] {
+                check("Hinweis \(mode)", demo: mode, notch: notch)
+            }
+        }
+        for notch in [false, true] where measured[notch, default: 0] < 20 {
+            out.append("Text \(notch ? "mit" : "ohne") Notch: nur \(measured[notch, default: 0]) Texte gemessen")
+        }
+        if CommandLine.arguments.contains("--text-report") { print("Texte gemessen: ohne Notch \(measured[false]!), mit Notch \(measured[true]!)") }
         return out
     }
 

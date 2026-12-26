@@ -674,7 +674,7 @@ enum Demo {
             let vol = ProcessInfo.processInfo.environment["LOTSE_VOLUME"] ?? "35"
             m.room.demo(Double(vol).map { .init(level: $0 / 100, muted: false) })
             let opened = state.hasPrefix("auf")
-            let piece = MusicLipMorph(model: m, state: LipState(open: opened))
+            let piece = MusicLipShape(model: m, progress: opened ? 1 : 0, menuOpacity: opened ? 1 : 0, glyphOpacity: opened ? 0 : 1)
             let scene = base == "dock-music" ? AnyView(piece.padding(24).background(Color(red: 0.36, green: 0.42, blue: 0.58)))
                 : AnyView(ZStack(alignment: .trailing) {
                     LinearGradient(colors: [Color(red: 0.36, green: 0.42, blue: 0.58), Color(red: 0.62, green: 0.48, blue: 0.46)],
