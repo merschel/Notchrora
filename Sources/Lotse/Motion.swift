@@ -56,9 +56,12 @@ enum Motion {
     static let swap = AnyTransition.asymmetric(insertion: .opacity.animation(.easeInOut(duration: 0.2).delay(0.1)),
                                                removal: .opacity.animation(.easeOut(duration: 0.1)))
 
-    /// Text der kleinen Insel, wenn sie aus dem bloßen Ring aufgeht: kommt, sobald sie Platz hat.
-    static let follow = AnyTransition.asymmetric(insertion: .opacity.animation(.easeInOut(duration: 0.2).delay(0.18)),
-                                                 removal: .opacity.animation(.easeOut(duration: 0.09)))
+    /// Text, Laufzeit und Leuchtlinie der kleinen Insel: kommen, sobald sie Platz hat, und sind weg, bevor etwas über sie wandert.
+    /// Mit „Bewegung reduzieren“ springt die Pille, deshalb geht das Alte im selben Bild.
+    static var follow: AnyTransition {
+        reduced ? .asymmetric(insertion: .opacity.animation(fade), removal: .identity)
+            : .asymmetric(insertion: .opacity.animation(.easeInOut(duration: 0.2).delay(0.18)), removal: .opacity.animation(.easeOut(duration: 0.06)))
+    }
 
     /// Zeile, die oben aufklappt (Woche, Vorhersage): rutscht herein, mit „Bewegung reduzieren“ nur Einblenden.
     static var reveal: AnyTransition {
@@ -72,15 +75,22 @@ enum Motion {
 /// in `Motion.duration` ein – statt zu wachsen oder zu federn. Ohne die Einstellung tut der Modifier nichts.
 struct ReducedFade<V: Equatable>: ViewModifier {
     var value: V
+    /// Höhe des schwarzen Streifens der Ruhe-Pille, der beim Blenden stehen bleibt: So ist die Insel nie ganz weg.
+    var strip: CGFloat = 0, radius: CGFloat = 0
     @State private var shown: Double = 1
+    @State private var turn = 0
+    @State private var hold = false
     func body(content: Content) -> some View {
         content
             .opacity(shown)
+            .background(alignment: .top) { if hold, strip > 0 { NotchShape(bottomRadius: radius).fill(.black).frame(height: strip) } }
             .onChange(of: value) { _, _ in
                 guard Motion.reduced else { return }
                 var t = Transaction(); t.disablesAnimations = true
-                withTransaction(t) { shown = 0 }
+                withTransaction(t) { shown = 0; hold = true }; turn += 1
                 DispatchQueue.main.async { withAnimation(Motion.ease) { shown = 1 } }
+                let mine = turn
+                DispatchQueue.main.asyncAfter(deadline: .now() + Motion.duration + 0.05) { if turn == mine { hold = false } }
             }
     }
 }

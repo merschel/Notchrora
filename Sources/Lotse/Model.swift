@@ -564,11 +564,11 @@ final class IslandModel: ObservableObject {
     /// Wann `mode` zuletzt wechselte – trennt Öffnen (Feder) von Inhaltswechsel bei offener Insel (`widthMotion`).
     private(set) var modeChangedAt = Date.distantPast
     /// Bewegung der Inselbreite: Hover gleichmäßig, Zuklappen kurze Feder, Öffnen per Hinweis/Kürzel/Ziehen die Feder,
-    /// Inhaltswechsel bei offener Insel (Reiter) wie das Öffnen. Mit „Bewegung reduzieren“ keine.
+    /// Inhaltswechsel (Reiter, neuer Text der kleinen Insel) gleichmäßig: Die Feder überspränge mit den ersten Bildern ein Drittel des Wegs. Mit „Bewegung reduzieren“ keine.
     var widthMotion: Animation? {
         let a: Animation = hoverDriven ? Self.hoverMotion
-            : mode == .compact ? Self.closeSpring
-            : Date().timeIntervalSince(modeChangedAt) < 0.1 ? Self.spring : Motion.ease
+            : Date().timeIntervalSince(modeChangedAt) >= 0.1 ? Motion.ease
+            : mode == .compact ? Self.closeSpring : Self.spring
         return Motion.size(a)
     }
     /// Die laufende Größenänderung kommt vom Hover (dann `hoverMotion`, sonst die Federn).

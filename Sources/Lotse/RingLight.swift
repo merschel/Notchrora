@@ -62,14 +62,18 @@ struct RingGlow<S: InsettableShape>: View {
             let now = light.map { g[$0.center] }
             let at = now ?? last ?? .zero
             ZStack {
-                layer(Theme.accent, at, g.size).opacity(light?.on == true && light?.gold == false ? 1 : 0)
-                layer(Theme.gold, at, g.size).opacity(light?.on == true && light?.gold == true ? 1 : 0)
+                lit(layer(Theme.accent, at, g.size), light?.on == true && light?.gold == false)
+                lit(layer(Theme.gold, at, g.size), light?.on == true && light?.gold == true)
             }
             .onChange(of: now, initial: true) { _, p in if let p { last = p } }
         }
         .animation(Motion.morph ?? Motion.fade, value: light.map { $0.on ? ($0.gold ? 2 : 1) : 0 } ?? 0)
         .allowsHitTesting(false)
         .accessibilityHidden(true)
+    }
+
+    @ViewBuilder private func lit(_ v: some View, _ on: Bool) -> some View {
+        if LightRing.live && !Theme.calm { FadeLayer(on: on, content: v) } else { v.opacity(on ? 1 : 0) }
     }
 
     @ViewBuilder private func layer(_ color: Color, _ p: CGPoint, _ size: CGSize) -> some View {
@@ -83,6 +87,33 @@ struct RingGlow<S: InsettableShape>: View {
             shape.strokeBorder(RadialGradient(colors: [color.opacity(0.5), color.opacity(0)], center: at, startRadius: 0, endRadius: 230), lineWidth: 1)
         }
     }
+}
+
+/// Stehendes Bild, das der Fensterserver ein- und ausblendet: Von SwiftUI geführt, stand das Licht beim Aufbau des Rings einzelne Bilder still.
+private struct FadeLayer<Content: View>: NSViewRepresentable {
+    var on: Bool
+    var content: Content
+    final class Host: NSHostingView<Content> {
+        var on = false
+        override func hitTest(_ point: NSPoint) -> NSView? { nil }
+    }
+    func makeNSView(context: Context) -> Host {
+        let v = Host(rootView: content)
+        v.sizingOptions = []; v.safeAreaRegions = []; v.wantsLayer = true
+        v.on = on; v.alphaValue = on ? 1 : 0
+        return v
+    }
+    func updateNSView(_ v: Host, context: Context) {
+        v.rootView = content
+        guard v.on != on else { return }
+        v.on = on
+        let a = CABasicAnimation(keyPath: "opacity"), to: Double = on ? 1 : 0
+        a.fromValue = v.layer?.presentation()?.opacity ?? Float(1 - to); a.toValue = to
+        a.duration = 0.7; a.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+        v.alphaValue = to
+        v.layer?.add(a, forKey: "light")
+    }
+    func sizeThatFits(_ p: ProposedViewSize, nsView: Host, context: Context) -> CGSize? { p.replacingUnspecifiedDimensions() }
 }
 
 /// Lichtkante einer Karte: oben links am hellsten, gegenüber halb so hell, die beiden anderen Ecken fast dunkel. Die Stützstellen

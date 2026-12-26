@@ -495,7 +495,7 @@ struct IslandView: View {
             var chrome: CGFloat = 79                                                    // Ränder 44, Leuchtfeuer 25, Abstand 8, 2 Luft
             // Rechts genau so viel Platz, wie Laufzeit, Zähler oder Timer wirklich brauchen (gemessen) – so ist der
             // Abstand zwischen Text und Laufzeit derselbe wie zwischen Leuchtfeuer und Text.
-            if trail { chrome += 8 + (model.trailWidth > 0 ? model.trailWidth : (model.focusRunning && model.unread == 0 && !model.discreet ? 52 : 30)) }
+            if trail { chrome += 8 + (TopRow.workWidth(model) ?? (model.trailWidth > 0 ? model.trailWidth : (model.focusRunning && model.unread == 0 && !model.discreet ? 52 : 30))) }
             if s.text.isEmpty { chrome -= 8 }
             return min(max(120, ceil(w + chrome)), 520)
         }
@@ -603,7 +603,7 @@ struct IslandView: View {
         .modifier(IslandSurface(style: model.glass, compact: model.mode == .compact, expanded: model.mode == .expanded,
                                 notch: model.hasNotch, topInset: model.topInset, radius: radius, shoulder: shoulder))
         // „Bewegung reduzieren“: Die Insel springt auf ihre Größe und blendet nur ein.
-        .modifier(ReducedFade(value: model.mode))
+        .modifier(ReducedFade(value: model.mode, strip: model.topInset, radius: 11))
         // Arbeitet Claude, zeigt die Ruhe-Pille das mit einer Lichtspur am Rand.
         .overlay(alignment: .bottom) {
             if model.mode == .compact, !model.discreet, model.wave != .off,
@@ -617,7 +617,8 @@ struct IslandView: View {
                 }
                 .allowsHitTesting(false)
                 // Weg, bevor die Insel aufgeht: Sonst läge die Linie quer über der wachsenden Karte.
-                .transition(.asymmetric(insertion: .opacity, removal: .opacity.animation(.easeOut(duration: 0.06))))
+                // Und erst da, wenn die Pille breit ist, sonst schwebte sie daneben.
+                .transition(Motion.follow)
             }
         }
         // Hinter der Fläche, damit auch sie mitwächst: Davor sprang die kleine Insel in einem Bild auf die neue Breite.
@@ -954,12 +955,13 @@ struct TopRow: View {
                 } else if model.mode == .compact {
                     // Zugeklappt ohne Notch: Die Laufzeit rückt bis auf denselben Abstand an den Text heran,
                     // den auch das Leuchtfeuer zum Text hat. Der Text darf sich zuerst ausbreiten.
-                    trail.fixedSize()
+                    ZStack { if Self.hasTrail(model) { trail.fixedSize().transition(Motion.follow) } }
                         .background(GeometryReader { g in Color.clear.preference(key: TrailWidthKey.self, value: g.size.width) })
                         .onPreferenceChange(TrailWidthKey.self) { w in
-                            if abs(w - model.trailWidth) > 0.5 { DispatchQueue.main.async { model.trailWidth = w } }
+                            if w > 0, abs(w - model.trailWidth) > 0.5 { DispatchQueue.main.async { model.trailWidth = w } }
                         }
                         .frame(maxWidth: .infinity, alignment: .trailing)
+                        .transition(Motion.follow)
                 } else {
                     Spacer(minLength: 10)
                     trail
@@ -990,7 +992,8 @@ struct TopRow: View {
             Text(model.hasNotch && !(s.short.isEmpty && model.mode == .peek) ? s.short : s.text)
                 .font(Theme.bar).foregroundStyle(Theme.text).lineLimit(1)
                 .transition(model.mode == .compact ? Motion.follow : .opacity)      // erst wandert der Ring vorbei, dann kommt der Text
-                .contentTransition(.identity)       // ein neuer Text ersetzt den alten sofort, statt durch ihn hindurchzublenden
+                .contentTransition(.identity)
+                .id(model.mode == .compact ? s.text : "")       // ein neuer Text kommt, wenn der alte weg ist, nie beide übereinander
                 .layoutPriority(1)
         }
     }
@@ -1056,9 +1059,21 @@ struct TopRow: View {
     }
 
     /// Die arbeitende Session für den rechten Flügel: zuerst eine mit Plan, sonst eine mit Startzeit.
-    private var workingForTrail: ClaudeSession? {
+    private var workingForTrail: ClaudeSession? { Self.workingForTrail(model) }
+    private static func workingForTrail(_ model: IslandModel) -> ClaudeSession? {
         let w = model.sessions.filter { $0.status == .working }
         return w.first { $0.planTotal > 0 } ?? w.first { $0.startedAt != nil }
+    }
+
+    /// Breite von Planbalken und Laufzeit, gerechnet: Käme sie erst aus der Messung, änderte sich das Ziel der Bewegung kurz nach dem Start.
+    static func workWidth(_ model: IslandModel) -> CGFloat? {
+        if case .recording = model.recState { return nil }
+        guard !model.discreet, model.unread == 0, !model.focusRunning, let s = workingForTrail(model) else { return nil }
+        let clock = s.startedAt.map { since -> CGFloat in
+            let font = NSFont.monospacedDigitSystemFont(ofSize: NSFont.menuBarFont(ofSize: 0).pointSize, weight: .regular)
+            return ceil((Fmt.elapsed(Date().timeIntervalSince(since)) as NSString).size(withAttributes: [.font: font]).width)
+        }
+        return (s.planTotal > 0 ? 40 : 0) + (s.planTotal > 0 && clock != nil ? 8 : 0) + (clock ?? 0)
     }
 
     @ViewBuilder private var trail: some View {
@@ -1120,7 +1135,6 @@ struct TopRow: View {
                     }
                 }
             }
-            .transition(.identity)      // geht mit dem Auftrag sofort, sonst steht die Uhr kurz im neuen Text
         }
     }
 }
@@ -1141,7 +1155,7 @@ struct Ticker<Rest: View>: View {
     @State private var shown = ""           // der Text, der gerade durchläuft
     @State private var start: Date?
     @State private var wing: CGFloat = 0
-    @Environment(\.accessibilityReduceMotion) private var still
+    private var still: Bool { Motion.reduced }
 
     /// Rund 34 pt/s, auf den Takt des Bildschirms gelegt: Text steht nur auf ganzen Pixeln scharf, also rückt er in jedem n-ten Bild
     /// genau einen Pixel. Bei 34 pt/s auf 50 Hz wären es mal ein, mal zwei Bilder je Pixel, das ruckelt.
