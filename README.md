@@ -71,7 +71,7 @@ Lotse hört überall auf die Hooks, die das Werkzeug selbst anbietet. Deshalb ge
 
 Codex fragt nach dem Verbinden einmal, ob es Lotses Hooks vertrauen soll: in der ChatGPT-App unter Einstellungen → Hooks, im Terminal mit `/hooks`. Wartet dort eine Freigabe, erscheint sie zuerst in der Insel; nach 45 Sekunden ohne Antwort oder mit „In Codex ansehen“ fragt Codex selbst. Aufgaben in der Cloud laufen nicht auf deinem Mac und erscheinen deshalb nicht.
 
-Die vier Anbindungen sind neu und folgen der Dokumentation der Hersteller (Stand Dezember 2026).
+Die vier Anbindungen sind neu. Codex ist mit der ChatGPT-App getestet, die anderen drei folgen bisher nur der Dokumentation der Hersteller (Stand Dezember 2026).
 
 ## Datenschutz
 
