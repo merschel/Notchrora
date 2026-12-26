@@ -694,6 +694,8 @@ enum Demo {
         if let i = CommandLine.arguments.firstIndex(of: "--palette"), i + 1 < CommandLine.arguments.count,
            let p = Palette(rawValue: CommandLine.arguments[i + 1]) { Theme.palette = p }
         m.hasNotch = notch; m.notchWidth = notch ? 185 : 0; m.topInset = notch ? 32 : 28
+        // LOTSE_TOP=30: Höhe der Kopfzeile wie die Menüleiste des echten Bildschirms.
+        if let t = ProcessInfo.processInfo.environment["LOTSE_TOP"].flatMap({ Double($0) }) { m.topInset = CGFloat(t) }
         func ev(_ id: String, _ title: String, _ from: Double, _ mins: Double, join: Bool = false) -> CalEvent {
             CalEvent(id: id, title: title, start: now.addingTimeInterval(from * 60), end: now.addingTimeInterval((from + mins) * 60),
                      color: .blue, joinURL: join ? URL(string: "https://zoom.us/j/1") : nil,
@@ -863,6 +865,18 @@ enum Demo {
             m.asks = [ask]
             m.peekNotice = Notice(kind: .claude, appID: Apps.claude, appName: "Claude · Lotse", title: "Claude wartet auf dein OK", body: "npm test", sessionID: "a")
             if mode != "home-ask" { m.mode = .peek } else { m.mode = .expanded; tall = true }
+        case "e2e-ask", "e2e-need", "e2e-done":     // dieselben Testinhalte wie „hook ask/notification/stop“ im Testtreiber, für den Vergleich mit scripts/live.sh
+            var t = ClaudeSession(id: "t", project: "lotse-e2e", status: mode == "e2e-done" ? .done : .waiting, message: "", updated: now)
+            if mode == "e2e-done" { t.tookSeconds = 6; t.doneAt = now }
+            m.sessions = [t]; m.unread = 0
+            if mode == "e2e-ask" {
+                var ask = PermissionAsk(id: "x", sessionID: "t", project: "lotse-e2e", tool: "Bash", detail: "ls e2e")
+                ask.summary = "Testbefehl"; m.asks = [ask]
+            }
+            m.peekNotice = Notice(kind: .claude, appID: Apps.claude, appName: "Claude · lotse-e2e",
+                                  title: mode == "e2e-ask" ? "Claude wartet auf dein OK" : mode == "e2e-need" ? "Claude braucht dich" : "Claude ist fertig",
+                                  body: mode == "e2e-need" ? "Testmeldung" : "", sessionID: "t")
+            m.mode = .peek
         case "done":
             m.sessions = [m.sessions[1]]
             m.peekNotice = Notice(kind: .claude, appID: Apps.claude, appName: "Claude", title: "Claude ist fertig", body: m.sessions[0].summary, sessionID: "b")

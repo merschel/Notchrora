@@ -5,6 +5,7 @@
 //   ausschnitt x y w h rand               Rand je Seite, soweit dort kein fremdes Fenster liegt (JSON)
 //   bild  x y w h datei.png [x y w h]     Standbild in Bildschirmauflösung ohne fremde Fenster; mit Kernfläche: Echtheitsprobe als JSON
 //   form                                  wirklich gezeichnete Fläche der Insel aus der Deckkraft ihres Fensters (x y w h)
+//   vergleich live.png probe.png aus.png x y w h   Probebild im selben Ausschnitt daneben; Versatz, Farben, Elemente als JSON
 //   film  x y w h sekunden datei.mp4      Film; daneben datei.csv (Zeit und Änderung je Bild)
 import AppKit
 import AVFoundation
@@ -143,6 +144,11 @@ final class Aufnahme: NSObject, SCStreamOutput {
             await auf.schreiber.finishWriting()
             try (auf.zeilen.joined(separator: "\n") + "\n").write(to: ziel.deletingPathExtension().appendingPathExtension("csv"), atomically: true, encoding: .utf8)
         }
+    case "vergleich":
+        func lade(_ p: String) -> CGImage { guard let i = NSImage(contentsOfFile: p), let c = i.cgImage(forProposedRect: nil, context: nil, hints: nil) else { fehler("Bild fehlt: \(p)") }; return c }
+        let live = lade(a[2]), probe = lade(a[3]), r = CGRect(x: zahl(5), y: zahl(6), width: zahl(7), height: zahl(8))
+        guard let q = probe.cropping(to: r), q.width == live.width, q.height == live.height else { fehler("Ausschnitt passt nicht zum Livebild") }
+        vergleich(live, q, a[4])
     default: fehler("unbekannt: \(a[1])")
     }
 }
@@ -163,6 +169,69 @@ func echtheit(_ p: CGImage, _ q: CGImage, _ r: CGRect) -> [String: Any] {
         summe += d; groesste = max(groesste, d); ueber += d > 6 ? 1 : 0; n += 1
     } }
     return ["mittel": Double(summe) / Double(max(1, n)), "groesste": groesste, "anteil_ueber_6": Double(ueber) / Double(max(1, n))]
+}
+
+/// Zusammenhängende helle Elemente (Text, Ring, Knöpfe, Karten) auf der dunklen Fläche, in Pixel; Lücken bis 7 px gehören zusammen.
+func elemente(_ c: CGImage) -> [[String: Any]] {
+    let (p, _) = pixel(c), w = c.width, h = c.height
+    func hell(_ i: Int) -> Double { 0.2126 * Double(p[i * 4]) + 0.7152 * Double(p[i * 4 + 1]) + 0.0722 * Double(p[i * 4 + 2]) }
+    // Rand (Ohren, Ecken) bleibt draußen: dort liegt der Schreibtisch.
+    var an = [Bool](repeating: false, count: w * h)
+    for y in 2..<max(3, h - 6) { for x in 10..<max(11, w - 10) where hell(y * w + x) > 38 { an[y * w + x] = true } }
+    var weg = [Bool](repeating: false, count: w * h), aus: [[String: Any]] = []
+    for s in 0..<(w * h) where an[s] && !weg[s] {
+        var stapel = [s], teil: [Int] = []; weg[s] = true
+        while let i = stapel.popLast() {
+            teil.append(i)
+            let x = i % w, y = i / w
+            for dy in -3...3 { for dx in -7...7 {
+                let nx = x + dx, ny = y + dy
+                if nx >= 0, ny >= 0, nx < w, ny < h, an[ny * w + nx], !weg[ny * w + nx] { weg[ny * w + nx] = true; stapel.append(ny * w + nx) }
+            } }
+        }
+        guard teil.count > 25 else { continue }
+        let xs = teil.map { $0 % w }, ys = teil.map { $0 / w }, l = teil.map(hell).sorted()
+        func kanal(_ k: Int) -> Int { teil.reduce(0) { $0 + Int(p[$1 * 4 + k]) } / teil.count }
+        func lin(_ v: Double) -> Double { let c = v / 255; return c <= 0.04045 ? c / 12.92 : pow((c + 0.055) / 1.055, 2.4) }
+        let oben = l[min(l.count - 1, l.count * 95 / 100)]
+        aus.append(["x": xs.min()!, "y": ys.min()!, "b": xs.max()! - xs.min()! + 1, "h": ys.max()! - ys.min()! + 1,
+                    "farbe": [kanal(0), kanal(1), kanal(2)], "hell95": Int(oben), "kontrast": ((lin(oben) + 0.05) / (lin(10) + 0.05) * 10).rounded() / 10])
+    }
+    return aus
+}
+
+/// Nebeneinander (links live, rechts Probebild) und Zahlen: Versatz, Abweichung, Elemente paarweise.
+func vergleich(_ l: CGImage, _ q: CGImage, _ ziel: String) {
+    let (u, _) = pixel(l), (v, _) = pixel(q), w = l.width, h = l.height
+    var best = (d: Double.infinity, x: 0, y: 0)
+    for dy in -4...4 { for dx in -4...4 {
+        var s = 0, n = 0
+        for y in stride(from: 10, to: h - 10, by: 1) { for x in stride(from: 12, to: w - 12, by: 1) {
+            let i = (y * w + x) * 4, j = ((y + dy) * w + x + dx) * 4
+            s += abs(Int(u[i + 1]) - Int(v[j + 1])); n += 1
+        } }
+        let d = Double(s) / Double(max(1, n)); if d < best.d { best = (d, dx, dy) }
+    } }
+    let e = elemente(l), f = elemente(q)
+    func z(_ d: [String: Any], _ k: String) -> Int { d[k] as! Int }
+    var frei = Set(f.indices), paare: [[String: Any]] = []
+    for a in e {
+        let i = frei.min { abs(z(f[$0], "x") - z(a, "x")) + 2 * abs(z(f[$0], "y") - z(a, "y")) < abs(z(f[$1], "x") - z(a, "x")) + 2 * abs(z(f[$1], "y") - z(a, "y")) }
+        guard let i, abs(z(f[i], "x") - z(a, "x")) + abs(z(f[i], "y") - z(a, "y")) < 30 else { paare.append(["live": a]); continue }
+        frei.remove(i); paare.append(["live": a, "probe": f[i]])
+    }
+    for i in frei.sorted() { paare.append(["probe": f[i]]) }
+    json(["versatz_probe": [best.x, best.y], "mittel": best.d, "gesamt": echtheit(l, q, CGRect(x: 12, y: 2, width: w - 24, height: h - 10)), "elemente": paare])
+    let abstand = 24, kopf = 28
+    let x = CGContext(data: nil, width: 2 * w + 3 * abstand, height: h + kopf + abstand, bitsPerComponent: 8, bytesPerRow: 0,
+                      space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+    x.setFillColor(CGColor(gray: 0.35, alpha: 1)); x.fill(CGRect(x: 0, y: 0, width: x.width, height: x.height))
+    x.draw(l, in: CGRect(x: abstand, y: abstand, width: w, height: h)); x.draw(q, in: CGRect(x: 2 * abstand + w, y: abstand, width: w, height: h))
+    NSGraphicsContext.current = NSGraphicsContext(cgContext: x, flipped: false)
+    for (t, px) in [("live, echter Bildschirm", abstand), ("Probebild", 2 * abstand + w)] {
+        (t as NSString).draw(at: CGPoint(x: px, y: h + abstand + 6), withAttributes: [.font: NSFont.systemFont(ofSize: 12, weight: .medium), .foregroundColor: NSColor.white])
+    }
+    try? NSBitmapImageRep(cgImage: x.makeImage()!).representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: ziel))
 }
 
 let _ = NSApplication.shared
