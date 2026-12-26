@@ -20,6 +20,7 @@ struct Mascot: View {
     var plan: Plan? = nil
     /// Für den Aufbau einer Karte: Anteil des schon gezeichneten Rings.
     var printing: Double = 1
+    var building = false
     /// VoiceOver liest den Zustand vor. Aus, wo der Text daneben dasselbe sagt.
     var spoken = false
     /// Der Date-Wert, dessen Schlussmoment schon gelaufen ist.
@@ -107,7 +108,7 @@ struct Mascot: View {
     private func ring(time: Double, flash: Double, strength: Double = 1, glint: Double = 1) -> LightRing {
         LightRing(size: size, time: time, flash: flash, strength: strength, glint: glint,
                   work: state == .working ? 1 : 0, wait: state == .waiting ? 1 : 0, sea: Double(sea),
-                  plan: plan?.share ?? 0, planned: plan == nil ? 0 : 1, printing: printing, running: sight.visible)
+                  plan: plan?.share ?? 0, planned: plan == nil ? 0 : 1, printing: printing, building: building, running: sight.visible)
     }
 
     /// Fortschritt des Schlussmoments (0…1, 0 = keiner) und seine Stärke: Bricht ihn ein neuer Zustand ab, klingt er in 0,4 s aus.
@@ -159,7 +160,8 @@ struct StagedMascot: View {
 
     var body: some View {
         let ready = Theme.calm || Self.instant
-        Mascot(size: size, state: then(ready ? start : start.addingTimeInterval(Motion.drawDelay + Motion.draw)), printing: ready || drawn ? 1 : 0)
+        Mascot(size: size, state: then(ready ? start : start.addingTimeInterval(Motion.drawDelay + Motion.draw)),
+               printing: ready || drawn || LightRing.live ? 1 : 0, building: !ready && LightRing.live)
             .onAppear { drawn = true }
     }
 }
@@ -286,6 +288,8 @@ struct LightRing: View, Animatable {
     var planned: Double = 0
     /// Aufbau: Anteil des schon gezeichneten Rings. Lichthof, Linse und Punkt kommen mit ihm.
     var printing: Double = 1
+    /// Neu im Fenster baut sich der Ring auf. Das führen die Lagen selbst (`RingLayerView.addBuild`), `printing` ist dabei schon 1.
+    var building = false
     /// Aus, wo niemand die Insel sieht.
     var running = true
     /// Im Fenster läuft der Ring als Lagen (`RingLayers`). Probebilder und „Bewegung reduzieren“ malen ihn, denn dort steht er.

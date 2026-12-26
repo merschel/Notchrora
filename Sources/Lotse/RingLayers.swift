@@ -36,6 +36,9 @@ final class RingLayerView: NSView {
     private var waving = false, turning = false
     /// Wann sich die erste Welle löst.
     private(set) var waveStart = 0.0
+    /// Beginn des Aufbaus, sobald der Ring das erste Mal erscheint.
+    private var buildStart: Double?
+    private var buildEnd: Double { (buildStart ?? -.infinity) + Motion.draw }
 
     override init(frame: NSRect) {
         coronas = [Corona(high: false, wait: false), Corona(high: true, wait: false), Corona(high: false, wait: true), Corona(high: true, wait: true)]
@@ -82,6 +85,8 @@ final class RingLayerView: NSView {
         CATransaction.begin(); CATransaction.setDisableActions(true)
         defer { CATransaction.commit() }
         let first = ring == nil || ring?.size != r.size
+        if r.building, buildStart == nil { buildStart = CACurrentMediaTime() + Motion.drawDelay }
+        let building = CACurrentMediaTime() < buildEnd
         ring = r
         let k = RingLook(r), side = 2 * k.u, box = CGRect(x: 0, y: 0, width: side, height: side), mid = CGPoint(x: k.u, y: k.u)
         if first {
@@ -143,6 +148,10 @@ final class RingLayerView: NSView {
             revealMask.colors = [a(0), a(from), a(min(1, end)), a(1)].map { CGColor(gray: 0, alpha: $0) }
             revealMask.locations = [0, from, min(1, end), 1].map { NSNumber(value: $0) }
             if reveal.mask == nil { reveal.mask = revealMask }
+        } else if building {
+            if reveal.mask == nil { reveal.mask = revealMask }
+            revealMask.colors = Self.stops.map { _ in CGColor(gray: 0, alpha: 1) }
+            revealMask.locations = Self.stops.map { NSNumber(value: $0) }
         } else if reveal.mask != nil { reveal.mask = nil }
 
         // Punkte: einer läuft um, der andere steht am Ende des Plans.
@@ -159,8 +168,40 @@ final class RingLayerView: NSView {
         let turn = on && k.bead + k.sweep + q > 0.005 && r.work > 0.001
         if turn != turning { turn ? startTurn() : stopTurn() }
         let wave = on && r.wait > 0.001
-        if wave != waving { wave ? startWaves(k, after: r.printing < 1 ? Motion.drawDelay + Motion.draw : 0.35) : stopWaves() }
+        if wave != waving { wave ? startWaves(k, after: building ? buildEnd - CACurrentMediaTime() : r.printing < 1 ? Motion.drawDelay + Motion.draw : 0.35) : stopWaves() }
         running = on
+        if first, building { addBuild(r) }
+    }
+
+    /// Der Aufbau als Bewegung im Fensterserver: Von SwiftUI je Bild geführt, blieb der Ring in fast jedem Lauf für ein Bild stehen.
+    /// Dieselbe Rechnung wie sonst, an 80 Stellen der Kurve abgetastet.
+    private func addBuild(_ r: LightRing) {
+        let n = 80, tip = RingLook.tip
+        let looks = (0...n).map { i -> (p: Double, k: RingLook) in
+            var s = r; s.printing = Self.eased(Double(i) / Double(n)); return (s.printing, RingLook(s))
+        }
+        func run(_ l: CALayer, _ key: String, _ values: [Any]) {
+            let a = CAKeyframeAnimation(keyPath: key)
+            a.values = values; a.duration = Motion.draw; a.beginTime = buildStart ?? 0; a.fillMode = .backwards
+            l.add(a, forKey: "build." + key)
+        }
+        // Feste Stützstellen rundum, nur ihre Deckkraft wandert: Bewegte `locations` stehen in einer Maske still.
+        run(revealMask, "colors", looks.map { x in Self.stops.map { CGColor(gray: 0, alpha: min(1, max(0, (x.p * (1 + tip) - $0) / tip))) } })
+        for (l, part) in [(halo, \RingLook.haloLow), (pulse, \RingLook.haloSwing)] as [(CAGradientLayer, KeyPath<RingLook, Double>)] {
+            run(l, "colors", looks.map { x in x.k.haloStops(x.k[keyPath: part]).map { $0.color.cg($0.alpha) } })
+        }
+        if !looks[n].k.small { run(lensTone, "colors", looks.map { [$0.k.tone.cg(0), $0.k.tone.cg((0.10 + 0.08 * looks[n].k.power) * $0.k.here)] }) }
+        for l in coronas.map(\.layer) + [bead, planBead] where !l.isHidden { run(l, "opacity", looks.map { Double(l.opacity) * $0.k.here }) }
+    }
+
+    private static let stops = (0...90).map { Double($0) / 90 }
+
+    /// `easeInOut` wie `Motion.build`: Bézier (0,42 · 0) (0,58 · 1), nach der Zeit aufgelöst.
+    static func eased(_ x: Double) -> Double {
+        func b(_ a: Double, _ c: Double, _ t: Double) -> Double { 3 * a * t * (1 - t) * (1 - t) + 3 * c * t * t * (1 - t) + t * t * t }
+        var lo = 0.0, hi = 1.0
+        for _ in 0..<30 { let m = (lo + hi) / 2; if b(0.42, 0.58, m) < x { lo = m } else { hi = m } }
+        return b(0, 1, (lo + hi) / 2)
     }
 
     // MARK: Teile
