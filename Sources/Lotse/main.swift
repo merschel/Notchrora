@@ -761,7 +761,7 @@ enum Demo {
         if let gone = ProcessInfo.processInfo.environment["LOTSE_USAGE_MISSING"] { m.limits.removeAll { $0.label == gone } }
         m.notices = [
             Notice(kind: .system, appID: "com.tdesktop.Telegram", appName: "Telegram", title: "Anna", body: "Kannst du heute Abend noch Brot mitbringen?", date: now.addingTimeInterval(-120)),
-            Notice(kind: .system, appID: "com.apple.mail", appName: "Mail", title: "Angebot Q1", body: "Anbei die überarbeitete Fassung – bitte bis Mittwoch freigeben.", date: now.addingTimeInterval(-2400)),
+            Notice(kind: .system, appID: "com.apple.mail", appName: "Mail", title: "Angebot Q1", body: "Anbei die überarbeitete Fassung – bitte bis Mittwoch freigeben.", date: now.addingTimeInterval(-2400), card: "mail"),
         ]
         m.weather = Weather(city: "Hamburg", temperature: 8, high: 10, low: 4, symbol: "cloud.sun.fill")
         m.today = ClaudeDay(tokens: 4_260_000, sessions: 6, tools: 812, top: "Lotse")
