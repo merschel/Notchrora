@@ -1,8 +1,8 @@
 name: Prüfung
 
+# Nur im Pull Request: Übernommen wird genau der geprüfte Commit (Fast-Forward),
+# ein zweiter Lauf auf main prüfte dasselbe noch einmal. Von Hand: „Run workflow“.
 on:
-  push:
-    branches: [main]
   pull_request:
   workflow_dispatch:
 
