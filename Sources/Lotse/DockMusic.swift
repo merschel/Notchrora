@@ -802,7 +802,7 @@ struct LipClock: Equatable {
 }
 
 /// Fortschritt und Zeiten der Musik-Lippe. Läuft nur, solange das Menü offen ist (sonst gibt es die Ansicht nicht) und Musik
-/// spielt; der Balken wandert dabei höchstens 2 pt je Sekunde, `fps` Bilder reichen für einen ruhigen Lauf.
+/// spielt; der Balken wandert dabei höchstens 2 pt je Sekunde, rund `fps` Bilder im gleichmäßigen Takt des Bildschirms reichen für einen ruhigen Lauf.
 struct LipTimeline: View {
     var track: Track
     @State private var clock: LipClock
@@ -818,7 +818,7 @@ struct LipTimeline: View {
             if Motion.reduced {     // ein ruhiger Schritt je Sekunde; `.animation` hielte so lange Abstände nicht ein
                 TimelineView(.periodic(from: start, by: 1)) { ctx in content(ctx.date) }
             } else {
-                TimelineView(.animation(minimumInterval: 1 / Self.fps, paused: !clock.playing)) { ctx in content(ctx.date) }
+                TimelineView(.animation(minimumInterval: Motion.evenInterval(Self.fps), paused: !clock.playing)) { ctx in content(ctx.date) }
             }
         }
         .onChange(of: Key(title: track.title, artist: track.artist, playing: track.isPlaying, position: track.position,

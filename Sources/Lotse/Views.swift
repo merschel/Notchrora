@@ -661,14 +661,44 @@ struct BehindBlur: NSViewRepresentable {
 /// Die Arbeitswelle am unteren Rand der Pille, in mehreren Spielarten.
 struct WorkWave: View {
     var style: WaveStyle = .fine
-    @Environment(\.accessibilityReduceMotion) private var still
+    /// Fester Zeitpunkt für Vergleichsbilder.
+    var at: Double? = nil
+    @ObservedObject private var sight = RingSight.shared
 
     static var colors: [Color] { Theme.tones.wave }
+    static let breathSpeed = 1.6, cometSpeed = 1.1
+    /// Glimmen: Stärke zur Zeit `t`.
+    static func breath(_ t: Double) -> Double { 0.35 + 0.65 * (0.5 + 0.5 * sin(t * breathSpeed)) }
+    /// Länge des Schweifs (−1…1): in der Mitte voll, vor der Umkehr läuft er zusammen.
+    static func tail(_ t: Double) -> Double { let c = cos(t * cometSpeed); return c / max(abs(c), 0.35) }
+    /// Nach dieser Zeit wiederholt sich die Welle ohne Sprung (alle Läufe darin sind Vielfache von 0,3).
+    static let wavePeriod = 2 * Double.pi / 0.3
+
+    /// Zwei gegenläufige Wellenberge plus ein feines Kräuseln; zu den Enden hin flach.
+    static func line(_ size: CGSize, t: Double, bold: Bool) -> Path {
+        var path = Path()
+        let w = size.width, steps = max(2, Int(w / 2))
+        for i in 0...steps {
+            let x = w * CGFloat(i) / CGFloat(steps), u = Double(x / w)
+            let a = exp(-pow((u - (0.5 + 0.42 * sin(t * 0.9))) / 0.09, 2))
+            let b = exp(-pow((u - (0.5 + 0.36 * sin(t * 0.6 + 2.1))) / 0.13, 2)) * 0.6
+            let ripple = sin(u * 26 - t * 3.3) * 0.12
+            let y = 3 + CGFloat((a + b + ripple) * sin(u * .pi)) * (bold ? 11 : 6)
+            if i == 0 { path.move(to: CGPoint(x: x, y: y)) } else { path.addLine(to: CGPoint(x: x, y: y)) }
+        }
+        return path
+    }
 
     var body: some View {
-        // Das langsame Glimmen kommt mit halb so vielen Bildern aus – das spart über Stunden spürbar Strom.
-        TimelineView(.animation(minimumInterval: style == .breath ? 1.0 / 15 : 1.0 / 30, paused: still)) { ctx in
-            let t = Probe.time ?? (still ? 0.8 : ctx.date.timeIntervalSinceReferenceDate)
+        if LightRing.live && !Theme.calm {
+            WaveLayers(style: style, running: sight.visible).accessibilityHidden(true)
+        } else {
+            painted(at ?? Probe.time ?? 0.8)
+        }
+    }
+
+    /// Standbild: für Probebilder und „Bewegung reduzieren“.
+    private func painted(_ t: Double) -> some View {
             Canvas { g, size in
                 let w = size.width
                 let shift = CGFloat((t * 0.12).truncatingRemainder(dividingBy: 1)) * w
@@ -678,7 +708,7 @@ struct WorkWave: View {
                 case .comet:
                     // Ein heller Punkt mit Schweif pendelt am Rand entlang.
                     let u = 0.5 + 0.46 * sin(t * 1.1)
-                    let dir: CGFloat = cos(t * 1.1) >= 0 ? 1 : -1
+                    let dir = CGFloat(Self.tail(t))
                     let x = w * CGFloat(u)
                     var line = Path(); line.move(to: CGPoint(x: 0, y: 3)); line.addLine(to: CGPoint(x: w, y: 3))
                     g.stroke(line, with: .color(Theme.accent.opacity(0.18)), lineWidth: 1)
@@ -690,7 +720,7 @@ struct WorkWave: View {
                     g.stroke(tail, with: fade, style: StrokeStyle(lineWidth: 1.8, lineCap: .round))
                 case .breath:
                     // Der ganze Rand glimmt langsam auf und ab.
-                    let k = 0.35 + 0.65 * (0.5 + 0.5 * sin(t * 1.6))
+                    let k = Self.breath(t)
                     var line = Path(); line.move(to: CGPoint(x: 0, y: 3)); line.addLine(to: CGPoint(x: w, y: 3))
                     var glow = g; glow.addFilter(.blur(radius: 7)); glow.opacity = k
                     glow.stroke(line, with: shade, style: StrokeStyle(lineWidth: 9, lineCap: .round))
@@ -698,24 +728,12 @@ struct WorkWave: View {
                     sharp.stroke(line, with: shade, style: StrokeStyle(lineWidth: 1.4, lineCap: .round))
                 default:
                     let bold = style == .bold
-                    var path = Path()
-                    let steps = max(2, Int(w / 2))
-                    for i in 0...steps {
-                        let x = w * CGFloat(i) / CGFloat(steps)
-                        let u = Double(x / w)
-                        // Zwei gegenläufige Wellenberge plus ein feines Kräuseln; zu den Enden hin flach.
-                        let a = exp(-pow((u - (0.5 + 0.42 * sin(t * 0.9))) / 0.09, 2))
-                        let b = exp(-pow((u - (0.5 + 0.36 * sin(t * 0.6 + 2.1))) / 0.13, 2)) * 0.6
-                        let ripple = sin(u * 26 - t * 3.2) * 0.12
-                        let y = 3 + CGFloat((a + b + ripple) * sin(u * .pi)) * (bold ? 11 : 6)
-                        if i == 0 { path.move(to: CGPoint(x: x, y: y)) } else { path.addLine(to: CGPoint(x: x, y: y)) }
-                    }
+                    let path = Self.line(size, t: t, bold: bold)
                     var glow = g; glow.addFilter(.blur(radius: bold ? 8 : 5))
                     glow.stroke(path, with: shade, style: StrokeStyle(lineWidth: bold ? 8 : 5, lineCap: .round))
                     g.stroke(path, with: shade, style: StrokeStyle(lineWidth: bold ? 2.2 : 1.4, lineCap: .round, lineJoin: .round))
                 }
             }
-        }
         // Zu den Rändern hin ausblenden, damit die Linie aus der Pille herauswächst.
         .mask(LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.16),
                                      .init(color: .black, location: 0.84), .init(color: .clear, location: 1)],
@@ -727,14 +745,14 @@ struct WorkWave: View {
 /// Spielart „Umriss": Ein Lichtband läuft um Seiten und Unterkante der Pille.
 struct OutlineGlow: View {
     var radius: CGFloat
-    @Environment(\.accessibilityReduceMotion) private var still
+    @ObservedObject private var sight = RingSight.shared
 
     var body: some View {
-        TimelineView(.animation(minimumInterval: 1.0 / 30, paused: still)) { ctx in
-            let t = still ? 0.0 : ctx.date.timeIntervalSinceReferenceDate
+        if LightRing.live && !Theme.calm {
+            WaveLayers(style: .outline, radius: radius, running: sight.visible).accessibilityHidden(true)
+        } else {
             let shape = NotchShape(bottomRadius: radius)
-            let paint = AngularGradient(colors: [.clear, Theme.tones.wave[0], Theme.tones.wave[1], Theme.tones.wave[2], .clear],
-                                        center: .center, angle: .degrees((t * 80).truncatingRemainder(dividingBy: 360)))
+            let paint = AngularGradient(colors: [.clear, Theme.tones.wave[0], Theme.tones.wave[1], Theme.tones.wave[2], .clear], center: .center, angle: .zero)
             ZStack {
                 shape.stroke(paint, lineWidth: 5).blur(radius: 5)
                 shape.stroke(paint, lineWidth: 1.5)
@@ -742,8 +760,8 @@ struct OutlineGlow: View {
             // Die Oberkante liegt am Bildschirmrand – dort kein Licht.
             .mask(LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.45)],
                                  startPoint: .top, endPoint: .bottom).padding(-12))
+            .accessibilityHidden(true)
         }
-        .accessibilityHidden(true)
     }
 }
 
@@ -1119,7 +1137,9 @@ struct Ticker<Rest: View>: View {
     @State private var wing: CGFloat = 0
     @Environment(\.accessibilityReduceMotion) private var still
 
-    private static var speed: Double { 34 }
+    /// Rund 34 pt/s, auf den Takt des Bildschirms gelegt: Text steht nur auf ganzen Pixeln scharf, also rückt er in jedem n-ten Bild
+    /// genau einen Pixel. Bei 34 pt/s auf 50 Hz wären es mal ein, mal zwei Bilder je Pixel, das ruckelt.
+    private static var speed: Double { Motion.evenSpeed(34) }
     private static var lead: Double { 0.9 }
     private static var hold: Double { 1.1 }
     private static var pause: Double { 12 }
@@ -1411,7 +1431,7 @@ struct DeviceCard: View {
             } else if Theme.calm {
                 content(t: 9)
             } else {
-                TimelineView(.animation(minimumInterval: 1.0 / 30)) { ctx in
+                TimelineView(.animation) { ctx in
                     content(t: ctx.date.timeIntervalSince(start) - 0.28)      // erst, wenn die Form fast steht
                 }
             }
@@ -1423,24 +1443,31 @@ struct DeviceCard: View {
     private func ramp(_ t: Double, _ from: Double, _ to: Double) -> Double { min(1, max(0, (t - from) / (to - from))) }
 
     private func content(t: Double) -> some View {
-        let lit = t >= 0.50 && t < 2.6                       // „verbunden": alles leuchtet auf
+        let lit = smooth(0.42, 0.62, t) * (1 - smooth(2.5, 2.8, t))      // „verbunden": alles leuchtet auf
         let text = ramp(t, 0.55, 1.05)
-        let ease = 1 - (1 - text) * (1 - text)
+        let ease = smooth(0, 1, text)
         return HStack(spacing: 16) {
             Canvas { ctx, sz in
                 let rows = glyph.count, cols = glyph[0].count
                 let pitch = min(sz.width / CGFloat(cols), sz.height / CGFloat(rows))
                 let d = pitch * 0.74
+                func dot(_ x: Int, _ y: Int) -> Path {
+                    Path(ellipseIn: CGRect(x: CGFloat(x) * pitch + (pitch - d) / 2, y: CGFloat(y) * pitch + (pitch - d) / 2, width: d, height: d))
+                }
                 let left = ramp(t, 0.0, 0.25), right = ramp(t, 0.25, 0.45)
                 for (y, row) in glyph.enumerated() {
                     for (x, c) in row.enumerated() where c == "#" {
                         let progress = x < cols / 2 ? left : right
-                        guard Double(y) < progress * Double(rows) else { continue }
-                        var color = lit ? Theme.tones.dots : Color.white.opacity(0.35)
+                        // Jede Zeile blendet ein, während der Druck über sie läuft: keine Zeile springt.
+                        let ink = min(1, max(0, progress * Double(rows + 2) - Double(y)) / 2)
+                        guard ink > 0 else { continue }
                         // Ein einzelner Punkt blinkt als Lebenszeichen.
-                        if kind != "mail", x == 1, y == 6, Int(max(0, t) / 0.2) % 2 == 0 { color = Color(red: 1.0, green: 0.42, blue: 0.40) }
-                        let r = CGRect(x: CGFloat(x) * pitch + (pitch - d) / 2, y: CGFloat(y) * pitch + (pitch - d) / 2, width: d, height: d)
-                        ctx.fill(Path(ellipseIn: r), with: .color(color))
+                        if kind != "mail", x == 1, y == 6 {
+                            ctx.fill(dot(x, y), with: .color(Color(red: 1.0, green: 0.42, blue: 0.40).opacity(ink * (0.35 + 0.65 * (0.5 + 0.5 * cos(t * 5 * .pi))))))
+                            continue
+                        }
+                        ctx.fill(dot(x, y), with: .color(.white.opacity(0.35 * ink * (1 - lit))))
+                        if lit > 0 { ctx.fill(dot(x, y), with: .color(Theme.tones.dots.opacity(ink * lit))) }
                     }
                 }
             }
@@ -1459,8 +1486,8 @@ struct DeviceCard: View {
             if kind != "mail" { Canvas { ctx, sz in
                 let centre = CGPoint(x: 1.5, y: sz.height / 2)
                 for (i, radius) in [6.0, 12.5, 19.0].enumerated() {
-                    var alpha = t < 0.50 ? 0.15 : 1.0
-                    if i > 0 { alpha *= 1 - ramp(t, 0.9 + (i == 2 ? 0 : 0.18), 1.3 + (i == 2 ? 0 : 0.18)) * 0.9 }
+                    var alpha = mix(0.15, 1, smooth(0.42, 0.62, t))
+                    if i > 0 { alpha *= 1 - smooth(0.9 + (i == 2 ? 0 : 0.18), 1.3 + (i == 2 ? 0 : 0.18), t) * 0.9 }
                     let count = 4 + i * 3
                     for k in 0..<count {
                         let angle = (-0.78 + 1.56 * Double(k) / Double(count - 1))
@@ -2355,6 +2382,7 @@ struct Meter: View {
                 }
             }
             MeterBar(share: pending ? nil : limit.percent / 100, color: UsageTone.color(limit.percent))
+                .animation(Motion.content, value: limit.percent)
         }
         .frame(maxWidth: .infinity)
         .accessibilityElement(children: .ignore)
@@ -2372,11 +2400,12 @@ struct Meter: View {
 
 /// Die Leiste eines Limits im Licht des Rings: Der gefüllte Teil wird zum Ende hin heller, dort sitzt der Lichtpunkt (`spark`) in einem
 /// Schein. Punkt und Schein ragen über die Leiste hinaus, ohne Platz zu beanspruchen (gebaut wie `LipProgress`).
-private struct MeterBar: View {
+private struct MeterBar: View, Animatable {
     /// nil = noch kein Wert: leere Bahn ohne Licht.
     var share: Double?
     var color: Color
     private static let height: CGFloat = 3, reach: CGFloat = 7
+    nonisolated var animatableData: Double { get { share ?? 0 } set { if share != nil { share = newValue } } }
 
     var body: some View {
         Capsule().fill(Color.white.opacity(0.13))

@@ -363,34 +363,43 @@ private final class Corona {
     }
 }
 
-extension RingLayerView {
-    /// Bild der Lagen zu einem Zeitpunkt, ohne Fenster gerechnet (`CARenderer`), auf Schwarz.
-    func picture(at time: Double, scale: CGFloat) -> CGImage? {
-        guard let gpu = MTLCreateSystemDefaultDevice(), let queue = gpu.makeCommandQueue(), let size = ring?.size else { return nil }
-        let px = Int(size * scale)
-        let d = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .bgra8Unorm, width: px, height: px, mipmapped: false)
+/// Rechnet Lagen samt ihren Bewegungen zu einem beliebigen Zeitpunkt aus, ohne Fenster und Bildschirm (`CARenderer`).
+enum LayerPicture {
+    static func take(_ layer: CALayer, _ size: CGSize, at time: Double, scale: CGFloat) -> CGImage? {
+        guard let gpu = MTLCreateSystemDefaultDevice(), let queue = gpu.makeCommandQueue() else { return nil }
+        let w = Int(size.width * scale), h = Int(size.height * scale), row = w * 4
+        let d = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .bgra8Unorm, width: w, height: h, mipmapped: false)
         d.usage = [.renderTarget, .shaderRead]; d.storageMode = .shared
         guard let t = gpu.makeTexture(descriptor: d) else { return nil }
         let host = CALayer()
-        host.backgroundColor = .black
-        host.bounds = CGRect(x: 0, y: 0, width: px, height: px); host.position = CGPoint(x: px / 2, y: px / 2)
-        rescale(scale)
-        root.removeFromSuperlayer()
-        root.position = CGPoint(x: CGFloat(px) / 2, y: CGFloat(px) / 2)
-        root.setAffineTransform(CGAffineTransform(scaleX: scale, y: scale))
-        host.addSublayer(root)
+        host.backgroundColor = .black; host.isGeometryFlipped = true
+        host.bounds = CGRect(x: 0, y: 0, width: w, height: h); host.position = CGPoint(x: w / 2, y: h / 2)
+        layer.removeFromSuperlayer()
+        layer.position = CGPoint(x: CGFloat(w) / 2, y: CGFloat(h) / 2)
+        layer.setAffineTransform(CGAffineTransform(scaleX: scale, y: scale))
+        host.addSublayer(layer)
         let r = CARenderer(mtlTexture: t, options: [kCARendererMetalCommandQueue: queue, kCARendererColorSpace: CGColorSpace(name: CGColorSpace.sRGB)!])
         r.layer = host; r.bounds = host.bounds
         CATransaction.flush()
         r.beginFrame(atTime: time, timeStamp: nil); r.addUpdate(r.bounds); r.render(); r.endFrame()
         queue.makeCommandBuffer().map { $0.commit(); $0.waitUntilCompleted() }
-        var bytes = [UInt8](repeating: 0, count: px * px * 4)
-        t.getBytes(&bytes, bytesPerRow: px * 4, from: MTLRegionMake2D(0, 0, px, px), mipmapLevel: 0)
+        var up = [UInt8](repeating: 0, count: row * h), bytes = up
+        t.getBytes(&up, bytesPerRow: row, from: MTLRegionMake2D(0, 0, w, h), mipmapLevel: 0)
+        for y in 0..<h { bytes.replaceSubrange(y * row..<(y + 1) * row, with: up[(h - 1 - y) * row..<(h - y) * row]) }     // die Textur beginnt unten
         return CGDataProvider(data: Data(bytes) as CFData).flatMap {
-            CGImage(width: px, height: px, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: px * 4, space: CGColorSpace(name: CGColorSpace.sRGB)!,
+            CGImage(width: w, height: h, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: row, space: CGColorSpace(name: CGColorSpace.sRGB)!,
                     bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.noneSkipFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue),
                     provider: $0, decode: nil, shouldInterpolate: false, intent: .defaultIntent)
         }
+    }
+}
+
+extension RingLayerView {
+    /// Bild der Lagen zu einem Zeitpunkt, auf Schwarz.
+    func picture(at time: Double, scale: CGFloat) -> CGImage? {
+        guard let size = ring?.size else { return nil }
+        rescale(scale)
+        return LayerPicture.take(root, CGSize(width: size, height: size), at: time, scale: scale)
     }
 
     /// `--ring-compare <ordner>`: je Zustand gemalter Ring (oben) und Lagen (unten), in 92, 46 und 25 pt, doppelte Auflösung.

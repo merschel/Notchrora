@@ -28,6 +28,17 @@ enum Motion {
     /// Kleines, das an seinem Platz ein- oder ausblendet; bleibt auch mit „Bewegung reduzieren“.
     static let fade = Animation.easeOut(duration: 0.2)
 
+    /// Bildrate des Bildschirms, auf dem die Insel steht.
+    static var displayRate: Double { Double(max(30, NSScreen.main?.maximumFramesPerSecond ?? 60)) }
+    /// Abstand für `TimelineView`, wenn etwas Langsames nicht jedes Bild braucht: ein ganzer Teil des Bildschirmtakts nahe an `fps`.
+    /// 20 oder 30 Bilder/s auf 50 Hz wechseln zwischen zwei und drei Bildern Abstand, das sieht man als Ruckeln.
+    static func evenInterval(_ fps: Double) -> TimeInterval { (max(1, (displayRate / fps).rounded(.down)) - 0.1) / displayRate }
+    /// Tempo nahe an `points` je Sekunde, bei dem in jedem n-ten Bild genau ein Pixel (oder in jedem Bild n Pixel) vergeht.
+    static func evenSpeed(_ points: Double) -> Double {
+        let perFrame = points * Double(NSScreen.main?.backingScaleFactor ?? 2) / displayRate
+        return points / perFrame * (perFrame >= 1 ? perFrame.rounded() : 1 / (1 / perFrame).rounded())
+    }
+
     /// Drücken: Der Knopf gibt sofort nach (0,96) und federt beim Loslassen zurück, beides in 0,1 s.
     static let pressScale: CGFloat = 0.96
     static let pressDuration: TimeInterval = 0.1
