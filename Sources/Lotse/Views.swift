@@ -953,15 +953,16 @@ struct TopRow: View {
                 if alone {
                     EmptyView()
                 } else if model.mode == .compact {
+                    // Nur wenn rechts etwas steht: Auch ein leerer Platzhalter hielte 8 pt Abstand, die dem Text fehlen.
                     // Zugeklappt ohne Notch: Die Laufzeit rückt bis auf denselben Abstand an den Text heran,
                     // den auch das Leuchtfeuer zum Text hat. Der Text darf sich zuerst ausbreiten.
-                    ZStack { if Self.hasTrail(model) { trail.fixedSize().transition(Motion.follow) } }
+                    if Self.hasTrail(model) { trail.fixedSize()
                         .background(GeometryReader { g in Color.clear.preference(key: TrailWidthKey.self, value: g.size.width) })
                         .onPreferenceChange(TrailWidthKey.self) { w in
                             if w > 0, abs(w - model.trailWidth) > 0.5 { DispatchQueue.main.async { model.trailWidth = w } }
                         }
                         .frame(maxWidth: .infinity, alignment: .trailing)
-                        .transition(Motion.follow)
+                        .transition(Motion.follow) }
                 } else {
                     Spacer(minLength: 10)
                     trail
@@ -986,11 +987,12 @@ struct TopRow: View {
         if model.hasNotch, model.mode == .compact {
             // Zugeklappt am Notch: links, worum es geht (danach das Kurzwort), rechts die Einzelheit (danach Laufzeit oder Zähler).
             Ticker(full: Self.halves(s).0) {
-                Text(s.short).font(Theme.bar).foregroundStyle(Theme.text).lineLimit(1)
+                Text(s.short).font(Theme.bar).foregroundStyle(Theme.text).lineLimit(1).background { TextFit(text: s.short) }
             }
         } else if !(alone && model.mode == .compact) {
-            Text(model.hasNotch && !(s.short.isEmpty && model.mode == .peek) ? s.short : s.text)
-                .font(Theme.bar).foregroundStyle(Theme.text).lineLimit(1)
+            let text = model.hasNotch && !(s.short.isEmpty && model.mode == .peek) ? s.short : s.text
+            Text(text)
+                .font(Theme.bar).foregroundStyle(Theme.text).lineLimit(1).background { TextFit(text: text) }
                 .transition(model.mode == .compact ? Motion.follow : .opacity)      // erst wandert der Ring vorbei, dann kommt der Text
                 .contentTransition(.identity)
                 .id(model.mode == .compact ? s.text : "")       // ein neuer Text kommt, wenn der alte weg ist, nie beide übereinander
@@ -1136,6 +1138,15 @@ struct TopRow: View {
                 }
             }
         }
+    }
+}
+
+/// Nur für den Selbsttest: meldet, wie viel Platz ein Text der Kopfzeile wirklich bekommt.
+struct TextFit: View {
+    var text: String
+    @MainActor static var probe: ((String, CGFloat) -> Void)?
+    var body: some View {
+        if let probe = Self.probe { GeometryReader { g in let _ = probe(text, g.size.width); Color.clear } }
     }
 }
 
