@@ -26,7 +26,8 @@ enum Motion {
     static var build: Animation? { reduced ? nil : .easeInOut(duration: draw).delay(drawDelay) }
 
     /// Kleines, das an seinem Platz ein- oder ausblendet; bleibt auch mit „Bewegung reduzieren“.
-    static let fade = Animation.easeOut(duration: 0.2)
+    static let fadeTime: TimeInterval = 0.2
+    static let fade = Animation.easeOut(duration: fadeTime)
 
     /// Bildrate des Bildschirms, auf dem die Insel steht.
     static var displayRate: Double { Double(max(30, NSScreen.main?.maximumFramesPerSecond ?? 60)) }

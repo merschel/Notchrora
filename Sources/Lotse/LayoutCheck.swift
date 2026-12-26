@@ -323,8 +323,8 @@ import SwiftUI
     /// (Hinweise mit Maskottchen sind bewusst links eingerückt und schmaler als die Fläche).
     static let probeModes: [(mode: String, sides: Set<String>)] = [
         ("peek", ["oben", "unten"]), ("peek-system", ["oben", "unten", "links"]), ("peek-cal", ["oben", "unten", "links", "rechts", "Ecke unten rechts"]),
-        ("ask", ["oben", "unten", "rechts"]), ("question", ["oben", "unten", "rechts"]), ("card", ["oben", "unten", "links"]),
-        ("mail", ["oben", "unten", "links"]), ("done", ["oben", "unten"]),
+        ("ask", ["oben", "unten", "rechts"]), ("question", ["oben", "unten", "rechts"]), ("card", ["oben", "unten", "links", "Ecke unten links"]),
+        ("mail", ["oben", "unten", "links", "Ecke unten links"]), ("done", ["oben", "unten"]),
         ("away", ["oben", "unten", "links", "rechts", "Ecke unten rechts"]), ("leave", ["oben", "unten", "links", "rechts", "Ecke unten rechts"]),
         ("setup", ["oben", "unten", "links", "rechts", "Ecke unten rechts"]), ("setup-one", ["oben", "unten", "links", "rechts", "Ecke unten rechts"]),
         ("hint-calendar", ["oben", "unten", "links", "rechts"]),

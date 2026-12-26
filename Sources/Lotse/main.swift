@@ -957,11 +957,9 @@ enum Demo {
             m.peekNotice = Notice(kind: .info, appID: nil, appName: "", title: "Lädt", body: "82 %", brief: true, symbol: "bolt.fill")
             m.mode = .peek
         case "mail":
-            DeviceCard.freeze = 1.2
             m.peekNotice = Notice(kind: .system, appID: "com.apple.mail", appName: "Mail", title: "Anna Berger", body: "Angebot Q1 – überarbeitete Fassung", card: "mail")
             m.mode = .peek
-        case "card", "card-early":
-            DeviceCard.freeze = mode == "card" ? 0.8 : 0.3
+        case "card":
             m.peekNotice = Notice(kind: .info, appID: nil, appName: "", title: "AirPods Pro", body: "Verbunden", card: "headphones")
             m.mode = .peek
         case "drop": m.mode = .drop

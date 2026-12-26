@@ -91,7 +91,6 @@ struct Tones {
     var surface: [Color]         // dunkle Fläche der Insel
     var tint: Color
     var cover: [Color]           // Platzhalter ohne Albumbild
-    var dots: Color              // Punktgrafik der Geräte-Karten
     var wave: [Color]            // Arbeitsanzeige
     var chosen: [Color]          // gewählte Fläche (Hover-Kacheln der Ablage)
 
@@ -101,7 +100,7 @@ struct Tones {
         accent: c(0.66, 0.82, 1.0), light: c(0.80, 0.89, 0.99), onLight: c(0.10, 0.16, 0.26), warn: c(1.0, 0.80, 0.52),
         button: [c(0.90, 0.95, 1.0), c(0.70, 0.83, 0.98)],
         surface: [c(0.02, 0.025, 0.035), c(0.075, 0.09, 0.125)], tint: c(0.07, 0.085, 0.12),
-        cover: [c(0.30, 0.47, 0.68), c(0.18, 0.28, 0.44)], dots: c(0.86, 0.93, 1.0),
+        cover: [c(0.30, 0.47, 0.68), c(0.18, 0.28, 0.44)],
         wave: [c(0.66, 0.82, 1.0), c(0.70, 0.62, 1.0), c(1.0, 0.66, 0.84), c(0.66, 0.82, 1.0)],
         chosen: [c(0.32, 0.44, 0.62), c(0.25, 0.36, 0.53)])
 
@@ -110,7 +109,7 @@ struct Tones {
         accent: c(1.0, 0.72, 0.42), light: c(1.0, 0.87, 0.68), onLight: c(0.22, 0.14, 0.06), warn: c(1.0, 0.50, 0.44),
         button: [c(1.0, 0.93, 0.80), c(0.98, 0.79, 0.54)],
         surface: [c(0.028, 0.025, 0.022), c(0.10, 0.09, 0.08)], tint: c(0.10, 0.09, 0.08),
-        cover: [c(0.62, 0.43, 0.24), c(0.36, 0.24, 0.13)], dots: c(1.0, 0.94, 0.85),
+        cover: [c(0.62, 0.43, 0.24), c(0.36, 0.24, 0.13)],
         wave: [c(1.0, 0.72, 0.42), c(1.0, 0.88, 0.66), c(0.94, 0.55, 0.26), c(1.0, 0.72, 0.42)],
         chosen: [c(0.60, 0.43, 0.24), c(0.50, 0.35, 0.19)])
 
@@ -120,7 +119,7 @@ struct Tones {
         accent: c(0.52, 0.81, 0.82), light: c(0.78, 0.92, 0.93), onLight: c(0.03, 0.17, 0.22), warn: c(1.0, 0.70, 0.40),
         button: [c(0.86, 0.96, 0.96), c(0.56, 0.82, 0.83)],
         surface: [c(0.012, 0.022, 0.05), c(0.04, 0.085, 0.14)], tint: c(0.035, 0.075, 0.13),
-        cover: [c(0.20, 0.47, 0.53), c(0.10, 0.22, 0.45)], dots: c(0.88, 0.96, 0.96),
+        cover: [c(0.20, 0.47, 0.53), c(0.10, 0.22, 0.45)],
         wave: [c(0.52, 0.81, 0.82), c(0.42, 0.66, 1.0), c(0.62, 0.52, 1.0), c(0.52, 0.81, 0.82)],
         chosen: [c(0.14, 0.44, 0.52), c(0.11, 0.34, 0.44)])
 
@@ -129,7 +128,7 @@ struct Tones {
         accent: c(0.52, 0.81, 0.82), light: c(0.78, 0.92, 0.93), onLight: c(0.03, 0.15, 0.17), warn: c(1.0, 0.55, 0.36),
         button: [c(0.86, 0.96, 0.96), c(0.56, 0.82, 0.83)],
         surface: [c(0.02, 0.022, 0.02), c(0.075, 0.08, 0.072)], tint: c(0.07, 0.075, 0.068),
-        cover: [c(0.22, 0.44, 0.46), c(0.10, 0.20, 0.22)], dots: c(0.88, 0.96, 0.96),
+        cover: [c(0.22, 0.44, 0.46), c(0.10, 0.20, 0.22)],
         wave: [c(0.52, 0.81, 0.82), c(0.80, 0.94, 0.95), c(0.40, 0.66, 0.86), c(0.52, 0.81, 0.82)],
         chosen: [c(0.22, 0.42, 0.44), c(0.17, 0.34, 0.36)])
 
@@ -138,7 +137,7 @@ struct Tones {
         accent: c(0.78, 0.96, 0.36), light: c(0.88, 0.98, 0.62), onLight: c(0.09, 0.13, 0.02), warn: c(1.0, 0.55, 0.36),
         button: [c(0.93, 1.0, 0.72), c(0.76, 0.94, 0.36)],
         surface: [c(0.02, 0.022, 0.02), c(0.075, 0.08, 0.072)], tint: c(0.07, 0.075, 0.068),
-        cover: [c(0.42, 0.56, 0.18), c(0.20, 0.28, 0.10)], dots: c(0.94, 1.0, 0.82),
+        cover: [c(0.42, 0.56, 0.18), c(0.20, 0.28, 0.10)],
         wave: [c(0.78, 0.96, 0.36), c(0.94, 1.0, 0.70), c(0.36, 0.86, 0.56), c(0.78, 0.96, 0.36)],
         chosen: [c(0.40, 0.52, 0.18), c(0.32, 0.42, 0.14)])
 }
@@ -580,6 +579,7 @@ struct IslandView: View {
     private var radius: CGFloat {
         switch model.mode {
         case .compact: return 11
+        case .peek where model.peekAsk == nil && DeviceCard.symbol(model.peekNotice?.card) != nil: return DeviceCard.islandRadius
         case .peek: return model.peekNotice?.small == true ? 13 : CapsuleStyle.compactHeight / 2 + Raster.edge   // Knöpfe (Kapsel, Radius 13) in den Ecken: konzentrisch
         case .drop, .expanded: return Raster.islandRadius      // Karten in den Ecken: konzentrisch
 
@@ -1465,121 +1465,59 @@ struct SlideIn: ViewModifier {
     }
 }
 
-/// Geräte-Karte (Kopfhörer verbunden). Der Aufbau folgt einer festen Abfolge:
-/// Die Punktgrafik wird zeilenweise „gedruckt" (erst links, dann rechts), leuchtet dann auf,
-/// das Funkzeichen rechts geht an, der Text gleitet herein, das Funkzeichen ebbt wieder ab.
+/// Rundes Zeichen in derselben Glaslinse wie das Leuchtfeuer: Mail, Kopfhörer. Ein SF-Symbol im cremefarbenen Licht, am Rand der
+/// Lichtpunkt für „neu“ bzw. „verbunden“. Wirft kein Licht auf die Fläche, das bleibt dem Ring vorbehalten.
+struct LensIcon: View {
+    var symbol: String
+    /// Durchmesser der Linse: so groß wie die Linse des Leuchtfeuers in einem Hinweis (0,74 × 46) und wie ein App-Symbol dort.
+    static let size: CGFloat = 34
+    @State private var lit = false
+
+    var body: some View {
+        ZStack {
+            Canvas { g, sz in LightRing.glass(g, CGPoint(x: sz.width / 2, y: sz.height / 2), Double(sz.width) / 2 / 0.74, .accent, 0) }
+            Image(systemName: symbol).font(.system(size: 14, weight: .medium)).foregroundStyle(Theme.cream)
+            // Oben rechts auf der Glaskante; der Hof bleibt im Rahmen der Linse, sonst stünde er näher am Rand der Insel.
+            Canvas { g, sz in
+                let r = Double(sz.width) / 2
+                spark(g, CGPoint(x: r + (r - 0.5) * cos(.pi / 4), y: r - (r - 0.5) * sin(.pi / 4)), core: 1.9, glow: 5)
+            }
+            .opacity(lit ? 1 : 0)
+        }
+        .frame(width: Self.size, height: Self.size)
+        .opacity(LayoutProbe.active ? 0 : 1)
+        .background { if LayoutProbe.active { Circle().fill(LayoutProbe.card) } }      // Messbild: die Linse als volle Scheibe
+        .onAppear {
+            if Theme.calm || StagedMascot.instant { lit = true; return }
+            withAnimation(Motion.fade.delay(Motion.drawDelay + Motion.fadeTime)) { lit = true }
+        }
+        .accessibilityHidden(true)
+    }
+}
+
+/// Karte für neue Mails und verbundene Kopfhörer: Linse mit Zeichen, daneben zwei Zeilen. Der Text beginnt an derselben Stelle wie in
+/// jedem anderen Hinweis (`FinishedText.textInset`). Der Inhalt kommt mit der Form, danach geht einmal der Lichtpunkt an.
 struct DeviceCard: View {
     var kind = "headphones"
     var title: String
     var subtitle: String
-    @State private var start = Date()
-    /// Für Probebilder: einen festen Zeitpunkt der Abfolge zeigen.
-    static var freeze: Double?
-
-    // Briefumschlag als Punktraster.
-    private static let mail = [
-        "#################",
-        "##.............##",
-        "#.##.........##.#",
-        "#...##.....##...#",
-        "#.....##.##.....#",
-        "#.......#.......#",
-        "#...............#",
-        "#...............#",
-        "#...............#",
-        "#################",
-    ]
-    private var glyph: [String] { kind == "mail" ? Self.mail : Self.phones }
-
-    // Kopfhörer als Punktraster (eigene Zeichnung).
-    private static let phones = [
-        "....#########....",
-        "..###.......###..",
-        ".##...........##.",
-        ".#.............#.",
-        "##.............##",
-        "###...........###",
-        "###...........###",
-        "###...........###",
-        "###...........###",
-        ".##...........##.",
-    ]
+    /// Ecke der Insel um die Karte: konzentrisch zur Linse.
+    static let islandRadius: CGFloat = LensIcon.size / 2 + Raster.edge
+    static func symbol(_ card: String?) -> String? { ["mail": "envelope", "headphones": "headphones"][card ?? ""] }
 
     var body: some View {
-        Group {
-            if let f = Self.freeze {
-                content(t: f)
-            } else if Theme.calm {
-                content(t: 9)
-            } else {
-                TimelineView(.animation) { ctx in
-                    content(t: ctx.date.timeIntervalSince(start) - 0.28)      // erst, wenn die Form fast steht
-                }
-            }
-        }
-        .padding(.horizontal, Raster.side).padding(.top, Raster.edge).padding(.bottom, Raster.edge)
-        .onAppear { start = Date() }
-    }
-
-    private func ramp(_ t: Double, _ from: Double, _ to: Double) -> Double { min(1, max(0, (t - from) / (to - from))) }
-
-    private func content(t: Double) -> some View {
-        let lit = smooth(0.42, 0.62, t) * (1 - smooth(2.5, 2.8, t))      // „verbunden": alles leuchtet auf
-        let text = ramp(t, 0.55, 1.05)
-        let ease = smooth(0, 1, text)
-        return HStack(spacing: 16) {
-            Canvas { ctx, sz in
-                let rows = glyph.count, cols = glyph[0].count
-                let pitch = min(sz.width / CGFloat(cols), sz.height / CGFloat(rows))
-                let d = pitch * 0.74
-                func dot(_ x: Int, _ y: Int) -> Path {
-                    Path(ellipseIn: CGRect(x: CGFloat(x) * pitch + (pitch - d) / 2, y: CGFloat(y) * pitch + (pitch - d) / 2, width: d, height: d))
-                }
-                let left = ramp(t, 0.0, 0.25), right = ramp(t, 0.25, 0.45)
-                for (y, row) in glyph.enumerated() {
-                    for (x, c) in row.enumerated() where c == "#" {
-                        let progress = x < cols / 2 ? left : right
-                        // Jede Zeile blendet ein, während der Druck über sie läuft: keine Zeile springt.
-                        let ink = min(1, max(0, progress * Double(rows + 2) - Double(y)) / 2)
-                        guard ink > 0 else { continue }
-                        // Ein einzelner Punkt blinkt als Lebenszeichen.
-                        if kind != "mail", x == 1, y == 6 {
-                            ctx.fill(dot(x, y), with: .color(Color(red: 1.0, green: 0.42, blue: 0.40).opacity(ink * (0.35 + 0.65 * (0.5 + 0.5 * cos(t * 5 * .pi))))))
-                            continue
-                        }
-                        ctx.fill(dot(x, y), with: .color(.white.opacity(0.35 * ink * (1 - lit))))
-                        if lit > 0 { ctx.fill(dot(x, y), with: .color(Theme.tones.dots.opacity(ink * lit))) }
-                    }
-                }
-            }
-            .frame(width: 62, height: 37)
-
+        HStack(spacing: FinishedText.symbolGap) {
+            LensIcon(symbol: Self.symbol(kind) ?? "bell").frame(width: FinishedText.symbolWidth, alignment: .leading)
             VStack(alignment: .leading, spacing: 4) {
-                Text(title).font(Theme.font(TypeScale.title, .semibold)).foregroundStyle(Theme.text).lineLimit(1)
-                Text(subtitle).font(Theme.font(TypeScale.small)).foregroundStyle(kind == "mail" ? Theme.soft : Theme.accent).lineLimit(1)
+                Text(title).font(Theme.font(TypeScale.title, .semibold)).foregroundStyle(Theme.text)
+                Text(subtitle).font(Theme.font(TypeScale.small)).foregroundStyle(kind == "mail" ? Theme.soft : Theme.accent)
             }
-            .opacity(ease)
-            .offset(x: -7 * (1 - ease))
-
-            Spacer(minLength: 6)
-
-            // Funkzeichen aus gepunkteten Bögen: geht mit dem Aufleuchten an und ebbt von außen nach innen ab.
-            if kind != "mail" { Canvas { ctx, sz in
-                let centre = CGPoint(x: 1.5, y: sz.height / 2)
-                for (i, radius) in [6.0, 12.5, 19.0].enumerated() {
-                    var alpha = mix(0.15, 1, smooth(0.42, 0.62, t))
-                    if i > 0 { alpha *= 1 - smooth(0.9 + (i == 2 ? 0 : 0.18), 1.3 + (i == 2 ? 0 : 0.18), t) * 0.9 }
-                    let count = 4 + i * 3
-                    for k in 0..<count {
-                        let angle = (-0.78 + 1.56 * Double(k) / Double(count - 1))
-                        let p = CGPoint(x: centre.x + CGFloat(cos(angle) * radius), y: centre.y + CGFloat(sin(angle) * radius))
-                        ctx.fill(Path(ellipseIn: CGRect(x: p.x - 1.1, y: p.y - 1.1, width: 2.2, height: 2.2)),
-                                 with: .color(Theme.tones.dots.opacity(alpha)))
-                    }
-                }
-            }
-            .frame(width: 23, height: 34) }
+            .lineLimit(1)
+            Spacer(minLength: 0)
         }
+        .modifier(SlideIn(step: 0))
+        .frame(height: LensIcon.size)       // die Linse gibt die Höhe vor, nicht die Zeilenluft der Schrift
+        .padding(.horizontal, Raster.side).padding(.vertical, Raster.edge)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(title) \(subtitle)")
     }

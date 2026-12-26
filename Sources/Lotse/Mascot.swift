@@ -335,7 +335,7 @@ struct LightRing: View, Animatable {
         let hole = CGPoint(x: c.x + look.hole.x, y: c.y + look.hole.y)
         let turn = time * RingLook.turnSpeed
 
-        if !small { lens(base, c, u, tone, power) }
+        if !small { Self.glass(base, c, u, tone, power) }
 
         // Lichthof: hört am Rand der Zeichenfläche auf, damit er nie abgeschnitten wirkt.
         let swing = look.haloSwing * (0.5 + 0.5 * cos(time / Self.wavePeriod * 4 * .pi) * glint)      // im Takt der Wellen
@@ -390,16 +390,17 @@ struct LightRing: View, Animatable {
         if ripple > 0.01 { base.stroke(circle(c, mix(rd, u * 0.97, k)), with: .color(tone.color(ripple)), lineWidth: max(1, u * 0.05)) }
     }
 
-    /// Glaslinse mit doppelter Kante, oben links und unten rechts am hellsten.
-    private func lens(_ g: GraphicsContext, _ c: CGPoint, _ u: Double, _ tone: RGB, _ power: Double) {
+    /// Glaslinse mit doppelter Kante, oben links und unten rechts am hellsten. `LensIcon` fasst damit auch Mail und Kopfhörer.
+    static func glass(_ g: GraphicsContext, _ c: CGPoint, _ u: Double, _ tone: RGB, _ power: Double) {
         let r = 0.74 * u
+        func ring(_ r: Double) -> Path { Path(ellipseIn: CGRect(x: c.x - r, y: c.y - r, width: 2 * r, height: 2 * r)) }
         func rim(_ a: Double) -> GraphicsContext.Shading {
             return .conicGradient(Gradient(stops: RingLook.rim.map { .init(color: RGB.cream.color($0.1 * a), location: $0.0) }), center: c)
         }
-        g.fill(circle(c, r), with: .radialGradient(Gradient(stops: [.init(color: .white.opacity(0.03), location: 0), .init(color: .white.opacity(0.05), location: 0.7),
+        g.fill(ring(r), with: .radialGradient(Gradient(stops: [.init(color: .white.opacity(0.03), location: 0), .init(color: .white.opacity(0.05), location: 0.7),
                                                                     .init(color: tone.color(0.10 + 0.08 * power), location: 1)]), center: c, startRadius: 0, endRadius: r))
-        g.stroke(circle(c, r - 0.5), with: rim(0.85), lineWidth: max(0.75, u * 0.022))
-        g.stroke(circle(c, r - u * 0.075), with: rim(0.22), lineWidth: max(0.5, u * 0.025))
+        g.stroke(ring(r - 0.5), with: rim(0.85), lineWidth: max(0.75, u * 0.022))
+        g.stroke(ring(r - u * 0.075), with: rim(0.22), lineWidth: max(0.5, u * 0.025))
     }
 
     /// „Braucht dich“: Zwei Wellen lösen sich vom Ring, werden nach außen langsamer, dünner und blasser. Im Standbild steht eine.
