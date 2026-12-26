@@ -426,8 +426,10 @@ import SwiftUI
             if let c = (e + 2..<r - 1).first(where: { content($0, y) }) { left.append(c - e) }
             if let c = stride(from: r - 2, to: e + 1, by: -1).first(where: { content($0, y) }) { right.append(r - c) }
         }
-        for x in stride(from: l0 + 30, to: r0 - 30, by: 2) {
-            guard let b = (top..<p.h).last(where: { !magenta(x, $0) }) else { continue }
+        // Nur Spalten über dem geraden Boden: In der Rundung läge die Unterkante höher. Ein fester Abstand zu `l0` würde bei runden Ecken
+        // Inhalt am Rand überspringen (bei Radius 33 begann die Suche erst neben der Linse).
+        for x in stride(from: l0, through: r0, by: 2) {
+            guard let b = (top..<p.h).last(where: { !magenta(x, $0) }), b == bottom else { continue }
             if let c = stride(from: b - 2, to: top, by: -1).first(where: { content(x, $0) }) { bottoms.append(b - c) }
             if let c = (top..<b - 1).first(where: { content(x, $0) }) { tops.append(c - top) }
         }
