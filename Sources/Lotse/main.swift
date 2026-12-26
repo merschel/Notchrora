@@ -981,6 +981,7 @@ enum Demo {
             m.sessions[0].agent = a
             for i in m.asks.indices { m.asks[i].agent = a }
             m.peekNotice?.agent = a
+            if let n = m.peekNotice?.appName { m.peekNotice?.appName = n.replacingOccurrences(of: "Claude", with: a.name) }
             if let t = m.peekNotice?.title { m.peekNotice?.title = t.replacingOccurrences(of: "Claude", with: a.name) }
         }
 
