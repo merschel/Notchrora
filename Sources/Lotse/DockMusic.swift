@@ -713,11 +713,16 @@ final class LipMorphView: NSView {
 
     private(set) var open = false
     private let stage = NSView(), shape = CAShapeLayer(), rim = CAShapeLayer(), rimInner = CAShapeLayer(), edges = NSView()
-    private let glass: NSHostingView<Surface>, card: LipHost<Content>, lip: NSHostingView<MusicLipView>, glyph: NSHostingView<AnyView>
+    private let glass: NSHostingView<Surface>, card: LipHost<Content>, glyph: NSHostingView<AnyView>
+    /// Die stehende Lippe. Mit `apart` gehört sie in ein eigenes Fenster: Ihr Glas nimmt den Ton seiner Umgebung im Fenster an und wäre
+    /// im großen des Menüs heller.
+    let lip: NSHostingView<MusicLipView>
+    private let apart: Bool
     private let mount = Mount()
     private var music: Bool, turn = 0, watch: AnyCancellable?
 
-    init(model: IslandModel) {
+    init(model: IslandModel, apart: Bool = false) {
+        self.apart = apart
         glass = NSHostingView(rootView: Surface(model: model))
         card = LipHost(rootView: Content(model: model, mount: mount))
         lip = NSHostingView(rootView: MusicLipView(model: model, glyph: false))
@@ -726,7 +731,9 @@ final class LipMorphView: NSView {
         super.init(frame: CGRect(x: 0, y: 0, width: LipSpot.menuSize.width, height: LipSpot.menuSize.height + 2 * LipSpot.ear))
         wantsLayer = true; stage.wantsLayer = true; edges.wantsLayer = true
         addSubview(stage)
-        for v in [lip, glass, edges, glyph, card] as [NSView] { v.wantsLayer = true; stage.addSubview(v) }
+        lip.wantsLayer = true
+        if !apart { stage.addSubview(lip) }
+        for v in [glass, edges, glyph, card] as [NSView] { v.wantsLayer = true; stage.addSubview(v) }
         glass.sizingOptions = []; card.sizingOptions = []; lip.sizingOptions = []; glyph.sizingOptions = []
         glass.safeAreaRegions = []; card.safeAreaRegions = []; lip.safeAreaRegions = []; glyph.safeAreaRegions = []
         for (l, a) in [(rim, DockGlass.rim), (rimInner, DockGlass.rimInner)] {
@@ -760,8 +767,9 @@ final class LipMorphView: NSView {
     }
     private func frames() {
         stage.frame = bounds; glass.frame = bounds; card.frame = bounds; edges.frame = bounds
-        lip.frame = CGRect(x: bounds.maxX - LipSpot.depth, y: bounds.midY - LipSpot.length / 2 - LipSpot.ear, width: LipSpot.depth, height: LipSpot.length + 2 * LipSpot.ear)
-        glyph.frame = lip.frame.insetBy(dx: 0, dy: LipSpot.ear)
+        let small = CGRect(x: bounds.maxX - LipSpot.depth, y: bounds.midY - LipSpot.length / 2 - LipSpot.ear, width: LipSpot.depth, height: LipSpot.length + 2 * LipSpot.ear)
+        if !apart { lip.frame = small }
+        glyph.frame = small.insetBy(dx: 0, dy: LipSpot.ear)
         CATransaction.begin(); CATransaction.setDisableActions(true)
         for l in [shape, rim, rimInner] { l.frame = bounds }
         CATransaction.commit()
@@ -780,9 +788,12 @@ final class LipMorphView: NSView {
         rim.path = path(0.5); rimInner.path = path(1.5)
         CATransaction.commit()
     }
+    /// Unsichtbares Glas in eigenem Fenster: nie ganz 0, sonst gibt das System seinen Hintergrund auf und es kommt schwarz zurück.
+    private var asleep: CGFloat { apart ? Self.hush : 0 }
+    private static let hush = CGFloat(0.004)
     /// Deckkräfte in Ruhe. Zu: nur die echte Lippe, offen: Glas in Endgröße mit eigener Kante; die wandernde Kante gibt es nur unterwegs.
     private func rest() {
-        glass.alphaValue = open ? 1 : 0; card.alphaValue = open ? 1 : 0; lip.alphaValue = open ? 0 : 1; glyph.alphaValue = open ? 0 : 1; edges.alphaValue = 0
+        glass.alphaValue = open ? 1 : asleep; card.alphaValue = open ? 1 : 0; lip.alphaValue = open ? asleep : 1; glyph.alphaValue = open ? 0 : 1; edges.alphaValue = 0
     }
 
     /// Form von da, wo sie gerade steht, zum neuen Ziel.
@@ -822,6 +833,7 @@ final class LipMorphView: NSView {
         v.layer?.add(a, forKey: "fade")
     }
 
+    /// Beim Öffnen steht die Lippe im eigenen Fenster so lange weiter: Zwei Fenster schalten nicht sicher im selben Bild, sonst fehlte sie eines lang.
     /// Beim Schließen übernimmt die stehende Lippe so kurz vor dem Ende: Die Form ist dann noch 1 bis 2 pt breiter, der Tonwechsel fällt in
     /// ihren letzten Schritt. Überblenden hilft nicht, Glas auf Glas zeichnet die Lippe in der größeren Fläche ab.
     private static let early = 0.025
@@ -839,13 +851,14 @@ final class LipMorphView: NSView {
                 let a = CABasicAnimation(keyPath: "opacity")
                 a.fromValue = 0; a.toValue = 1; a.duration = Motion.duration; a.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
                 stage.layer?.add(a, forKey: "fade")
+                if !on, apart { lip.layer?.add(a, forKey: "fade") }
             }
             return
         }
         let t = LipSpot.motionDuration
         move(t)
-        if on { hold(glass, 1, t, then: 1); hold(lip, 0, t, then: 0); fade(glyph, 0, 0.06); fade(card, 1, 0.22, after: 0.16) }
-        else { hold(glass, 1, t - Self.early, then: 0); hold(lip, 0, t - Self.early, then: 1); fade(glyph, 1, 0.15, after: 0.2); fade(card, 0, 0.09) }
+        if on { hold(glass, 1, t, then: 1); hold(lip, apart ? 1 : 0, Self.early, then: asleep); fade(glyph, 0, 0.06); fade(card, 1, 0.22, after: 0.16) }
+        else { hold(glass, 1, t - Self.early, then: asleep); hold(lip, asleep, t - Self.early, then: 1); fade(glyph, 1, 0.15, after: 0.2); fade(card, 0, 0.09) }
         CATransaction.flush()        // erst die Bewegung losschicken, dann das Menü aufbauen
         if on { DispatchQueue.main.async { [weak self] in if self?.open == true { self?.mount.on = true } } }
         else { DispatchQueue.main.asyncAfter(deadline: .now() + t) { [weak self] in if self?.turn == mine { self?.mount.on = false } } }
@@ -1206,6 +1219,9 @@ final class DockMusicWindow {
     private let model: IslandModel
     private let lipPanel: LipPanel
     private let menuPanel: LipPanel
+    /// Zeichnet die stehende Lippe (`LipMorphView.lip`), nimmt nie Klicks an.
+    private let lookPanel: LipPanel
+    private var panels: [LipPanel] { [lipPanel, lookPanel, menuPanel] }      // von unten nach oben
     private var timer: Timer?
     private var hover: Timer?
     private var bag: [Any] = []
@@ -1220,7 +1236,7 @@ final class DockMusicWindow {
 
     /// Nur für den Prüfstand (`--ring-film lippe-tausch`): dieses Rechteck gilt als Bildschirm, umgeschaltet wird mit `film`.
     private let probe: CGRect?
-    var filmWindows: [NSWindow] { [lipPanel, menuPanel] }
+    var filmWindows: [NSWindow] { [lipPanel, menuPanel, lookPanel] }
     func film(_ on: Bool) { setOpen(on) }
 
     init(model: IslandModel, probe: CGRect? = nil) {
@@ -1238,11 +1254,14 @@ final class DockMusicWindow {
         }
         lipPanel = panel()
         menuPanel = panel()
+        lookPanel = panel()
         lipPanel.contentView = LipHost(rootView: LipTouch(model: model))
         lipPanel.ignoresMouseEvents = false      // ausdrücklich: Das Fenster ist durchsichtig und bekäme sonst keinen Klick
         menuPanel.ignoresMouseEvents = true
-        morph = LipMorphView(model: model)
+        morph = LipMorphView(model: model, apart: true)
         menuPanel.contentView = morph
+        lookPanel.contentView = morph.lip
+        lookPanel.ignoresMouseEvents = true
         Stage.windows.append { [weak self] m in
             guard let self else { return }
             (self.lipPanel.contentView as? LipHost<LipTouch>)?.rootView = LipTouch(model: m ?? model)
@@ -1275,7 +1294,7 @@ final class DockMusicWindow {
         let screens = NSScreen.screens
         guard on, !screens.isEmpty else {
             timer?.invalidate(); timer = nil; hover?.invalidate(); hover = nil
-            setOpen(false); lipPanel.orderOut(nil); menuPanel.orderOut(nil); lipFrame = nil
+            setOpen(false); panels.forEach { $0.orderOut(nil) }; lipFrame = nil
             report(on ? "kein Bildschirm" : "abgeschaltet")
             return
         }
@@ -1285,10 +1304,10 @@ final class DockMusicWindow {
         let dock = probe == nil ? DockReader.frame() : nil
         let i = LipSpot.screenIndex(dock: dock, screens: list) ?? 0
         let l = LipSpot.lip(screen: list[i].frame), m = LipSpot.menu(screen: list[i].frame)
-        if lipFrame != l { lipPanel.setFrame(l.insetBy(dx: 0, dy: LipSpot.ear), display: true) }      // ohne die leeren Streifen neben den Ohren
+        if lipFrame != l { lipPanel.setFrame(l.insetBy(dx: 0, dy: LipSpot.ear), display: true); lookPanel.setFrame(l, display: true) }      // Klickfläche ohne die leeren Streifen neben den Ohren
         if menuPanel.frame != m { menuPanel.setFrame(m, display: true) }
         lipFrame = l; menuFrame = m
-        if !lipPanel.isVisible || !menuPanel.isVisible { lipPanel.orderFrontRegardless(); menuPanel.orderFrontRegardless() }
+        if panels.contains(where: { !$0.isVisible }) { panels.forEach { $0.orderFrontRegardless() } }
         report(lipPanel.isOnActiveSpace ? "Lippe am rechten Rand (Bildschirm \(i + 1))" : "ausgeblendet (Vollbild)")
     }
 
@@ -1322,7 +1341,7 @@ final class DockMusicWindow {
         if next != open { since = nil; setOpen(next) }
     }
 
-    /// Lippe und Menü zeichnet dasselbe Fenster, es bleibt immer stehen: Neu eingeblendet baut sich Systemglas sichtbar neu auf.
+    /// Alle Fenster bleiben immer stehen, geschaltet wird nur ihre Deckkraft: Neu eingeblendet baut sich Systemglas sichtbar neu auf.
     /// Klicks nimmt es nur offen; sonst fängt sie `lipPanel` darunter, das genau so groß ist wie die Lippe und nichts zeichnet.
     private func setOpen(_ on: Bool) {
         guard on != open else { return }
