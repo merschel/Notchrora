@@ -8,15 +8,20 @@ import SwiftUI
     private let window: NSWindow
 
     init(mode: String) {
-        let model = Demo.build(mode: mode, notch: true).0
+        window = Self.window(IslandView(model: Demo.build(mode: mode, notch: true).0))
+    }
+
+    /// Eigenes Fenster oben links, ohne Klicks und Fokus (auch für `RingFilm`).
+    static func window(_ view: IslandView) -> NSWindow {
         let top = NSScreen.main?.visibleFrame ?? .zero, size = CGSize(width: 900, height: 560)
-        window = NSWindow(contentRect: CGRect(x: top.minX + 20, y: top.maxY - size.height - 20, width: size.width, height: size.height),
-                          styleMask: .borderless, backing: .buffered, defer: false)
-        window.isReleasedWhenClosed = false
-        window.backgroundColor = .darkGray
-        window.level = .floating
-        window.ignoresMouseEvents = true
-        window.contentView = NSHostingView(rootView: IslandView(model: model))
+        let w = NSWindow(contentRect: CGRect(x: top.minX + 20, y: top.maxY - size.height - 20, width: size.width, height: size.height),
+                         styleMask: .borderless, backing: .buffered, defer: false)
+        w.isReleasedWhenClosed = false
+        w.backgroundColor = .darkGray
+        w.level = .floating
+        w.ignoresMouseEvents = true
+        w.contentView = NSHostingView(rootView: view)
+        return w
     }
 
     private static func used() -> (instructions: Double, energy: Double) {

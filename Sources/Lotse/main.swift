@@ -306,6 +306,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             let r = RingLoad(mode: args[i + 1]); sources = [r]; r.run(args.count > i + 2 ? Double(args[i + 2]) ?? 10 : 10)
             return
         }
+        if let i = args.firstIndex(of: "--ring-film"), args.count > i + 3 {
+            let dir = URL(fileURLWithPath: args[i + 2]), r = args.dropFirst(i + 4).compactMap(Double.init)
+            try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+            let f = RingFilm(mode: args[i + 1], dir: dir, crop: r.count == 4 ? CGRect(x: r[0], y: r[1], width: r[2], height: r[3]) : nil)
+            sources = [f]; f.run(Double(args[i + 3]) ?? 5)
+            return
+        }
         if let i = args.firstIndex(of: "--dock-probe") { DockProbe.run(args.count > i + 1 ? Int(args[i + 1]) ?? 5 : 5) }
         if let i = args.firstIndex(of: "--peek-film"), args.count > i + 1 { IslandFlow.peekFilm(URL(fileURLWithPath: args[i + 1])); exit(0) }
         if args.contains("--selftest") {
