@@ -499,7 +499,11 @@ extension SetupGap {
     static func selfTest() -> [String] {
         var bad: [String] = []
         func check(_ ok: Bool, _ what: String) { if !ok { bad.append("Einrichtung: \(what)") } }
-        func spin(_ s: TimeInterval) { RunLoop.main.run(until: Date().addingTimeInterval(s)) }
+        // Wartet auf den Zustand, nicht auf die Uhr: Verzögerte Aufrufe kommen bis zu einem Zehntel später, auf vollen Rechnern noch mehr.
+        func wait(_ until: () -> Bool) {
+            let end = Date().addingTimeInterval(10)
+            while !until(), Date() < end { RunLoop.main.run(mode: .default, before: Date().addingTimeInterval(0.01)) }
+        }
         var all = SetupStatus()
         all.hooks = .connected; all.claudeCode = true; all.calendar = .fullAccess; all.calendars = 2; all.notices = true; all.accessibility = true
         let uses = SetupUses()
@@ -567,11 +571,11 @@ extension SetupGap {
         // Erledigt: Haken an Ort und Stelle, dann weg.
         m.mode = .expanded; m.gapSolved(.accessibility)
         check(m.gapsDone == [.accessibility] && m.hint == .accessibility, "kein Haken nach dem Freigeben")
-        spin(1.2)
+        wait { !m.gaps.contains(.accessibility) }
         check(!m.gaps.contains(.accessibility) && m.gapsDone == [.accessibility], "Haken verschwindet vor der Sprechblase")
         tick(w, { var s = open2; s.accessibility = true; return s }())
         check(!m.gaps.contains(.accessibility), "erledigter Punkt kommt beim Ausblenden zurück")
-        spin(0.4)
+        wait { m.gapsDone.isEmpty }
         check(!m.gaps.contains(.accessibility) && m.gapsDone.isEmpty, "Hinweis bleibt nach dem Freigeben stehen")
 
         // Andere Signatur: alte Freigaben gelten nicht mehr, bis wieder alles erteilt ist.
