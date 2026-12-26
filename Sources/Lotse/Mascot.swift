@@ -202,6 +202,8 @@ func spark(_ g: GraphicsContext, _ p: CGPoint, core: Double, glow: Double, alpha
 struct RingLook {
     let u: Double, small: Bool
     let wait: Double, sea: Double, high: Double
+    /// Beim Aufbau kommt alles Licht mit dem Ring (0…1).
+    let here: Double
     /// Schlussmoment: rundum heller Ring.
     let d1: Double
     let warn: RGB, storm: Double, tone: RGB, shade: RGB, power: Double
@@ -224,10 +226,10 @@ struct RingLook {
     init(_ r: LightRing) {
         u = Double(r.size) / 2; small = r.size < LightRing.lensFrom
         wait = r.wait; sea = r.sea; high = min(1, max(0, r.sea - 1))
-        let here = smooth(0, 1, r.printing)      // beim Aufbau kommt das Licht mit dem Ring
+        here = smooth(0, 1, r.printing)
         d1 = smooth(0, 0.16, r.flash) * (1 - smooth(0.62, 1, r.flash)) * r.strength
         // „Braucht dich“ hat Vorrang: Die Korona tritt zurück, sonst verschwimmt sie mit den Wellen.
-        warn = RGB.yellow.mix(.red, r.sea - 1); storm = min(1, max(0, r.sea)) * (1 - 0.7 * r.wait)
+        warn = RGB.yellow.mix(.red, r.sea - 1); storm = min(1, max(0, r.sea)) * (1 - 0.7 * r.wait) * here
         let gold = max(r.wait, smooth(0, 0.1, r.flash) * (1 - smooth(0.8, 1, r.flash)) * r.strength)
         tone = RGB.accent.mix(.gold, gold)
         power = (0.55 + 0.25 * r.work + 0.75 * r.wait + bump(r.flash, 0, 0.3, 1) * 0.9 * r.strength) * here

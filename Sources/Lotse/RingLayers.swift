@@ -294,7 +294,7 @@ private final class Corona {
     }
 
     func show(_ k: RingLook, moving: Bool) {
-        let w = min(1, max(0, k.sea)) * (high ? k.high : 1 - k.high) * (wait ? k.wait : 1 - k.wait)
+        let w = min(1, max(0, k.sea)) * (high ? k.high : 1 - k.high) * (wait ? k.wait : 1 - k.wait) * k.here
         layer.isHidden = w < 0.005
         guard !layer.isHidden else { if animated { forget() }; return }
         if parts.isEmpty { draw(k) }

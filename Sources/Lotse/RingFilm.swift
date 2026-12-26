@@ -5,6 +5,7 @@ import SwiftUI
 /// `Lotse --ring-film <modus> <ordner> <sekunden> [x y w h]`: zeigt eine Ansicht der Probebilder in einem eigenen Fenster oben links,
 /// lässt sie wie in der App aufgehen (nach 1 s) und nimmt nur dieses Fenster in der vollen Bildrate des Bildschirms auf.
 /// Ergebnis: `bilder.raw` (BGRA, nur der Ausschnitt), `bilder.csv` (Zeit je Bild) und `masse.txt` (Breite, Höhe, Bildrate, Zeitpunkt des Öffnens).
+/// `LOTSE_FILM_NOTCH=0` zeigt die Insel ohne Notch.
 /// `LOTSE_FILM_SWITCH=<status>` wechselt nach 3 s den Zustand der ersten Session (working, waiting, done).
 @MainActor final class RingFilm: NSObject, SCStreamOutput {
     private let window: NSWindow, model: IslandModel, target: IslandMode, dir: URL, crop: CGRect?
@@ -15,7 +16,7 @@ import SwiftUI
 
     init(mode: String, dir: URL, crop: CGRect?) {
         self.dir = dir; self.crop = crop
-        model = Demo.build(mode: mode, notch: true).0
+        model = Demo.build(mode: mode, notch: ProcessInfo.processInfo.environment["LOTSE_FILM_NOTCH"] != "0").0
         StagedMascot.instant = false
         target = model.mode
         model.mode = .compact

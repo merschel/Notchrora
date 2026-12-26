@@ -796,14 +796,15 @@ struct IslandSurface: ViewModifier {
             // Zum Ausmessen: Fläche einfarbig blau, Notch-Streifen schwarz, ohne Kante und Schatten.
             content.background(notchBand).clipShape(shape).background(shape.fill(LayoutProbe.surface))
         } else if #available(macOS 26.0, *), style == .liquid {
-            if notch && compact {
-                content.background(Color.black).clipShape(shape)      // der Notch selbst ist Hardware, kein Glas
-            } else {
+            // Am Notch ist die Pille schwarz ohne Kante (der Notch selbst ist Hardware, kein Glas). Bewusst dieselbe Ansicht in anderer
+            // Farbe und kein eigener Zweig: Sonst blendete beim Öffnen eine fertige große Insel über die noch wachsende Pille.
+            let bare = notch && compact
                 // Dunkle Fläche um alles (bewusst so), die Kacheln darauf sind eigene Glasstücke.
                 // Die Fläche ist bewusst kein Glas und kein Elternteil mit Maske – sonst würden die Kacheln matt.
                 // Goldenes Licht der Rückfrage: hinter dem Inhalt und hinter dem Notch-Streifen, der schwarz bleibt.
                 content
                     .background(notchBand)
+                    .background(Color.black.opacity(bare ? 1 : 0))
                     .backgroundPreferenceValue(RingLight.Key.self) { RingGlow(light: $0, shape: Rectangle(), part: .hof(0.22, reach: 300)) }
                     .clipShape(shape)
                     .background(
@@ -812,8 +813,7 @@ struct IslandSurface: ViewModifier {
                             .opacity(1)
                             .shadow(color: .black.opacity(compact ? 0 : 0.45), radius: 24, y: 10)
                     )
-                    .overlay(rim)      // feine Kante: ohne sie verschwindet die Fläche vor dunklen Fenstern
-            }
+                    .overlay(rim.opacity(bare ? 0 : 1))      // feine Kante: ohne sie verschwindet die Fläche vor dunklen Fenstern
         } else if style == .frosted || style == .liquid {
             painted(content, blur: true, opacity: 0.38)
         } else {
