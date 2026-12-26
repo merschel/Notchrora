@@ -18,6 +18,7 @@ import SwiftUI
         out += probeTest()
         out += textTest()
         out += setupTest()
+        out += liveHintTest()
         // Wo nicht gezeichnet werden kann (Systemglas, Musik-Menü): die Radien müssen konzentrisch sein.
         if Raster.islandRadius != Raster.cardRadius + Raster.edge { out.append("Abstände: Inselecken nicht konzentrisch zu den Karten") }
         if LipSpot.menuRadius != LipSpot.itemRadius + LipSpot.menuPad { out.append("Abstände: Musik-Menü nicht konzentrisch") }
@@ -150,6 +151,47 @@ import SwiftUI
             let from = 60 * a.w * 4
             if a.data[from...] != b.data[from...] { out.append("Karte der Einrichtung: Das Claude-Limit färbt den Ring") }
         } else { out.append("Karte der Einrichtung: kein Bild") }
+        return out
+    }
+
+    /// Die Sprechblase in einem lebenden Fenster (es kommt nie auf den Schirm). Einzelbilder reichen hier nicht: Sie bauen die Ansicht neu
+    /// auf und zeigen immer den richtigen Punkt. Am 26.12.2026 blieb nach „Später“ der alte stehen, obwohl das Modell schon weiter war.
+    static func liveHintTest() -> [String] {
+        func live(_ gaps: [SetupGap]) -> (IslandModel, NSWindow) {
+            let (m, _) = Demo.build(mode: "hint-calendar", notch: false)
+            m.gaps = gaps; m.gapsTest = true
+            let w = NSWindow(contentRect: CGRect(x: 0, y: 0, width: 720, height: 600), styleMask: .borderless, backing: .buffered, defer: false)
+            w.isReleasedWhenClosed = false; w.backgroundColor = .black
+            w.contentView = NSHostingView(rootView: HomeView(model: m).frame(width: 720, height: 600, alignment: .top))
+            return (m, w)
+        }
+        /// Nur die Reihe der Sprechblase unter der 92 pt hohen Kachelleiste: Weiter unten bewegt sich der Ring.
+        func hint(_ w: NSWindow) -> [UInt8] {
+            RunLoop.main.run(until: Date().addingTimeInterval(1))
+            guard let v = w.contentView else { return [] }
+            v.layoutSubtreeIfNeeded()
+            guard let rep = v.bitmapImageRepForCachingDisplay(in: v.bounds) else { return [] }
+            v.cacheDisplay(in: v.bounds, to: rep)
+            guard let p = rep.cgImage.flatMap(Pixels.init) else { return [] }
+            let k = max(1, p.w / 720)
+            return Array(p.data[(102 * k * p.w * 4)..<(156 * k * p.w * 4)])
+        }
+        func apart(_ a: [UInt8], _ b: [UInt8]) -> Double {
+            guard a.count == b.count, !a.isEmpty else { return .infinity }
+            return Double(zip(a, b).reduce(0) { $0 + abs(Int($1.0) - Int($1.1)) }) / Double(a.count)
+        }
+        let (m, w) = live([.accessibility, .calendar])
+        let first = hint(w)
+        m.hintLater(.accessibility)
+        let then = hint(w)
+        let (m2, w2) = live([.accessibility, .calendar])
+        m2.setupLater = [SetupGap.accessibility.topic]
+        let want = hint(w2)
+        let off = apart(then, want), base = apart(first, want)
+        if CommandLine.arguments.contains("--text-report") { print("Sprechblase: vorher/Soll \(base), nach „Später“/Soll \(off)") }
+        var out: [String] = []
+        if base.isInfinite || base < 0.5 { out.append("Sprechblase im Fenster: Gegenprobe schlägt nicht an (\(base))") }
+        if off > base / 10 { out.append("Sprechblase im Fenster: zeigt nach „Später“ nicht den nächsten Punkt (Abweichung \(off), vorher \(base))") }
         return out
     }
 

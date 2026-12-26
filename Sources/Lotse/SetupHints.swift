@@ -167,9 +167,11 @@ extension IslandModel {
             return
         }
         withAnimation(Motion.fade) { _ = gapsDone.insert(g) }
-        DispatchQueue.main.asyncAfter(deadline: .now() + Landed.fadeIn + Landed.stand) { [weak self] in
+        DispatchQueue.main.asyncAfter(deadline: .now() + Motion.leaveTime + Landed.fadeIn + Landed.stand) { [weak self] in
             guard let self else { return }
-            withAnimation(Motion.content) { self.gaps.removeAll { $0 == g }; self.gapsDone.remove(g) }
+            withAnimation(Motion.content) { self.gaps.removeAll { $0 == g } }
+            // Der Haken gilt, bis nichts mehr davon zu sehen ist; sonst schiene beim Ausblenden der alte Text wieder durch.
+            DispatchQueue.main.asyncAfter(deadline: .now() + Motion.duration) { [weak self] in self?.gapsDone.remove(g) }
             if self.cardGaps.isEmpty, self.mode == .peek, self.peekNotice?.card == Self.setupCard { self.dismissPeek() }
         }
     }
@@ -228,7 +230,7 @@ final class SetupWatcher {
         if status.calendar == .fullAccess, status.calendars == nil, let old = model.calendarGap { next.append(old) }
         let topics = Set(next.map(\.topic))
         for g in model.gaps where !topics.contains(g.topic) && !model.gapsDone.contains(g) && asked.remove(g.topic) != nil { model.gapSolved(g) }
-        next += model.gapsDone.filter { !next.contains($0) }
+        next += model.gapsDone.filter { model.gaps.contains($0) && !next.contains($0) }
         next.sort { SetupGap.allCases.firstIndex(of: $0)! < SetupGap.allCases.firstIndex(of: $1)! }
         if next != model.gaps { withAnimation(Motion.content) { model.gaps = next } }
 
@@ -292,11 +294,17 @@ struct SetupCardView: View {
             // Ohne Korona: Gelb am Ring hieße hier „Claude braucht dich“, und die Karte hat mit dem Limit nichts zu tun.
             LensRing(state: .idle).environment(\.sea, 0).padding(.top, 3.5)
             VStack(alignment: .leading, spacing: 8) {
-                FitLine(heading).font(Theme.font(TypeScale.body, .semibold)).foregroundStyle(Theme.text).contentTransition(.opacity)
+                ZStack(alignment: .leading) {
+                    FitLine(heading).font(Theme.font(TypeScale.body, .semibold)).foregroundStyle(Theme.text).id(heading).transition(Motion.swap)
+                }
                 VStack(spacing: 0) {
                     ForEach(Array(list.enumerated()), id: \.element) { i, g in
-                        if i > 0 { Rectangle().fill(Theme.line).frame(height: 1).padding(.leading, 28).padding(.vertical, 8) }
-                        row(g, primary: i == 0)
+                        VStack(spacing: 0) {
+                            if i > 0 { Rectangle().fill(Theme.line).frame(height: 1).padding(.leading, 28).padding(.vertical, 8) }
+                            row(g, primary: i == 0)
+                        }
+                        // Die erledigte Zeile ist weg, bevor die nächste über ihren Platz wandert.
+                        .transition(Motion.follow)
                     }
                 }
                 HStack(spacing: 8) {
@@ -320,14 +328,22 @@ struct SetupCardView: View {
                 FitLine(g.what).font(Theme.font(TypeScale.body, .medium)).foregroundStyle(Theme.text)
                 // Neben dem Haken steht nie mehr, was fehlte.
                 ZStack(alignment: .leading) {
-                    FitLine(g.why).opacity(done ? 0 : 1).accessibilityHidden(done)
-                    if done { FitLine(g.solved).transition(.opacity) }
+                    FitLine(g.why).modifier(Leaves(done: done))
+                    if done { FitLine(g.solved).transition(Motion.swap) }
                 }
                 .font(Theme.font(TypeScale.small)).foregroundStyle(Theme.muted)
             }
             Spacer(minLength: 8)
             SetupAction(model: model, gap: g, primary: primary, width: Self.buttonWidth)
         }
+    }
+}
+
+/// Was dem Haken weicht: hält unsichtbar seinen Platz und ist weg, bevor die Bestätigung kommt (`Motion.swap`).
+private struct Leaves: ViewModifier {
+    var done: Bool
+    func body(content: Content) -> some View {
+        content.opacity(done ? 0 : 1).animation(Motion.leave, value: done).accessibilityHidden(done)
     }
 }
 
@@ -341,11 +357,11 @@ struct SetupAction: View {
         let done = model.gapsDone.contains(gap)
         ZStack(alignment: .trailing) {
             Button { model.fixGap?(gap) } label: { FitLine(gap.button) }.buttonStyle(CapsuleStyle(primary: primary, compact: true, fill: true))
-                .opacity(done ? 0 : 1).disabled(done).accessibilityHidden(done)
+                .disabled(done).modifier(Leaves(done: done))
             if done {
                 Circle().fill(Theme.accent).frame(width: 24, height: 24)
                     .overlay(Image(systemName: "checkmark").font(.system(size: 11, weight: .bold)).foregroundStyle(Theme.onIce))
-                    .transition(.opacity).accessibilityElement().accessibilityLabel(gap.solved)
+                    .transition(Motion.swap).accessibilityElement().accessibilityLabel(gap.solved)
             }
         }
         .frame(width: width)
@@ -374,15 +390,43 @@ struct BubbleShape: InsettableShape {
     func path(in rect: CGRect) -> Path {
         let r = rect.insetBy(dx: inset, dy: inset), radius = max(0, Raster.cardRadius - inset)
         let card = Path(roundedRect: r, cornerRadius: radius, style: .continuous)
-        guard let tip else { return card }
+        return tip == nil ? card : card.union(arrow(in: rect))
+    }
+    /// Nur der Pfeil. `open`: ohne Unterkante, zum Nachziehen seiner beiden Seiten.
+    func arrow(in rect: CGRect, open: Bool = false) -> Path {
+        guard let tip else { return Path() }
+        let r = rect.insetBy(dx: inset, dy: inset), radius = max(0, Raster.cardRadius - inset)
         let w = Self.arrow.width / 2, x = min(max(rect.minX + tip, r.minX + radius + w), r.maxX - radius - w), top = r.minY - Self.arrow.height
         var p = Path()
-        p.move(to: CGPoint(x: x - w, y: r.minY + 1)); p.addLine(to: CGPoint(x: x - w, y: r.minY))
+        if open { p.move(to: CGPoint(x: x - w, y: r.minY)) } else { p.move(to: CGPoint(x: x - w, y: r.minY + 1)); p.addLine(to: CGPoint(x: x - w, y: r.minY)) }
         p.addQuadCurve(to: CGPoint(x: x - 1.5, y: top + 1), control: CGPoint(x: x - w / 2, y: r.minY))
         p.addQuadCurve(to: CGPoint(x: x + 1.5, y: top + 1), control: CGPoint(x: x, y: top - 0.5))
         p.addQuadCurve(to: CGPoint(x: x + w, y: r.minY), control: CGPoint(x: x + w / 2, y: r.minY))
-        p.addLine(to: CGPoint(x: x + w, y: r.minY + 1)); p.closeSubpath()
-        return card.union(p)
+        if !open { p.addLine(to: CGPoint(x: x + w, y: r.minY + 1)); p.closeSubpath() }
+        return p
+    }
+}
+
+/// Der Pfeil ist nur 6 pt hoch und ginge mit dem Licht der Karte auf der dunklen Insel unter: Er bekommt mehr davon,
+/// Fläche und Seiten, die Karte selbst nicht. Es läuft zum Fuß hin aus, damit er aus ihrer Kante wächst.
+private struct ArrowLight: View {
+    var tip: CGFloat?
+    var body: some View {
+        if tip != nil, !LayoutProbe.active {
+            Canvas { c, size in
+                // Die Zeichenfläche beginnt über der Karte, damit der Pfeil hineinpasst.
+                let card = CGRect(x: 0, y: BubbleShape.arrow.height, width: size.width, height: size.height - BubbleShape.arrow.height)
+                func light(_ top: Double) -> GraphicsContext.Shading {
+                    .linearGradient(Gradient(colors: [.white.opacity(top), .white.opacity(0)]), startPoint: .zero, endPoint: CGPoint(x: 0, y: card.minY + 1))
+                }
+                var above = c
+                above.clip(to: Path(CGRect(x: 0, y: 0, width: size.width, height: card.minY)))
+                above.fill(BubbleShape(tip: tip).arrow(in: card), with: light(0.14))
+                c.stroke(BubbleShape(tip: tip, inset: 0.5).arrow(in: card, open: true), with: light(0.24), lineWidth: 1)
+            }
+            .padding(.top, -BubbleShape.arrow.height)
+            .allowsHitTesting(false)
+        }
     }
 }
 
@@ -394,17 +438,27 @@ struct SetupHint: View {
     static let buttonWidth: CGFloat = 92
 
     var body: some View {
+        // Rückt nach „Später“ der nächste Punkt nach, bleibt die Karte stehen und nur ihr Inhalt wechselt: erst weg, dann da.
+        ZStack { content.id(gap).transition(Motion.swap) }
+            .padding(Raster.cardPad)
+            .frame(maxWidth: .infinity)
+            .modifier(GlassPiece(shape: BubbleShape(tip: tip)))
+            .overlay { ArrowLight(tip: tip) }
+            .accessibilityElement(children: .contain)
+    }
+
+    private var content: some View {
         let done = model.gapsDone.contains(gap)
-        HStack(spacing: 8) {
+        return HStack(spacing: 8) {
             // Erledigt: Der alte Text hält unsichtbar die Höhe, die Bestätigung blendet auf der Mittellinie des Hakens ein.
             ZStack(alignment: .leading) {
                 VStack(alignment: .leading, spacing: 4) {
                     FitLine(gap.title).font(Theme.font(TypeScale.body, .semibold)).foregroundStyle(Theme.text)
                     FitLine(gap.todo(relearn: model.setupRelearn)).font(Theme.font(TypeScale.small)).foregroundStyle(Theme.soft)
                 }
-                .opacity(done ? 0 : 1).accessibilityHidden(done)
+                .modifier(Leaves(done: done))
                 if done {
-                    FitLine(gap.solved).font(Theme.font(TypeScale.body, .semibold)).foregroundStyle(Theme.text).transition(.opacity)
+                    FitLine(gap.solved).font(Theme.font(TypeScale.body, .semibold)).foregroundStyle(Theme.text).transition(Motion.swap)
                 }
             }
             Spacer(minLength: 8)
@@ -412,30 +466,29 @@ struct SetupHint: View {
                 Button("Nicht mehr zeigen") { model.hintNever(gap) }
                 Button("Später") { model.hintLater(gap) }
             }
-            .buttonStyle(CapsuleStyle(compact: true)).fixedSize().opacity(done ? 0 : 1).disabled(done).accessibilityHidden(done)
+            .buttonStyle(CapsuleStyle(compact: true)).fixedSize().disabled(done).modifier(Leaves(done: done))
             SetupAction(model: model, gap: gap, width: Self.buttonWidth)
         }
-        .padding(Raster.cardPad)
-        .frame(maxWidth: .infinity)
-        .modifier(GlassPiece(shape: BubbleShape(tip: tip)))
-        .accessibilityElement(children: .contain)
     }
 }
 
 extension View {
-    /// Zeichnet die Sprechblase an ihren freigehaltenen Platz. Sie blendet dort ein, während die Insel darum wächst.
+    /// Zeichnet die Sprechblase an ihren freigehaltenen Platz. Beim Aufklappen kommt sie in der Staffelung der Kacheln (`Rise`),
+    /// bei offener Insel, sobald ihr Platz da ist (`Motion.follow`).
     func setupHint(_ model: IslandModel) -> some View {
-        overlayPreferenceValue(HintAnchors.self) { spots in
+        // Der Punkt wird hier gelesen und hineingereicht: SwiftUI führt den Block unten nur neu aus, wenn sich der Platz oder etwas
+        // Mitgegebenes ändert. Las er ihn selbst aus dem Modell, blieb bei gleich großem Platz der alte Punkt stehen.
+        let gap = model.hint
+        return overlayPreferenceValue(HintAnchors.self) { spots in
             GeometryReader { g in
-                if let gap = model.hint, let slot = spots[.slot].map({ g[$0] }) {
+                if let gap, let slot = spots[.slot].map({ g[$0] }) {
                     SetupHint(model: model, gap: gap, tip: gap.isCalendar ? spots[.date].map { g[$0].midX - slot.minX } : nil)
                         .frame(width: slot.width, height: slot.height)
                         .offset(x: slot.minX, y: slot.minY)
-                        // Rückt nach „Später“ der nächste Punkt nach, blendet eine Sprechblase in die andere; sonst sprängen Text und Pfeil.
-                        .id(gap)
-                        .transition(.opacity.animation(Motion.fade))
+                        .transition(Motion.follow)
                 }
             }
+            .modifier(Rise(index: 3))
         }
     }
 }
@@ -515,6 +568,10 @@ extension SetupGap {
         m.mode = .expanded; m.gapSolved(.accessibility)
         check(m.gapsDone == [.accessibility] && m.hint == .accessibility, "kein Haken nach dem Freigeben")
         spin(1.2)
+        check(!m.gaps.contains(.accessibility) && m.gapsDone == [.accessibility], "Haken verschwindet vor der Sprechblase")
+        tick(w, { var s = open2; s.accessibility = true; return s }())
+        check(!m.gaps.contains(.accessibility), "erledigter Punkt kommt beim Ausblenden zurück")
+        spin(0.4)
         check(!m.gaps.contains(.accessibility) && m.gapsDone.isEmpty, "Hinweis bleibt nach dem Freigeben stehen")
 
         // Andere Signatur: alte Freigaben gelten nicht mehr, bis wieder alles erteilt ist.

@@ -2,10 +2,13 @@ import Foundation
 
 /// Schreibt eine Zeile ins Protokoll `~/Library/Logs/Lotse.log`.
 /// Menschen hängen dieses Protokoll an öffentliche Fehlermeldungen: keine Termin-, Projekt-, Datei- oder Kontonamen, keine Befehle.
-func log(_ s: String) { LogFile.shared.write("\(Date()) \(s)\n") }
+/// Der Selbsttest spielt Zustände nur vor; seine Zeilen läsen sich im echten Protokoll wie wirklich geschehen.
+func log(_ s: String) { if !LogFile.quiet { LogFile.shared.write("\(Date()) \(s)\n") } }
 
 final class LogFile: @unchecked Sendable {
     static let shared = LogFile(FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Logs/Lotse.log"))
+
+    static let quiet = CommandLine.arguments.contains("--selftest")
 
     private let url: URL
     private let limit: Int
@@ -41,6 +44,10 @@ final class LogFile: @unchecked Sendable {
         func text(_ u: URL) -> String { (try? String(contentsOf: u, encoding: .utf8)) ?? "" }
 
         var bad: [String] = []
+        // Das echte Protokoll bleibt vom Selbsttest unberührt.
+        let mark = "Selbsttest \(UUID().uuidString)"
+        Lotse.log(mark)
+        if text(shared.url).contains(mark) { bad.append("Protokoll: Der Selbsttest schreibt ins echte Protokoll") }
         let log = LogFile(url, limit: 1000)
         log.write("erste\n"); log.write("zweite\n")
         if text(url) != "erste\nzweite\n" { bad.append("Protokoll: Zeilen fehlen") }

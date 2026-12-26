@@ -113,6 +113,10 @@ import SwiftUI
                 }
                 let pace = Double(ProcessInfo.processInfo.environment["LOTSE_FILM_PACE"] ?? "") ?? 1.5
                 for (k, s) in steps.dropFirst().enumerated() { DispatchQueue.main.asyncAfter(deadline: .now() + pace * Double(k)) { [weak self] in self?.set(s) } }
+                // `LOTSE_FILM_ACTS=hint-later,solve`: Knöpfe der Freigabe-Hinweise, der erste nach 1,5 s, dann im selben Abstand (`LOTSE_FILM_PACE`).
+                for (k, a) in (env["LOTSE_FILM_ACTS"] ?? "").split(separator: ",").map(String.init).enumerated() {
+                    DispatchQueue.main.asyncAfter(deadline: .now() + pace * Double(k + 1)) { [weak self] in self?.act(a) }
+                }
                 if let next = ProcessInfo.processInfo.environment["LOTSE_FILM_SWITCH"] {
                     DispatchQueue.main.asyncAfter(deadline: .now() + 3) { [model] in
                         model.sessions[0].status = next == "waiting" ? .waiting : next == "done" ? .done : .working
@@ -161,6 +165,15 @@ import SwiftUI
         guard what != "ruht", var s = one else { model.sessions = []; return }
         s.status = what == "waiting" ? .waiting : .working
         model.sessions = [s]
+    }
+
+    private func act(_ what: String) {
+        switch what {
+        case "hint-later": if let g = model.hint { model.hintLater(g) }
+        case "solve": if let g = model.mode == .peek ? model.cardGaps.first : model.hint { model.gapSolved(g) }
+        case "date": model.toggleWeek()
+        default: print("unbekannter Schritt \(what)")
+        }
     }
 
     /// Den Hinweis oder die Insel mit derselben Bewegung öffnen wie die App (siehe `Stage.show`).

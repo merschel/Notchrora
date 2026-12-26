@@ -869,7 +869,8 @@ enum Demo {
         case let h where h.hasPrefix("hint-"):
             // hint-<punkt>: Sprechblase im Überblick, z. B. hint-calendar; hint-done mit Haken, hint-relearn nach geänderter Signatur.
             let g = SetupGap(rawValue: String(h.dropFirst(5))) ?? (h == "hint-relearn" ? .calendarDenied : .calendar)
-            m.gaps = [g]; m.setupRelearn = h == "hint-relearn"
+            m.gaps = h.contains("+") ? h.dropFirst(5).split(separator: "+").compactMap { SetupGap(rawValue: String($0)) } : [g]   // mehrere: hint-accessibility+calendar
+            m.setupRelearn = h == "hint-relearn"
             if h == "hint-done" { m.gapsDone = [g] }
             if g.isCalendar { m.events = [] }
             m.mode = .expanded; tall = true

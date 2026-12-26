@@ -52,9 +52,12 @@ enum Motion {
 
     /// Inhalt eines Kurz-Hinweises: kommt mit der aufgehenden Form und steht nach 0,35 s ganz da. `step` staffelt die Zeilen um je 30 ms.
     static func arrive(_ step: Int = 0) -> Animation { .easeInOut(duration: 0.25).delay(0.03 * Double(min(step, 3))) }
+    /// Das Alte geht an seinem Platz, bevor `swap` das Neue bringt.
+    static let leaveTime: TimeInterval = 0.1
+    static let leave = Animation.easeOut(duration: leaveTime)
     /// Kopfzeile wechselt zwischen Ruhe-Pille und Kurz-Hinweis: Das Alte ist weg, bevor das Neue kommt – nie zwei Texte übereinander.
-    static let swap = AnyTransition.asymmetric(insertion: .opacity.animation(.easeInOut(duration: 0.2).delay(0.1)),
-                                               removal: .opacity.animation(.easeOut(duration: 0.1)))
+    static let swap = AnyTransition.asymmetric(insertion: .opacity.animation(.easeInOut(duration: 0.2).delay(leaveTime)),
+                                               removal: .opacity.animation(leave))
 
     /// Text, Laufzeit und Leuchtlinie der kleinen Insel: kommen, sobald sie Platz hat, und sind weg, bevor etwas über sie wandert.
     /// Mit „Bewegung reduzieren“ springt die Pille, deshalb geht das Alte im selben Bild.

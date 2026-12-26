@@ -2156,13 +2156,17 @@ struct StripDate: View {
                                 .buttonStyle(CapsuleStyle(primary: e.start.timeIntervalSince(model.now) < 5 * 60, compact: true)).padding(.top, 3)
                         }
                     } else if let gap = model.calendarGap, !model.gapsDone.contains(gap) {
-                        HStack(spacing: 8) {
-                            FitLine("Kalender fehlt").font(Theme.font(TypeScale.body, .semibold)).foregroundStyle(Theme.text)
-                            Dot()
+                        Group {
+                            HStack(spacing: 8) {
+                                FitLine("Kalender fehlt").font(Theme.font(TypeScale.body, .semibold)).foregroundStyle(Theme.text)
+                                Dot()
+                            }
+                            FitLine(gap.short).font(Theme.font(TypeScale.small)).foregroundStyle(Theme.muted)
                         }
-                        FitLine(gap.short).font(Theme.font(TypeScale.small)).foregroundStyle(Theme.muted)
+                        .transition(Motion.swap)
                     } else {
                         Text(model.calendarDenied && model.calendarGap == nil ? "Kein Kalenderzugriff" : "Nichts geplant").font(Theme.font(TypeScale.small)).foregroundStyle(Theme.muted)
+                            .transition(Motion.swap)
                     }
                 }
                 Spacer(minLength: 0)
