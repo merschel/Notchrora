@@ -163,7 +163,7 @@ import SwiftUI
                 out.append("\(name), Anmelden: Abstand \(g.text) pt, mindestens \(Int(edge)) und breit links wie rechts")
             }
         } }
-        return out + spacingTest() + glideTest() + lipTest()
+        return out + spacingTest() + glideTest() + shelfTest() + lipTest()
     }
 
     /// Textfälle der Nutzung: Tage bis zum Ende je Fenster, 0 = heute, nil = Wert fehlt.
@@ -207,6 +207,41 @@ import SwiftUI
             if width(m, height: 70, room: least - 1) != DockSpot.narrowWidth || width(m, height: 70, room: least) <= DockSpot.narrowWidth {
                 out.append("Nutzung am Dock, \(c.name): Wechsel zwischen breit und schmal hängt am Text")
             }
+        }
+        return out
+    }
+
+    /// Fünf Kacheln aus Programmen und Bildern, dazu `more` weitere. nil: Ein Bestandteil von macOS fehlt.
+    static func shelf(more: Int = 0) -> IslandModel? {
+        let m = IslandModel(persist: false), solid = "/System/Library/Desktop Pictures/Solid Colors/"
+        var paths = ["/System/Applications/Calendar.app", solid + "Teal.png", "/System/Applications/Notes.app", "/System/Applications/Reminders.app", solid + "Silver.png"]
+        guard paths.allSatisfy({ FileManager.default.fileExists(atPath: $0) }) else { return nil }
+        paths += (0..<more).map { "/weitere/\($0)" }
+        m.shelf = paths.map { ShelfItem(url: URL(fileURLWithPath: $0), added: Date()) }
+        return m
+    }
+
+    /// Ablage: Rand rundum und die Lücken zwischen allem, was darin steht. Dunkle Symbole zählen mit (`veil`), ihr weicher Schatten nicht.
+    static func shelfSpacing(_ m: IslandModel, height h: CGFloat) -> (edge: Gaps, between: [Double])? {
+        let w = DockShelfLayout.width(count: m.shelf.count, height: h)
+        func veil(_ p: LayoutCheck.Pixels, _ x: Int, _ y: Int) -> Bool { let (r, g, b) = p.rgb(x, y); return max(r, g, 255 - b) >= 120 }
+        guard let p = draw(DockShelfView(model: m), width: w, height: h) else { return nil }
+        let c = runs(p.w, gap: 3) { x in (0..<p.h).contains { veil(p, x, $0) } }
+        guard let l = c.first, let r = c.last, let top = (0..<p.h).first(where: { y in (0..<p.w).contains { veil(p, $0, y) } }),
+              let low = (0..<p.h).last(where: { y in (0..<p.w).contains { veil(p, $0, y) } }) else { return nil }
+        func pt(_ v: Int) -> Double { Double(v) / Double(scale) }
+        return (Gaps(left: pt(l.lowerBound) - pad, right: pad + w - pt(r.upperBound), top: pt(top) - pad, bottom: pad + h - pt(low + 1)),
+                zip(c, c.dropFirst()).map { pt($1.lowerBound - $0.upperBound) })
+    }
+
+    static func shelfTest() -> [String] {
+        var out: [String] = []
+        for h in heights {
+            guard let m = shelf() else { break }
+            let name = "Ablage am Dock \(Int(h)) pt", side = Double(DockShelfLayout.padding(h))
+            guard let s = shelfSpacing(m, height: h) else { out.append("\(name): nicht messbar"); continue }
+            if [s.edge.left, s.edge.right, s.edge.top, s.edge.bottom].contains(where: { abs($0 - side) > 1 }) { out.append("\(name): Rand \(s.edge.text) statt \(side) pt") }
+            if s.between.count != 4 || s.between.contains(where: { abs($0 - Double(DockShelfLayout.spacing)) > 1 }) { out.append("\(name): Lücken \(s.between) statt \(DockShelfLayout.spacing) pt") }
         }
         return out
     }
@@ -270,6 +305,9 @@ import SwiftUI
         for h in heights { for c in cases {
             let m = usage(days: c.days)
             if let s = spacing(m, height: h) { print("Lücken \(c.name) \(Int(h))\tBreite \(width(m, height: h))\tLücken \(s.between)\tRand \(s.left) / \(s.right)") }
+        } }
+        for h in heights { for more in [0, 2, 12] {
+            if let m = shelf(more: more), let s = shelfSpacing(m, height: h) { print("Ablage +\(more) \(Int(h))\tRand \(s.edge.text)\tLücken \(s.between)") }
         } }
         for v in [0, 0.02, 0.5, 0.98, 1] {
             if let r = lip(v) { print("Lippe \(Int(v * 100)) %\tKern zum Balken \(r.core.text)\tSchein zum Menürand \(r.glow.text)") }

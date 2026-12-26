@@ -42,6 +42,28 @@ enum DockShelfLayout {
         return img
     }
 
+    /// Sichtbarer Teil eines Symbols (0…1, von oben links): Programme tragen rundum rund ein Zehntel Luft, Dokumente andere Ränder.
+    /// Der weiche Schatten zählt nicht mit.
+    private static var boxes: [String: CGRect] = [:]
+    static func visible(_ url: URL) -> CGRect {
+        if let hit = boxes[url.path] { return hit }
+        let n = 128
+        var px = [UInt8](repeating: 0, count: n * n * 4)
+        let all = CGRect(x: 0, y: 0, width: 1, height: 1)
+        var rect = CGRect(x: 0, y: 0, width: n, height: n)
+        guard let img = picture(url).cgImage(forProposedRect: &rect, context: nil, hints: nil),
+              let c = CGContext(data: &px, width: n, height: n, bitsPerComponent: 8, bytesPerRow: n * 4, space: CGColorSpaceCreateDeviceRGB(),
+                                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return all }
+        c.draw(img, in: CGRect(x: 0, y: 0, width: n, height: n))
+        var x0 = n, x1 = -1, y0 = n, y1 = -1
+        for y in 0..<n { for x in 0..<n where px[(y * n + x) * 4 + 3] >= 128 { x0 = min(x0, x); x1 = max(x1, x); y0 = min(y0, y); y1 = max(y1, y) } }
+        guard x1 - x0 >= n / 4, y1 - y0 >= n / 4 else { return all }
+        let s = CGFloat(n), box = CGRect(x: CGFloat(x0) / s, y: CGFloat(y0) / s, width: CGFloat(x1 + 1 - x0) / s, height: CGFloat(y1 + 1 - y0) / s)
+        if boxes.count > 200 { boxes = [:] }
+        boxes[url.path] = box
+        return box
+    }
+
     static func width(count: Int, height h: CGFloat) -> CGFloat {
         guard count > 0 else { return 170 }
         let n = CGFloat(min(count, shown))
@@ -95,8 +117,11 @@ struct DockShelfView: View {
                         .frame(width: size, height: size)
                         .clipShape(RoundedRectangle(cornerRadius: radius, style: .continuous))
                 } else {
-                    Image(nsImage: DockShelfLayout.picture(item.url)).resizable()
-                        .frame(width: size - 4, height: size - 4)
+                    // So groß, dass der sichtbare Teil die Kachel füllt und mittig steht, wie die Bilder daneben.
+                    let box = DockShelfLayout.visible(item.url), side = size / max(box.width, box.height)
+                    Image(nsImage: DockShelfLayout.picture(item.url)).resizable().interpolation(.high)
+                        .frame(width: side, height: side)
+                        .offset(x: (0.5 - box.midX) * side, y: (0.5 - box.midY) * side)
                 }
             }
             .frame(width: size, height: size)
