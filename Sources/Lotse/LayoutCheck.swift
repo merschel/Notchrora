@@ -49,7 +49,8 @@ import SwiftUI
         /// Zur Insel gehört, was grau ist (der Hintergrund ist magenta, auch im Schatten).
         func island(_ x: Int, _ y: Int) -> Bool { let (r, g, b) = rgb(x, y); return abs(r - g) < 25 && abs(b - g) < 25 }
         func lum(_ x: Int, _ y: Int) -> Int { let (r, g, b) = rgb(x, y); return (r + g + b) / 3 }
-        func content(_ x: Int, _ y: Int) -> Bool { island(x, y) && lum(x, y) > 30 }
+        /// Karten sind nur wenig heller als die Fläche (rund 9 bis 15 Stufen): verglichen wird mit der Fläche daneben (`base`).
+        func content(_ x: Int, _ y: Int, over base: Int) -> Bool { island(x, y) && lum(x, y) > base + 6 }
     }
 
     static func mostCommon(_ v: [Int]) -> Int? { Dictionary(grouping: v, by: { $0 }).max { $0.value.count < $1.value.count }?.key }
@@ -87,12 +88,13 @@ import SwiftUI
         var left: [Int] = [], right: [Int] = [], under: [Int] = []
         for y in stride(from: top + 45, to: bottom - 20, by: 2) {
             guard let e = (0..<p.w).first(where: { p.island($0, y) }), let r = (0..<p.w).last(where: { p.island($0, y) }) else { continue }
-            if let c = (e + 2..<r).first(where: { p.content($0, y) }) { left.append(c - e) }
-            if let c = stride(from: r - 2, to: e, by: -1).first(where: { p.content($0, y) }) { right.append(r - c) }
+            let base = p.lum(e + 6, y)
+            if let c = (e + 2..<r).first(where: { p.content($0, y, over: base) }) { left.append(c - e) }
+            if let c = stride(from: r - 2, to: e, by: -1).first(where: { p.content($0, y, over: base) }) { right.append(r - c) }
         }
         for x in stride(from: mid - 280, to: mid + 280, by: 5) {
             guard let b = (0..<p.h).last(where: { p.island(x, $0) }) else { continue }
-            if let c = stride(from: b - 2, to: top, by: -1).first(where: { p.content(x, $0) }) { under.append(b - c) }
+            if let c = stride(from: b - 2, to: top, by: -1).first(where: { p.content(x, $0, over: p.lum(x, b - 6)) }) { under.append(b - c) }
         }
         var out: [String] = []
         v.left = mostCommon(left); v.right = mostCommon(right); v.bottom = mostCommon(under)
@@ -109,7 +111,7 @@ import SwiftUI
                 for t in 0..<60 {
                     let x = sx + dx * t, y = bottom - t
                     if edge == nil, p.island(x, y) { edge = t; continue }
-                    if let s = edge, t > s + 2, p.content(x, y) { hit = t; break }
+                    if let s = edge, t > s + 2, p.content(x, y, over: p.lum(sx + dx * (s + 5), bottom - s - 5)) { hit = t; break }
                 }
                 guard let s = edge, let h = hit else { continue }        // keine Karte in der Ecke: nichts zu prüfen
                 let gap = Double(h - s) * 2.0.squareRoot()

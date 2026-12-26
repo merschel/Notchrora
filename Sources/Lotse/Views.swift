@@ -16,9 +16,12 @@ enum Theme {
     static var tones: Tones { palette.tones }
     static var accent: Color { tones.accent }                            // Punkt, Balken, Countdown
     static var ice: Color { tones.light }                                // helle Fläche gewählter Knöpfe
+    static let gold = Color(red: 0.95, green: 0.80, blue: 0.60)          // „braucht dich“, in jedem Farbschema (wie `RGB.gold` im Ring)
+    static let cream = Color(red: 1, green: 0.975, blue: 0.93)           // Licht selbst: Lichtpunkt, Sonne
     static var warn: Color { tones.warn }                                // Warnung: fast volles Limit, riskanter Befehl
     /// macOS-Einstellung „Bewegung reduzieren": dann stehen Leuchtfeuer und Punkte still.
     static var calm: Bool { Motion.reduced }
+    static let onGold = Color(red: 0.16, green: 0.11, blue: 0.04)        // dunkle Schrift auf goldenen Knöpfen
     static var onIce: Color { tones.onLight }                            // dunkle Schrift auf hellen Knöpfen
 
     /// Exakt die Schrift der Menüleiste („Datei, Bearbeiten …“): Systemschrift, 13 pt, normal.
@@ -68,9 +71,7 @@ struct Tones {
     var light: Color
     var onLight: Color
     var warn: Color
-    var tile: [Color]            // Kachel-Verlauf: oben links → Mitte → unten rechts
     var button: [Color]          // Hauptknopf
-    var buttonRest: [Color]      // ruhender Knopf
     var surface: [Color]         // dunkle Fläche der Insel
     var tint: Color
     var cover: [Color]           // Platzhalter ohne Albumbild
@@ -82,9 +83,7 @@ struct Tones {
 
     static let ice = Tones(
         accent: c(0.66, 0.82, 1.0), light: c(0.80, 0.89, 0.99), onLight: c(0.10, 0.16, 0.26), warn: c(1.0, 0.80, 0.52),
-        tile: [c(0.33, 0.38, 0.48).opacity(0.62), c(0.22, 0.26, 0.34).opacity(0.58), c(0.15, 0.18, 0.24).opacity(0.60)],
         button: [c(0.90, 0.95, 1.0), c(0.70, 0.83, 0.98)],
-        buttonRest: [c(0.50, 0.57, 0.70).opacity(0.55), c(0.34, 0.40, 0.52).opacity(0.50)],
         surface: [c(0.02, 0.025, 0.035), c(0.075, 0.09, 0.125)], tint: c(0.07, 0.085, 0.12),
         cover: [c(0.30, 0.47, 0.68), c(0.18, 0.28, 0.44)], dots: c(0.86, 0.93, 1.0),
         wave: [c(0.66, 0.82, 1.0), c(0.70, 0.62, 1.0), c(1.0, 0.66, 0.84), c(0.66, 0.82, 1.0)],
@@ -93,9 +92,7 @@ struct Tones {
     /// Abgegriffen vom warmen Lichtstreifen eines dunklen Beton-Hintergrunds: ein einziger Akzent, neutrale Flächen.
     static let amber = Tones(
         accent: c(1.0, 0.72, 0.42), light: c(1.0, 0.87, 0.68), onLight: c(0.22, 0.14, 0.06), warn: c(1.0, 0.50, 0.44),
-        tile: [c(0.40, 0.375, 0.35).opacity(0.62), c(0.27, 0.25, 0.235).opacity(0.58), c(0.185, 0.17, 0.16).opacity(0.60)],
         button: [c(1.0, 0.93, 0.80), c(0.98, 0.79, 0.54)],
-        buttonRest: [c(0.60, 0.555, 0.51).opacity(0.55), c(0.42, 0.385, 0.35).opacity(0.50)],
         surface: [c(0.028, 0.025, 0.022), c(0.10, 0.09, 0.08)], tint: c(0.10, 0.09, 0.08),
         cover: [c(0.62, 0.43, 0.24), c(0.36, 0.24, 0.13)], dots: c(1.0, 0.94, 0.85),
         wave: [c(1.0, 0.72, 0.42), c(1.0, 0.88, 0.66), c(0.94, 0.55, 0.26), c(1.0, 0.72, 0.42)],
@@ -105,9 +102,7 @@ struct Tones {
     /// ein warmer Ton nur für Warnungen. Bis 21.12.2026 war der Akzent Türkis #66E6D6.
     static let deep = Tones(
         accent: c(0.52, 0.81, 0.82), light: c(0.78, 0.92, 0.93), onLight: c(0.03, 0.17, 0.22), warn: c(1.0, 0.70, 0.40),
-        tile: [c(0.20, 0.36, 0.50).opacity(0.62), c(0.12, 0.24, 0.37).opacity(0.58), c(0.08, 0.16, 0.27).opacity(0.60)],
         button: [c(0.86, 0.96, 0.96), c(0.56, 0.82, 0.83)],
-        buttonRest: [c(0.34, 0.52, 0.66).opacity(0.55), c(0.22, 0.36, 0.50).opacity(0.50)],
         surface: [c(0.012, 0.022, 0.05), c(0.04, 0.085, 0.14)], tint: c(0.035, 0.075, 0.13),
         cover: [c(0.20, 0.47, 0.53), c(0.10, 0.22, 0.45)], dots: c(0.88, 0.96, 0.96),
         wave: [c(0.52, 0.81, 0.82), c(0.42, 0.66, 1.0), c(0.62, 0.52, 1.0), c(0.52, 0.81, 0.82)],
@@ -116,9 +111,7 @@ struct Tones {
     /// Flächen wie „Limette auf Kohle“ (fast schwarz, neutral), Akzent Aqua Splash (#85CED1, wie `UsageTone.aqua`).
     static let aqua = Tones(
         accent: c(0.52, 0.81, 0.82), light: c(0.78, 0.92, 0.93), onLight: c(0.03, 0.15, 0.17), warn: c(1.0, 0.55, 0.36),
-        tile: [c(0.34, 0.35, 0.33).opacity(0.62), c(0.23, 0.24, 0.225).opacity(0.58), c(0.155, 0.16, 0.15).opacity(0.60)],
         button: [c(0.86, 0.96, 0.96), c(0.56, 0.82, 0.83)],
-        buttonRest: [c(0.52, 0.54, 0.50).opacity(0.55), c(0.36, 0.37, 0.345).opacity(0.50)],
         surface: [c(0.02, 0.022, 0.02), c(0.075, 0.08, 0.072)], tint: c(0.07, 0.075, 0.068),
         cover: [c(0.22, 0.44, 0.46), c(0.10, 0.20, 0.22)], dots: c(0.88, 0.96, 0.96),
         wave: [c(0.52, 0.81, 0.82), c(0.80, 0.94, 0.95), c(0.40, 0.66, 0.86), c(0.52, 0.81, 0.82)],
@@ -127,9 +120,7 @@ struct Tones {
     /// Fast schwarze, neutrale Flächen und ein einziger greller Akzent.
     static let lime = Tones(
         accent: c(0.78, 0.96, 0.36), light: c(0.88, 0.98, 0.62), onLight: c(0.09, 0.13, 0.02), warn: c(1.0, 0.55, 0.36),
-        tile: [c(0.34, 0.35, 0.33).opacity(0.62), c(0.23, 0.24, 0.225).opacity(0.58), c(0.155, 0.16, 0.15).opacity(0.60)],
         button: [c(0.93, 1.0, 0.72), c(0.76, 0.94, 0.36)],
-        buttonRest: [c(0.52, 0.54, 0.50).opacity(0.55), c(0.36, 0.37, 0.345).opacity(0.50)],
         surface: [c(0.02, 0.022, 0.02), c(0.075, 0.08, 0.072)], tint: c(0.07, 0.075, 0.068),
         cover: [c(0.42, 0.56, 0.18), c(0.20, 0.28, 0.10)], dots: c(0.94, 1.0, 0.82),
         wave: [c(0.78, 0.96, 0.36), c(0.94, 1.0, 0.70), c(0.36, 0.86, 0.56), c(0.78, 0.96, 0.36)],
@@ -175,16 +166,21 @@ struct GlassPiece<S: InsettableShape>: ViewModifier {
         if LayoutProbe.active {
             content.background(shape.fill(LayoutProbe.card))   // Messbild: Karten einfarbig grün
         } else if style == .liquid {
-            // Weicher Schiefer-Verlauf: heller oben links, dunkler unten rechts, dazu eine kaum sichtbare Lichtkante.
-            // (Echtes Glas wirkt auf der dunklen Fläche nur flach grau – der Verlauf gibt den Kacheln Tiefe.)
+            // Kaum heller als die Insel, dafür eine feine Lichtkante. Farbe bekommt eine Karte nur vom Ring darin (`RingLight`).
             content
-                .background(shape.fill(LinearGradient(
-                    stops: [.init(color: Theme.tones.tile[0], location: 0),
-                            .init(color: Theme.tones.tile[1], location: 0.55),
-                            .init(color: Theme.tones.tile[2], location: 1)],
-                    startPoint: .topLeading, endPoint: .bottomTrailing)))
-                .overlay(shape.strokeBorder(LinearGradient(colors: [Color.white.opacity(0.16), Color.white.opacity(0.02)],
-                                                           startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 1))
+                .backgroundPreferenceValue(RingLight.Key.self) { RingGlow(light: $0, shape: shape, part: .hof(0.20, reach: 250)) }
+                .background(shape.fill(LinearGradient(colors: [Color.white.opacity(0.062), Color.white.opacity(0.038)],
+                                                      startPoint: .top, endPoint: .bottom)))
+                .overlayPreferenceValue(RingLight.Key.self) { light in
+                    let on = light?.on == true
+                    ZStack {
+                        CardEdge(shape: shape, bright: 0.25, far: 0.15).opacity(on ? 0 : 1)
+                        CardEdge(shape: shape, bright: 0.34, far: 0.22).opacity(on ? 1 : 0)
+                        RingGlow(light: light, shape: shape, part: .edge)
+                    }
+                    .animation(Motion.morph ?? Motion.fade, value: on)
+                }
+                .transformPreference(RingLight.Key.self) { $0 = nil }      // das Licht bleibt auf dieser Karte
         } else {
             content
                 .background(shape.fill(LinearGradient(colors: [Color.white.opacity(0.11), Color.white.opacity(0.05)],
@@ -334,16 +330,23 @@ struct Dot: View {
     }
 }
 
-/// Knöpfe liegen als schlichte Flächen auf dem Glas: weißlich im Ruhezustand, sattes Blau für die Hauptaktion.
+/// Knöpfe liegen als schlichte Flächen auf dem Glas: im Ruhezustand kaum weiß mit Lichtkante, für die Hauptaktion der Verlauf des
+/// Farbschemas, golden, wo Claude dich braucht.
 struct GlassFill<S: InsettableShape>: View {
     var shape: S
     var primary = false
+    var gold = false
     var body: some View {
-        // Auch Knöpfe tragen einen weichen Verlauf statt einer flachen Farbe.
-        shape.fill(LinearGradient(
-            colors: primary ? Theme.tones.button : Theme.tones.buttonRest,
-            startPoint: .topLeading, endPoint: .bottomTrailing))
-        .overlay(shape.strokeBorder(Color.white.opacity(primary ? 0.35 : 0.08), lineWidth: 1))
+        if primary {
+            shape.fill(LinearGradient(colors: gold ? [Color(red: 1, green: 0.95, blue: 0.86), Theme.gold] : Theme.tones.button,
+                                      startPoint: .topLeading, endPoint: .bottomTrailing))
+                .overlay(shape.strokeBorder(Color.white.opacity(0.35), lineWidth: 1))
+                .shadow(color: Theme.gold.opacity(gold && !LayoutProbe.active ? 0.35 : 0), radius: 7, y: 2)
+        } else {
+            shape.fill(Color.white.opacity(0.09))
+                .overlay(shape.strokeBorder(LinearGradient(colors: [.white.opacity(0.30), .white.opacity(0.08), .white.opacity(0.20)],
+                                                           startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 1))
+        }
     }
 }
 
@@ -351,15 +354,17 @@ struct CapsuleStyle: ButtonStyle {
     var primary = false
     var compact = false
     var fill = false
+    /// Hauptaktion, wo Claude dich braucht.
+    var gold = false
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(Theme.font(TypeScale.small, primary ? .medium : .regular))
-            .foregroundStyle(primary ? Theme.onIce : Color.white)
+            .foregroundStyle(primary ? (gold ? Theme.onGold : Theme.onIce) : Color.white)
             .padding(.horizontal, compact ? 14 : 17)
             .frame(height: compact ? 26 : 30)
             .frame(maxWidth: fill ? .infinity : nil)
-            .background(GlassFill(shape: Capsule(), primary: primary))
+            .background(GlassFill(shape: Capsule(), primary: primary, gold: gold))
             .modifier(HoverGlow())
             .modifier(Pressed(pressed: configuration.isPressed))
             .contentShape(Capsule())
@@ -1839,6 +1844,18 @@ struct StripMusic: View {
     }
 }
 
+/// Wetterzeichen ohne eigene Farbe: Wolke gedämpft weiß, Sonne, Mond und Niederschlag cremefarben. Die erste Ebene ist bei allen
+/// Wolken-Zeichen die Wolke, bei Sonne und Mond das Gestirn (alle zehn Zeichen aus `Weather` nachgesehen).
+struct WeatherIcon: View {
+    var symbol: String
+    var size: CGFloat
+    var body: some View {
+        Image(systemName: symbol).symbolRenderingMode(.palette)
+            .foregroundStyle(symbol.hasPrefix("cloud") ? Color.white.opacity(0.72) : Theme.cream, Theme.cream)
+            .font(.system(size: size))
+    }
+}
+
 struct StripWeather: View {
     @ObservedObject var model: IslandModel
     var body: some View {
@@ -1848,7 +1865,7 @@ struct StripWeather: View {
                     HStack(alignment: .top) {
                         Text("\(w.temperature)°").font(Theme.font(TypeScale.figure, .light)).foregroundStyle(Theme.text)
                         Spacer()
-                        Image(systemName: w.symbol).symbolRenderingMode(.multicolor).font(.system(size: 22))
+                        WeatherIcon(symbol: w.symbol, size: 22)
                     }
                     Text(w.city).font(Theme.font(TypeScale.small)).foregroundStyle(Theme.muted).lineLimit(1)
                     Spacer(minLength: 0)
@@ -1881,7 +1898,7 @@ struct ForecastRow: View {
                 VStack(spacing: 4) {
                     Text(i == 0 ? "jetzt" : Fmt.time.string(from: h.time).prefix(2) + " Uhr")
                         .font(Theme.font(TypeScale.small)).foregroundStyle(i == 0 ? Theme.text : Theme.muted)
-                    Image(systemName: h.symbol).symbolRenderingMode(.multicolor).font(.system(size: 15)).frame(height: 18)
+                    WeatherIcon(symbol: h.symbol, size: 15).frame(height: 18)
                     Text("\(h.temperature)°").font(Theme.font(TypeScale.body, .medium)).monospacedDigit().foregroundStyle(Theme.text)
                     Text(h.rain >= 20 ? "\(h.rain) %" : " ").font(Theme.font(TypeScale.caption)).monospacedDigit().foregroundStyle(Theme.accent)
                 }
@@ -2031,7 +2048,7 @@ struct StripDate: View {
                     if let e = model.nextEvent {
                         e.marked(discreet: model.discreet).font(Theme.font(TypeScale.body, .semibold)).foregroundStyle(Theme.text).lineLimit(2)
                         Text(when(e)).font(Theme.font(TypeScale.small)).monospacedDigit()
-                            .foregroundStyle(e.start.timeIntervalSince(model.now) < 3600 ? Theme.accent : Theme.muted).lineLimit(1)
+                            .foregroundStyle(e.start.timeIntervalSince(model.now) < 3600 ? Theme.soft : Theme.muted).lineLimit(1)
                         if let url = e.joinURL, e.start.timeIntervalSince(model.now) < 15 * 60 {
                             // Erst in den letzten fünf Minuten wird er zum hellsten Knopf.
                             Button("Beitreten") { NSWorkspace.shared.open(url) }
@@ -2546,13 +2563,15 @@ struct NotificationsTile: View {
                             }
                             Button { model.open(n) } label: {
                                 Image(systemName: "arrow.up.right").font(.system(size: 10, weight: .semibold)).foregroundStyle(Theme.soft)
-                                    .frame(width: 30, height: 24).background(Capsule().fill(Theme.raised))
+                                    .frame(width: 30, height: 24)
+                                    .background(Capsule().fill(Color.white.opacity(0.09)).strokeBorder(Color.white.opacity(0.10), lineWidth: 1))
                                     .contentShape(Rectangle())
                             }
                             .buttonStyle(.plain).modifier(HoverGlow()).help("In \(n.appName) öffnen").accessibilityLabel("Öffnen")
                             Button { withAnimation(Motion.content) { model.notices.removeAll { $0.id == n.id } } } label: {
                                 Image(systemName: "checkmark").font(.system(size: 10, weight: .semibold)).foregroundStyle(Theme.soft)
-                                    .frame(width: 30, height: 24).background(Capsule().fill(Theme.raised))
+                                    .frame(width: 30, height: 24)
+                                    .background(Capsule().fill(Color.white.opacity(0.09)).strokeBorder(Color.white.opacity(0.10), lineWidth: 1))
                                     .contentShape(Rectangle())
                             }
                             .buttonStyle(.plain).modifier(HoverGlow()).help("Abhaken").accessibilityLabel("Abhaken")
