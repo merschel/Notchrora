@@ -28,7 +28,10 @@ import SwiftUI
         return m
     }
 
-    static func width(_ narrow: Bool) -> CGFloat { narrow ? DockSpot.narrowWidth : DockSpot.usageWidth }
+    /// Dieselbe Rechnung wie das Fenster. `room`: freier Platz neben dem Dock.
+    static func width(_ m: IslandModel, height: CGFloat, narrow: Bool = false, room: CGFloat = .infinity) -> CGFloat {
+        UsagePlan(m).width(height: height, room: narrow ? 0 : room)
+    }
 
     static func draw<V: View>(_ v: V, width: CGFloat, height: CGFloat) -> LayoutCheck.Pixels? {
         let before = LayoutProbe.active
@@ -92,8 +95,9 @@ import SwiftUI
     }
 
     static func measure(height h: CGFloat, narrow: Bool, percent: [Double], day: Int = 1) -> Result? {
-        let w = width(narrow)
-        func shot(_ m: IslandModel) -> LayoutCheck.Pixels? { draw(DockUsageView(model: m, narrow: narrow), width: w, height: h) }
+        // Breite des ruhigen Bilds: Knappe Werte (100 %) haben andere Texte, aber dieselbe längste Zeile.
+        let w = width(usage([42, 42, 42], day: day), height: h, narrow: narrow)
+        func shot(_ m: IslandModel) -> LayoutCheck.Pixels? { draw(DockUsageView(model: m), width: width(m, height: h, narrow: narrow), height: h) }
         // Der Schein liegt nur bei knappen Werten an: Die Kanten von Ring und Schrift kommen deshalb aus einem ruhigen Bild
         // (42 %: Der Hof des Lichtpunkts bleibt dort innerhalb der Ringkante; er zählt wie der Schein, der Kern wie der Ring).
         guard let still = shot(usage([42, 42, 42], day: day)), let full = shot(usage(percent, day: day)),
@@ -153,12 +157,78 @@ import SwiftUI
             if let c = measure(height: h, narrow: narrow, percent: [42, 42, 42], day: 3), abs(c.center) > 0.5 {
                 out.append("\(name): Inhalt \(c.center) pt außer der Mitte")
             }
-            if let p = draw(DockUsageView(model: usage([], login: true), narrow: narrow), width: width(narrow), height: h),
-               let g = gaps(p, width: width(narrow), height: h, min: 60), g.least < edge {
-                out.append("\(name), Anmelden: Abstand \(g.text) pt, mindestens \(Int(edge))")
+            let login = usage([], login: true), lw = width(login, height: h, narrow: narrow)
+            if let p = draw(DockUsageView(model: login), width: lw, height: h),
+               let g = gaps(p, width: lw, height: h, min: 60), g.least < edge || (!narrow && abs(g.left - g.right) > 3) {
+                out.append("\(name), Anmelden: Abstand \(g.text) pt, mindestens \(Int(edge)) und breit links wie rechts")
             }
         } }
-        return out + lipTest()
+        return out + spacingTest() + glideTest() + lipTest()
+    }
+
+    /// Textfälle der Nutzung: Tage bis zum Ende je Fenster, 0 = heute, nil = Wert fehlt.
+    static let cases: [(name: String, days: [Int?])] = [("kurz", [0, 0, 0]), ("gemischt", [0, 3, 1]), ("längste", [1, 1, 1]), ("Wert fehlt", [nil, 3, 3])]
+
+    static func usage(days: [Int?], percent: Double = 42) -> IslandModel {
+        let m = usage([percent, percent, percent], day: 0), one = m.limits[0].resets!
+        m.limits = zip(m.limits, days).compactMap { l, d in
+            d.map { UsageLimit(label: l.label, percent: percent, resets: Calendar.current.date(byAdding: .day, value: $0, to: one)) } }
+        return m
+    }
+
+    /// Ränder links und rechts und die sichtbaren Lücken: vom Ende eines Textes bis zum nächsten Ring.
+    static func spacing(_ m: IslandModel, height h: CGFloat, room: CGFloat = .infinity) -> (left: Double, right: Double, between: [Double])? {
+        let w = width(m, height: h, room: room)
+        guard let p = draw(DockUsageView(model: m), width: w, height: h), let g = gaps(p, width: w, height: h, min: 30) else { return nil }
+        let c = columns(p, gap: 5)
+        guard c.count == 6 else { return nil }     // Ring, Text, Ring, Text, Ring, Text
+        return (g.left, g.right, [1, 3].map { Double(c[$0 + 1].lowerBound - c[$0].upperBound) / Double(scale) })
+    }
+
+    static func spacingTest() -> [String] {
+        var out: [String] = []
+        let near = 0.5
+        for h in heights { for c in cases {
+            let name = "Nutzung am Dock \(Int(h)) pt, \(c.name)", m = usage(days: c.days)
+            guard let s = spacing(m, height: h) else { out.append("\(name): Lücken nicht messbar"); continue }
+            let side = Double(UsageFit(height: h, narrow: false).inset(height: h, narrow: false))
+            if s.between.contains(where: { abs($0 - Double(UsageFit.gap)) > near }) { out.append("\(name): Lücken \(s.between) statt \(UsageFit.gap) pt") }
+            if abs(s.left - side) > near || s.right < side - near || s.right > side + 1 { out.append("\(name): Rand \(s.left) / \(s.right) statt \(side) pt") }
+        } }
+        // Knapper Platz: erst schrumpfen die Lücken bis 12, dann kommt die schmale Fassung. Ob breit oder schmal, hängt nur am Platz.
+        let long = usage(days: [1, 1, 1]), full = width(long, height: 70), least = full - 2 * (UsageFit.gap - UsageFit.tightGap)
+        for room in stride(from: least, through: full, by: 4) {
+            let w = width(long, height: 70, room: room)
+            guard w == min(room, full), let s = spacing(long, height: 70, room: room) else { out.append("Nutzung am Dock, \(room) pt Platz: Breite \(w)"); continue }
+            if s.between.min()! < Double(UsageFit.tightGap) - near { out.append("Nutzung am Dock, \(room) pt Platz: Lücke \(s.between)") }
+        }
+        for c in cases {
+            let m = usage(days: c.days)
+            if width(m, height: 70, room: least - 1) != DockSpot.narrowWidth || width(m, height: 70, room: least) <= DockSpot.narrowWidth {
+                out.append("Nutzung am Dock, \(c.name): Wechsel zwischen breit und schmal hängt am Text")
+            }
+        }
+        return out
+    }
+
+    /// Unterwegs zwischen zwei Texten: nichts ragt über den Rand, die Breite läuft in eine Richtung und endet genau am Ziel.
+    static func glideTest() -> [String] {
+        var out: [String] = []
+        func step(_ m: IslandModel) -> UsageGlide.Step { let p = UsagePlan(m); return .init(plan: p, columns: p.login ? [] : p.columns(height: 70)) }
+        let short = usage(days: [0, 0, 0]), long = usage(days: [1, 1, 1]), mixed = usage(days: [1, 0, 3]), login = usage([], login: true)
+        for (name, a, b) in [("kurz → lang", short, long), ("lang → kurz", long, short), ("gemischt", mixed, long), ("Anmelden → Werte", login, long), ("Werte → Anmelden", long, login)] {
+            let wa = width(a, height: 70), wb = width(b, height: 70), g = UsageGlide(from: step(a), to: step(b), widths: (wa, wb))
+            var last = wa
+            for k in stride(from: 0.0, through: 1, by: 0.125) {
+                let s = g.at(k), w = s.width?.rounded() ?? s.plan.width(height: 70, room: .infinity, columns: s.columns)
+                if (w - last) * (wb - wa) < 0 { out.append("Nutzung am Dock, \(name): Breite läuft bei \(k) zurück") }
+                last = w
+                guard let p = draw(DockUsageView(flow: UsageFlow(s)), width: w, height: 70), let e = gaps(p, width: w, height: 70, min: 60) else { continue }
+                if min(e.left, e.right) < 15 { out.append("Nutzung am Dock, \(name) bei \(k): Rand \(e.left) / \(e.right) pt") }
+            }
+            if last != wb { out.append("Nutzung am Dock, \(name): endet bei \(last) statt \(wb) pt") }
+        }
+        return out
     }
 
     /// Licht am Fortschritt der Musik-Lippe: Kern innerhalb des Balkens, Schein innerhalb der Lippe. Abstände des Kerns zum Balken,
@@ -193,8 +263,13 @@ import SwiftUI
                 + r.text.enumerated().map { "Zeile\($0.offset + 1) \($0.element.text)" }.joined(separator: "\t") + "\tForm \(r.shape) Schein \(r.glowShape)\tMitte \(c)\tSpalten \(r.between)")
         } } }
         for narrow in [false, true] { for h in heights {
-            if let p = draw(DockUsageView(model: usage([], login: true), narrow: narrow), width: width(narrow), height: h),
-               let g = gaps(p, width: width(narrow), height: h, min: 60) { print("Anmelden \(narrow ? "schmal" : "breit") \(Int(h))\talles \(g.text)") }
+            let login = usage([], login: true), lw = width(login, height: h, narrow: narrow)
+            if let p = draw(DockUsageView(model: login), width: lw, height: h),
+               let g = gaps(p, width: lw, height: h, min: 60) { print("Anmelden \(narrow ? "schmal" : "breit") \(Int(h))\talles \(g.text)") }
+        } }
+        for h in heights { for c in cases {
+            let m = usage(days: c.days)
+            if let s = spacing(m, height: h) { print("Lücken \(c.name) \(Int(h))\tBreite \(width(m, height: h))\tLücken \(s.between)\tRand \(s.left) / \(s.right)") }
         } }
         for v in [0, 0.02, 0.5, 0.98, 1] {
             if let r = lip(v) { print("Lippe \(Int(v * 100)) %\tKern zum Balken \(r.core.text)\tSchein zum Menürand \(r.glow.text)") }

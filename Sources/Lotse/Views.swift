@@ -31,6 +31,22 @@ enum Theme {
     static func font(_ size: CGFloat, _ weight: Font.Weight = .regular) -> Font {
         geistLoaded ? Font.custom("Geist", size: size).weight(weight) : system(size, weight)
     }
+    /// Breite einer Zeile bis zur letzten sichtbaren Kante, für Flächen, die sich nach ihrem Text richten. `weight` wie in der
+    /// Schriftdatei: 400 = `.regular`, 500 = `.medium`. Dieselbe Schrift wie `font`, der Selbsttest vergleicht mit dem Bild.
+    static func textWidth(_ text: String, _ size: CGFloat, _ weight: CGFloat = 400, mono: Bool = false) -> CGFloat {
+        let key = "\(text)|\(size)|\(weight)|\(mono)"
+        if let hit = widths[key] { return hit }
+        var d = geistLoaded ? NSFontDescriptor(fontAttributes: [.family: "Geist", .variation: [0x77676874: weight]])      // Achse „wght“
+            : NSFont.systemFont(ofSize: size, weight: weight > 400 ? .medium : .regular).fontDescriptor
+        if mono { d = d.addingAttributes([.featureSettings: [[NSFontDescriptor.FeatureKey.typeIdentifier: kNumberSpacingType,
+                                                              NSFontDescriptor.FeatureKey.selectorIdentifier: kMonospacedNumbersSelector]]]) }
+        let line = CTLineCreateWithAttributedString(NSAttributedString(string: text, attributes: [.font: NSFont(descriptor: d, size: size) ?? .systemFont(ofSize: size)]))
+        let w = CTLineGetBoundsWithOptions(line, .useGlyphPathBounds).maxX
+        if widths.count > 300 { widths = [:] }      // Uhrzeiten wechseln, der Rest nicht
+        widths[key] = w
+        return w
+    }
+    private static var widths: [String: CGFloat] = [:]
     static func system(_ size: CGFloat, _ weight: Font.Weight = .regular) -> Font { .system(size: size, weight: weight) }
     private static let geistLoaded: Bool = {
         let url = Bundle.main.url(forResource: "Geist", withExtension: "woff2")

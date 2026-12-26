@@ -576,6 +576,8 @@ enum Demo {
     }
     /// Höhe des Dock-Glases auf dem Arbeitsbildschirm (Symbolliste laut Bedienungshilfen 70 pt), änderbar mit `LOTSE_DOCK_H`.
     static var dockHeight: CGFloat { ProcessInfo.processInfo.environment["LOTSE_DOCK_H"].flatMap { Double($0) }.map { CGFloat($0) } ?? 70 }
+    /// Dunkel, mit `LOTSE_LIGHT=1` hell.
+    static var dockScheme: ColorScheme { ProcessInfo.processInfo.environment["LOTSE_LIGHT"] == "1" ? .light : .dark }
     static var dockScale: CGFloat { ProcessInfo.processInfo.environment["LOTSE_SCALE"].flatMap { Double($0) }.map { CGFloat($0) } ?? 2 }
     @MainActor static func snapshot(to path: String, mode: String, notch: Bool) {
         let (m, tall) = build(mode: mode, notch: notch)
@@ -584,7 +586,7 @@ enum Demo {
                        "/Library/Fonts/Arial Unicode.ttf", "/System/Applications/Calendar.app", "/System/Applications/Notes.app",
                        "/System/Applications/Maps.app"].map { ShelfItem(url: URL(fileURLWithPath: $0), added: Date()) } } else { m.shelf = [] }
             let r = ImageRenderer(content: DockShelfView(model: m).frame(width: DockShelfLayout.width(count: m.shelf.count, height: Demo.dockHeight), height: Demo.dockHeight).padding(24)
-                .background(dockBackdrop))
+                .background(dockBackdrop).environment(\.colorScheme, dockScheme))
             r.scale = dockScale
             if let img = r.nsImage, let tiff = img.tiffRepresentation,
                let png = NSBitmapImageRep(data: tiff)?.representation(using: .png, properties: [:]) {
@@ -602,7 +604,7 @@ enum Demo {
             }
             if base == "dock-event-leave" { m.leave = LeaveCard.demo(now: Date(), minutesToLeave: 5); m.events = [m.leave!.event] }
             let r = ImageRenderer(content: DockEventView(model: m, narrow: narrow).frame(width: narrow ? DockSpot.narrowWidth : DockSpot.width, height: Demo.dockHeight).padding(24)
-                .background(dockBackdrop))
+                .background(dockBackdrop).environment(\.colorScheme, dockScheme))
             r.scale = dockScale
             if let img = r.nsImage, let tiff = img.tiffRepresentation,
                let png = NSBitmapImageRep(data: tiff)?.representation(using: .png, properties: [:]) {
@@ -612,8 +614,8 @@ enum Demo {
         }
         if base == "dock-usage" || base == "dock-usage-login" {
             if base == "dock-usage-login" { m.limits = []; m.usageHint = "Nutzung: Claude Code im Terminal neu anmelden (claude, dann /login)." }
-            let r = ImageRenderer(content: DockUsageView(model: m, narrow: narrow).frame(width: narrow ? DockSpot.narrowWidth : DockSpot.usageWidth, height: Demo.dockHeight).padding(24)
-                .background(dockBackdrop).environment(\.colorScheme, ProcessInfo.processInfo.environment["LOTSE_LIGHT"] == "1" ? .light : .dark))
+            let r = ImageRenderer(content: DockUsageView(model: m).frame(width: UsagePlan(m).width(height: Demo.dockHeight, room: narrow ? 0 : .infinity), height: Demo.dockHeight).padding(24)
+                .background(dockBackdrop).environment(\.colorScheme, dockScheme))
             r.scale = dockScale
             if let img = r.nsImage, let tiff = img.tiffRepresentation,
                let png = NSBitmapImageRep(data: tiff)?.representation(using: .png, properties: [:]) {

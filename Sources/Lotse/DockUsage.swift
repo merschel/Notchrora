@@ -71,8 +71,8 @@ enum UsageText {
 /// `DockCheck` misst das im Selbsttest im gezeichneten Bild nach.
 struct UsageFit: Equatable {
     static let edge: CGFloat = 6
-    /// Kleinster Abstand zweier Spalten.
-    static let gap: CGFloat = 12, narrowGap: CGFloat = 6
+    /// Abstand zweier Spalten: 24, bei knappem Platz bis 12. Schmal mindestens 6. `text`: vom Ring zu seinen Zeilen.
+    static let gap: CGFloat = 24, tightGap: CGFloat = 12, narrowGap: CGFloat = 6, text: CGFloat = 8
     /// Schrifthöhe von „5 Std“ bis zur Unterlänge von „frei morgen“ (gemessen).
     static let threeLines: CGFloat = 38
     /// Schmal, Name unter dem Ring: 3 Abstand + 3 Zeilenluft + 7,5 Versalhöhe samt Rundung.
@@ -105,62 +105,164 @@ struct UsageFit: Equatable {
     var line: CGFloat { ring >= 30 ? 4 : ring >= 27 ? 3 : 2.5 }
     /// Schein über dem Ring: höchstens bis zum Rand der Pille, dort endet das Fenster.
     func air(height: CGFloat, narrow: Bool) -> CGFloat { max(0, (height - ring - (narrow && named ? Self.name : 0)) / 2) }
-    /// Seitlicher Rand: breit wie über und unter dem Inhalt, höchstens 16 – mehr Platz lassen drei Mal „frei morgen 20:00“ nicht.
+    /// Seitlicher Rand: breit wie über und unter dem Inhalt, höchstens 16.
     /// Mindestens 9, sonst kommt die letzte Zeile unten rechts der runden Ecke näher als 6 pt.
     func inset(height: CGFloat, narrow: Bool) -> CGFloat {
         narrow ? 12 : max(9, min(16, DockSpot.inset(height: height, content: reset ? Self.threeLines : ring)))
     }
 }
 
-/// Das Widget: drei Ringe wie ein iOS-Widget, je mit verbraucht, übrig und wann es wieder frei ist.
-struct DockUsageView: View {
-    @ObservedObject var model: IslandModel
-    var narrow = false
+/// Was die Pille zeigt, als fertige Texte. Daraus folgt ihre Breite: Ansicht, Fenster, Selbsttest und `--dock-probe` rechnen alle hiermit.
+struct UsagePlan: Equatable {
+    struct Slot: Equatable {
+        var label: String, percent: Double, missing: Bool
+        var left: String, reset: String?
+        var name: String { UsageText.short(label) }
+    }
+    var slots: [Slot]
+    /// Ohne Anmeldung kein Ring, sondern der Hinweis.
+    var login = false
 
-    var body: some View {
-        GeometryReader { g in content(narrow: narrow || DockSpot.isNarrow(g.size.width), height: g.size.height) }
+    static let loginTitle = "Claude-Nutzung", loginText = "Claude Code neu anmelden", loginShort = "Claude neu anmelden"      // kurz für die schmale Fassung
+    /// Symbol vor dem Hinweis: fester Platz und Abstand zum Text.
+    static let loginIcon: CGFloat = 23, loginGap: CGFloat = 14
+    /// Die längsten Texte. Passen sie mit der kleinsten Lücke neben das Dock, bleibt die Pille breit, egal was gerade darin steht:
+    /// So wechselt sie nicht mit jedem Text zwischen breit und schmal.
+    static let widest = UsagePlan(slots: ["5 Stunden", "Woche", "Woche (nur Fable)"].map {
+        Slot(label: $0, percent: 0, missing: false, left: "noch 100 %", reset: "frei morgen 20:00") })
+
+    init(slots: [Slot], login: Bool = false) { self.slots = slots; self.login = login }
+
+    init(_ m: IslandModel) {
+        // Ohne Anmeldung der Hinweis. Sonst immer drei Plätze; was fehlt, steht als leerer Ring da.
+        login = m.limits.isEmpty && !m.usageHint.isEmpty
+        slots = UsageText.slots(m.limits).map { l, missing in
+            Slot(label: l.label, percent: l.percent, missing: missing, left: missing ? "noch – %" : "noch \(UsageText.left(l.percent)) %",
+                 // Fehlt der Wert: so breit wie die spätere Zeile „frei 19:09“ / „frei Fr 21:33“, die Ringe bleiben fast stehen.
+                 reset: missing ? (l.label == "5 Stunden" ? "frei –:––" : "frei –– –:––") : l.resets.map { UsageText.reset($0, now: m.now) })
+        }
     }
 
-    private func content(narrow: Bool, height: CGFloat) -> some View {
-        let slots = UsageText.slots(model.limits)
-        // Ohne Anmeldung kein Ring, sondern der Hinweis. Sonst immer drei Plätze; was fehlt, steht als leerer Ring da.
-        let login = model.limits.isEmpty && !model.usageHint.isEmpty
-        let fit = UsageFit(height: height, narrow: narrow)
-        // Ringe ohne eigenen Abstand: `spacing` zählte auf beiden Seiten jedes Spacers mit, aus mindestens 12 wurden 40 pt,
-        // und mit drei Mal „frei morgen …“ lief die Reihe links und rechts über die Pille.
-        return HStack(spacing: !login ? 0 : narrow ? 6 : 14) {
+    /// Breite jeder Spalte: Ring, Abstand, längste Zeile, auf halbe Punkte gerundet (ein Pixel auf Retina).
+    func columns(height: CGFloat) -> [CGFloat] {
+        let fit = UsageFit(height: height, narrow: false)
+        return slots.map { s in
+            let text = max(Theme.textWidth(s.name, 12, 500), Theme.textWidth(s.left, TypeScale.small, mono: true),
+                           fit.reset ? s.reset.map { Theme.textWidth($0, TypeScale.caption) } ?? 0 : 0)
+            return fit.ring + UsageFit.text + (text * 2).rounded() / 2
+        }
+    }
+
+    /// Breite der Pille bei `room` freiem Platz; `columns` nur unterwegs zwischen zwei Texten. Zu wenig Platz: `DockSpot.narrowWidth`.
+    func width(height: CGFloat, room: CGFloat, columns: [CGFloat]? = nil) -> CGFloat {
+        if login {
+            let title = height >= UsageFit.loginHeight ? Theme.textWidth(Self.loginTitle, TypeScale.body, 500) : 0
+            let w = 2 * Self.loginInset(height) + Self.loginIcon + Self.loginGap + max(title, Theme.textWidth(Self.loginText, TypeScale.small)).rounded(.up)
+            return w <= room ? w : DockSpot.narrowWidth
+        }
+        let edges = 2 * UsageFit(height: height, narrow: false).inset(height: height, narrow: false)
+        guard Self.widest.columns(height: height).reduce(edges, +) + 2 * UsageFit.tightGap <= room else { return DockSpot.narrowWidth }
+        let content = (columns ?? self.columns(height: height)).reduce(edges, +)
+        return min(room.rounded(.down), (content + 2 * UsageFit.gap).rounded(.up))
+    }
+
+    /// Seitlich so viel Rand wie über und unter den zwei Zeilen (26).
+    static func loginInset(_ height: CGFloat) -> CGFloat { DockSpot.inset(height: height, content: 26) - 2 }
+}
+
+/// Der Weg von einem Text zum nächsten: Die Spalten gleiten, ein längerer Text erscheint erst, wenn seine Spalte Platz hat,
+/// ein kürzerer sofort. So wird unterwegs nichts abgeschnitten.
+struct UsageGlide {
+    struct Step: Equatable {
+        var plan: UsagePlan
+        var columns: [CGFloat]
+        /// Nur beim Wechsel zwischen Ringen und Anmelde-Hinweis: Breite der Pille unterwegs.
+        var width: CGFloat?
+    }
+    var from: Step, to: Step
+    /// Breite der Pille vorher und nachher.
+    var widths: (from: CGFloat, to: CGFloat)
+
+    /// `k` 0…1, schon auf der Kurve.
+    func at(_ k: CGFloat) -> Step {
+        guard k < 1 else { return to }
+        func mix(_ a: CGFloat, _ b: CGFloat) -> CGFloat { a + (b - a) * k }
+        guard from.plan.login == to.plan.login, from.columns.count == to.columns.count else {
+            var s = widths.to > widths.from ? from : to
+            s.width = mix(widths.from, widths.to)
+            return s
+        }
+        var s = to
+        for i in s.columns.indices {
+            s.columns[i] = mix(from.columns[i], to.columns[i])
+            if to.columns[i] > from.columns[i] { s.plan.slots[i].left = from.plan.slots[i].left; s.plan.slots[i].reset = from.plan.slots[i].reset }
+        }
+        return s
+    }
+}
+
+/// Stand des Fensters. Die Ansicht liest Texte und Spalten von hier und nicht aus dem Modell, sonst stünde ein neuer Text schon da,
+/// bevor das Fenster seine Breite kennt.
+final class UsageFlow: ObservableObject {
+    @Published var step: UsageGlide.Step
+    @Published var hint = ""
+    init(_ step: UsageGlide.Step) { self.step = step }
+}
+
+/// Das Widget: drei Ringe wie ein iOS-Widget, je mit verbraucht, übrig und wann es wieder frei ist.
+struct DockUsageView: View {
+    @ObservedObject var flow: UsageFlow
+
+    init(flow: UsageFlow) { self.flow = flow }
+    /// Stehendes Bild eines Modells (Probebilder, Selbsttest).
+    init(model: IslandModel) {
+        let f = UsageFlow(.init(plan: UsagePlan(model), columns: []))
+        f.hint = model.usageHint
+        flow = f
+    }
+
+    var body: some View {
+        GeometryReader { g in content(width: g.size.width, height: g.size.height) }
+    }
+
+    private func content(width: CGFloat, height: CGFloat) -> some View {
+        let plan = flow.step.plan, login = plan.login
+        let narrow = width <= DockSpot.narrowWidth
+        let fit = UsageFit(height: height, narrow: narrow), inset = fit.inset(height: height, narrow: narrow)
+        let columns = flow.step.columns.count == plan.slots.count ? flow.step.columns : plan.columns(height: height)
+        // Die Lücke ist das, was die Breite hergibt, höchstens 24. Der eine Punkt fängt das Runden der Breite ab.
+        let free = (width - columns.reduce(2 * inset, +)) / 2
+        let gap = free > UsageFit.gap - 1 ? UsageFit.gap : max(UsageFit.tightGap, free)
+        return HStack(spacing: !login ? 0 : narrow ? 6 : UsagePlan.loginGap) {
             if login {
                 Image(systemName: "gauge.with.dots.needle.33percent").font(.system(size: 18, weight: .semibold))
-                    .foregroundStyle(DockInk.second)
+                    .foregroundStyle(DockInk.second).frame(width: narrow ? nil : UsagePlan.loginIcon)
                 VStack(alignment: .leading, spacing: 4) {
-                    if height >= UsageFit.loginHeight { Text("Claude-Nutzung").font(Theme.font(TypeScale.body, .medium)).foregroundStyle(DockInk.primary) }
-                    Text("Claude Code neu anmelden")
+                    if height >= UsageFit.loginHeight { Text(UsagePlan.loginTitle).font(Theme.font(TypeScale.body, .medium)).foregroundStyle(DockInk.primary) }
+                    Text(narrow ? UsagePlan.loginShort : UsagePlan.loginText)
                         .font(Theme.font(TypeScale.small)).foregroundStyle(DockInk.second)
                 }
-                .lineLimit(1)
-                Spacer(minLength: 0)
+                .lineLimit(1).fixedSize()      // kein Spacer dahinter: Er nähme den Abstand der Reihe noch einmal
             } else {
-                // Erste Spalte an den linken, letzte an den rechten Rand: So ist rechts so viel Luft wie links,
-                // egal wie lang „frei …" gerade ist.
-                ForEach(Array(slots.enumerated()), id: \.offset) { i, s in
-                    if i > 0 { Spacer(minLength: narrow ? UsageFit.narrowGap : UsageFit.gap) }
-                    column(s.limit, fit: fit, narrow: narrow, height: height, pending: s.missing)
+                ForEach(Array(plan.slots.enumerated()), id: \.offset) { i, s in
+                    // Schmal: erste Spalte am linken, letzte am rechten Rand. Breit: feste Lücke, die Pille ist so breit wie ihr Inhalt.
+                    if i > 0 { if narrow { Spacer(minLength: UsageFit.narrowGap) } else { Color.clear.frame(width: gap, height: 1) } }
+                    column(s, fit: fit, narrow: narrow, height: height).frame(width: narrow ? nil : columns[i], alignment: .leading)
                 }
             }
         }
-        // Breit: seitlich so viel Rand wie über und unter dem Inhalt (ohne Ringe die zwei Zeilen 26 – das Symbol davor hat selbst
-        // 2 pt Luft). Schmal reicht der Platz dafür nicht: dort 12 rundum seitlich.
-        .padding(.horizontal, login && !narrow ? DockSpot.inset(height: height, content: 26) - 2 : fit.inset(height: height, narrow: narrow))
+        // Breit: seitlich so viel Rand wie über und unter dem Inhalt. Schmal reicht der Platz dafür nicht: dort 12 rundum seitlich.
+        .padding(.horizontal, login && !narrow ? UsagePlan.loginInset(height) : inset)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
         .modifier(DockGlass())
-        .help(model.usageHint.isEmpty ? "Claude-Nutzung: verbraucht und übrig" : model.usageHint)
+        .help(flow.hint.isEmpty ? "Claude-Nutzung: verbraucht und übrig" : flow.hint)
     }
 
-    private func column(_ l: UsageLimit, fit: UsageFit, narrow: Bool, height: CGFloat, pending: Bool = false) -> some View {
+    private func column(_ s: UsagePlan.Slot, fit: UsageFit, narrow: Bool, height: CGFloat) -> some View {
         let size = fit.ring, full = size >= 30
         let ring = ZStack {
-                UsageRing(size: size, percent: pending ? nil : l.percent, reach: min(UsageRing.reach, fit.air(height: height, narrow: narrow)), line: fit.line)
-                Text(pending ? "–" : "\(Int(l.percent.rounded()))").font(Theme.font(full ? TypeScale.small : TypeScale.caption, .semibold)).monospacedDigit()
+                UsageRing(size: size, percent: s.missing ? nil : s.percent, reach: min(UsageRing.reach, fit.air(height: height, narrow: narrow)), line: fit.line)
+                Text(s.missing ? "–" : "\(Int(s.percent.rounded()))").font(Theme.font(full ? TypeScale.small : TypeScale.caption, .semibold)).monospacedDigit()
                     .tracking(full ? 0 : -0.5)            // „100“ bleibt auch im kleinen Ring frei vom Strich
                     .foregroundStyle(DockInk.primary)     // immer neutral: Gewarnt wird nur mit Ring und Schein
                     .fixedSize()
@@ -172,37 +274,32 @@ struct DockUsageView: View {
                 VStack(spacing: 3) {
                     ring
                     if fit.named {
-                        Text(UsageText.short(l.label)).font(Theme.font(TypeScale.caption, .medium)).foregroundStyle(DockInk.primary).fixedSize()
+                        Text(s.name).font(Theme.font(TypeScale.caption, .medium)).foregroundStyle(DockInk.primary).fixedSize()
                             .padding(.bottom, -UsageFit.nameDescent)
                     }
                 }
             } else {
-                HStack(spacing: 8) { ring; details(l, pending: pending, reset: fit.reset) }
+                HStack(spacing: UsageFit.text) { ring; details(s, reset: fit.reset) }
             }
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(pending ? "\(l.label): kein Wert" : "\(l.label): \(Int(l.percent.rounded())) Prozent verbraucht, noch \(UsageText.left(l.percent)) Prozent")
+        .accessibilityLabel(s.missing ? "\(s.label): kein Wert" : "\(s.label): \(Int(s.percent.rounded())) Prozent verbraucht, noch \(UsageText.left(s.percent)) Prozent")
     }
 
-    private func details(_ l: UsageLimit, pending: Bool, reset: Bool) -> some View {
-            VStack(alignment: .leading, spacing: reset ? 0 : -0.5) {
-                Text(UsageText.short(l.label)).font(Theme.font(12, .medium)).foregroundStyle(DockInk.primary).fixedSize()
-                Group {
-                    Text(pending ? "noch – %" : "noch \(UsageText.left(l.percent)) %").font(Theme.font(TypeScale.small)).monospacedDigit()
-                        .foregroundStyle(DockInk.second)
-                    if !reset {
-                        EmptyView()
-                    } else if pending {
-                        // So breit wie die spätere Zeile „frei 19:09“ / „frei Fr 21:33“: Die Ringe bleiben stehen.
-                        Text(l.label == "5 Stunden" ? "frei –:––" : "frei –– –:––").font(Theme.font(TypeScale.caption)).foregroundStyle(DockInk.third)
-                    } else if let r = l.resets {
-                        Text(UsageText.reset(r, now: model.now)).font(Theme.font(TypeScale.caption)).foregroundStyle(DockInk.third)
-                    }
+    private func details(_ s: UsagePlan.Slot, reset: Bool) -> some View {
+        VStack(alignment: .leading, spacing: reset ? 0 : -0.5) {
+            Text(s.name).font(Theme.font(12, .medium)).foregroundStyle(DockInk.primary).fixedSize()
+            Text(s.left).font(Theme.font(TypeScale.small)).monospacedDigit().foregroundStyle(DockInk.second)
+            if reset, let r = s.reset {
+                // Alt und Neu liegen beim Wechsel übereinander, die Zeile behält ihre Höhe.
+                ZStack(alignment: .leading) {
+                    Text(r).font(Theme.font(TypeScale.caption)).foregroundStyle(DockInk.third).id(r).transition(Motion.swap)
                 }
             }
-            .lineLimit(1)
-            .padding(.bottom, reset ? 0.6 : 0)     // Luft unter der letzten Zeile ist kleiner als über der ersten: so steht die Schrift mittig
-            .fixedSize()     // nie abschneiden – die Breite des Widgets ist danach bemessen (`DockSpot.usageWidth`)
+        }
+        .lineLimit(1)
+        .padding(.bottom, reset ? 0.6 : 0)     // Luft unter der letzten Zeile ist kleiner als über der ersten: so steht die Schrift mittig
+        .fixedSize()     // nie abschneiden – die Breite der Pille richtet sich danach (`UsagePlan.columns`)
     }
 }
 
@@ -273,15 +370,36 @@ private final class UsageHost: NSHostingView<DockUsageView> {
 
 /// Steht rechts neben dem Dock, wo früher die Musik stand. Die Musik kommt jetzt vom rechten Bildschirmrand.
 final class DockUsageWindow {
+    typealias Place = (dock: CGRect, screen: CGRect, drop: CGFloat)
     private let model: IslandModel
+    /// Beispiel-Modell der Bühne, solange eins gezeigt wird: Ansicht und Breite kommen immer aus demselben.
+    private var staged: IslandModel?
+    private let place: () -> Place?
     private let panel: UsagePanel
+    private let flow: UsageFlow
     private var timer: Timer?
     private var shadow: DockShadow!
     private var bag: [Any] = []
     private var lastReason = ""
 
-    init(model: IslandModel) {
+    /// Weg zum neuen Text. Nur die Spalten laufen nach der Uhr, die Lage kommt in jedem Bild frisch vom Dock:
+    /// So klebt die Pille auch dann, wenn sich Text und Dock zugleich ändern.
+    private var glide: UsageGlide?
+    private var since: CFTimeInterval = 0
+    private var link: CADisplayLink?
+    private let ticker = Ticker()
+    private var height: CGFloat = 0
+
+    private final class Ticker: NSObject {
+        var run: () -> Void = {}
+        @objc func tick() { run() }
+    }
+
+    /// `place`: anderer Platz zum Filmen und Messen (`--ring-film nutzung`).
+    init(model: IslandModel, place: (() -> Place?)? = nil) {
         self.model = model
+        self.place = place ?? { DockSpot.current() }
+        flow = UsageFlow(.init(plan: UsagePlan(model), columns: []))
         panel = UsagePanel(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: true)
         panel.level = .statusBar
         panel.collectionBehavior = [.canJoinAllSpaces, .stationary, .ignoresCycle, .fullScreenNone]
@@ -290,13 +408,19 @@ final class DockUsageWindow {
         panel.hasShadow = false
         panel.hidesOnDeactivate = false
         panel.becomesKeyOnlyIfNeeded = true
-        panel.contentView = UsageHost(rootView: DockUsageView(model: model))
+        panel.contentView = UsageHost(rootView: DockUsageView(flow: flow))
         shadow = DockShadow(owner: panel)
-        Stage.windows.append { [weak panel] m in
-            (panel?.contentView as? UsageHost)?.rootView = DockUsageView(model: m ?? model)
-            panel?.ignoresMouseEvents = m != nil
+        ticker.run = { [weak self] in self?.update() }
+        if place == nil {
+            Stage.windows.append { [weak self] m in
+                self?.staged = m
+                self?.panel.ignoresMouseEvents = m != nil
+                self?.update()
+            }
         }
     }
+
+    var filmWindow: NSWindow { panel }
 
     func start() {
         let ws = NSWorkspace.shared.notificationCenter
@@ -308,7 +432,7 @@ final class DockUsageWindow {
         }
         bag.append(NotificationCenter.default.addObserver(forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main) { [weak self] _ in self?.update() })
         for p in [model.$dockUsageOn.map { _ in () }.eraseToAnyPublisher(), model.$limits.map { _ in () }.eraseToAnyPublisher(),
-                  model.$usageHint.map { _ in () }.eraseToAnyPublisher()] {
+                  model.$usageHint.map { _ in () }.eraseToAnyPublisher(), model.$now.map { _ in () }.eraseToAnyPublisher()] {
             bag.append(p.receive(on: RunLoop.main).sink { [weak self] _ in DispatchQueue.main.async { self?.update() } })
         }
         timer = Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] _ in self?.update() }
@@ -319,8 +443,15 @@ final class DockUsageWindow {
 
     func update() {
         let on = model.dockUsageOn
-        let at = on ? DockSpot.current() : nil
-        let spot = at.flatMap { DockSpot.frame(dock: $0.dock, screen: $0.screen, drop: $0.drop, width: DockSpot.usageWidth) }
+        let at = on ? place() : nil
+        let step = advance(at)
+        let spot = at.flatMap { a in
+            DockSpot.frame(dock: a.dock, screen: a.screen, drop: a.drop, width: step.width.map { $0.rounded() }
+                ?? step.plan.width(height: a.dock.height, room: DockSpot.roomRight(dock: a.dock, screen: a.screen), columns: step.columns))
+        }
+        if flow.step != step { flow.step = step }
+        let hint = (staged ?? model).usageHint
+        if flow.hint != hint { flow.hint = hint }
         let seen = DockPill.show(panel, at: spot)
         shadow.sync()
         // Mit automatisch ausgeblendetem Dock zählt der Platz, nicht der Augenblick – sonst schaltete jede Fahrt den Termin um.
@@ -330,4 +461,31 @@ final class DockUsageWindow {
         if state != lastReason, !DockTracker.shared.moving { lastReason = state; log("Nutzung am Dock: \(state)") }
         if model.dockUsageShown != shown { model.dockUsageShown = shown }
     }
+
+    /// Stand der Texte und Spalten für dieses Bild; beginnt einen neuen Weg, wenn sich eine Breite geändert hat. Ein Wechsel unterwegs
+    /// geht vom aktuellen Stand weiter. Nicht zu sehen, andere Dock-Höhe oder „Bewegung reduzieren“: Die Breite springt.
+    private func advance(_ at: Place?) -> UsageGlide.Step {
+        let h = at?.dock.height ?? height, plan = UsagePlan(staged ?? model)
+        let end = UsageGlide.Step(plan: plan, columns: plan.login ? [] : plan.columns(height: h))
+        guard panel.isVisible, let at, h == height, !Motion.reduced else { height = h; stop(); return end }
+        let now = CACurrentMediaTime()
+        func stand() -> UsageGlide.Step? { glide?.at(UnitCurve.easeInOut.value(at: min(1, (now - since) / Motion.duration))) }
+        if (glide?.to ?? flow.step) != end {
+            let from = stand() ?? flow.step
+            let room = DockSpot.roomRight(dock: at.dock, screen: at.screen), w = panel.frame.width, target = plan.width(height: h, room: room)
+            let same = from.plan.login == plan.login && from.columns == end.columns
+            guard !same, w > DockSpot.narrowWidth, target > DockSpot.narrowWidth else { stop(); return end }     // schmal ist fest
+            // Unterwegs kam ein weiterer Wert: Zeit und Weg beginnen neu, die Spalten stehen dabei still.
+            glide = UsageGlide(from: from, to: end, widths: (w, target))
+            since = now
+            if link == nil {
+                link = panel.contentView?.displayLink(target: ticker, selector: #selector(Ticker.tick))
+                link?.add(to: .main, forMode: .common)
+            }
+        }
+        if glide != nil, now - since >= Motion.duration { stop(); return end }
+        return stand() ?? end
+    }
+
+    private func stop() { glide = nil; link?.invalidate(); link = nil }
 }

@@ -223,7 +223,8 @@ enum DockProbe {
         DockTracker.shared.follow(while: { true }) {
             guard let c = DockSpot.current() else { return }
             if let r = DockSpot.leftFit(dock: c.dock, screen: c.screen, drop: c.drop) { left.setFrame(r, display: true) }
-            if let r = DockSpot.frame(dock: c.dock, screen: c.screen, drop: c.drop, width: DockSpot.usageWidth) { right.setFrame(r, display: true) }
+            let w = UsagePlan.widest.width(height: c.dock.height, room: DockSpot.roomRight(dock: c.dock, screen: c.screen))
+            if let r = DockSpot.frame(dock: c.dock, screen: c.screen, drop: c.drop, width: w) { right.setFrame(r, display: true) }
         }
         RunLoop.current.run(until: Date(timeIntervalSinceNow: 1))
         guard let h = NSScreen.screens.first?.frame.height, let list = DockReader.list(), DockTracker.shared.frame != nil, right.frame.width > 0, left.frame.width > 0 else {

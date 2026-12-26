@@ -12,6 +12,9 @@ import SwiftUI
 /// `weiss`, `schwarz` und `bunt` sind die Hintergründe für den Kontrast der offenen Lippe, `LOTSE_FILM_LIGHT=1` zeigt alles im hellen Modus.
 /// `LOTSE_FILM_RAW=1` nimmt den Ausschnitt so auf, wie er auf dem Bildschirm steht: Eine Aufnahme nur einzelner Fenster zeigt schwarze Bilder, die es dort nie gab.
 /// `LOTSE_FILM_LIP=leer|hinweis|gelandet` zeigt die anderen Zustände des Menüs.
+/// Modus `nutzung`: die echte Nutzungs-Pille (`DockUsageWindow`) neben einem gedachten Dock unten links, wechselt alle 1,5 s den Text (kurz, lang,
+/// kurz mit Abbruch, Wert fehlt, Anmelden, lang); braucht `LOTSE_FILM_BACK`. `LOTSE_FILM_DOCK=1` lässt das gedachte Dock bei jedem Wechsel fahren.
+/// `lage.csv` hält je Bild Dockkante und Fenster fest.
 /// Modus `lippe`: statt der Insel die Musik-Lippe, geht alle 1,5 s auf oder zu. `LOTSE_FILM_STEPS=ruht,working,waiting,…` schaltet die
 /// Sessions der kleinen Insel alle 1,5 s weiter (`LOTSE_FILM_PACE` in Sekunden, für den Abbruch mitten in der Bewegung).
 /// `LOTSE_FILM_SWITCH=<status>` wechselt nach 3 s den Zustand der ersten Session (working, waiting, done).
@@ -23,11 +26,12 @@ import SwiftUI
     nonisolated(unsafe) private var rows: [String] = []
     private let lip: LipMorphView?
     private var swap: DockMusicWindow?, clicks: [String: Int] = [:], watch: Timer?
+    private var usage: DockUsageWindow?, dockX: CGFloat = 0, places: [String] = [], drive: Timer?
     private var extra: NSWindow?, back: NSWindow?
 
     init(mode: String, dir: URL, crop: CGRect?) {
         self.dir = dir; self.crop = crop
-        model = Demo.build(mode: mode.hasPrefix("lippe") ? "compact" : mode, notch: ProcessInfo.processInfo.environment["LOTSE_FILM_NOTCH"] != "0").0
+        model = Demo.build(mode: mode.hasPrefix("lippe") || mode == "nutzung" ? "compact" : mode, notch: ProcessInfo.processInfo.environment["LOTSE_FILM_NOTCH"] != "0").0
         StagedMascot.instant = false
         target = model.mode
         model.mode = .compact
@@ -36,6 +40,8 @@ import SwiftUI
             window.setFrame(CGRect(x: window.frame.minX, y: window.frame.maxY - 800, width: window.frame.width, height: 800), display: false)
         }
         lip = mode.hasPrefix("lippe") ? LipMorphView(model: model) : nil
+        super.init()
+        if mode == "nutzung" { stageUsage() }
         if let lip {
             // Wie in der App: durchsichtiges Fenster, darin nur Lippe und Menü.
             var t = LipRun.track("Beispieltitel", at: 40); t.artist = "Beispielinterpret"; model.track = t
@@ -52,6 +58,42 @@ import SwiftUI
             window.contentView = lip
             if mode == "lippe-tausch" { swap = DockMusicWindow(model: model, probe: window.frame) }
         }
+    }
+
+    /// Fenster unten links über dem echten Dock: `DockPill` zeigt eine Pille nur am unteren Bildschirmrand.
+    private func stageUsage() {
+        guard let s = NSScreen.main?.frame else { return }
+        window.setFrame(CGRect(x: s.minX + 40, y: s.minY + 90, width: 560, height: 90), display: false)
+        window.contentView = nil; window.isOpaque = false; window.backgroundColor = .clear; window.hasShadow = false
+        dockX = window.frame.minX + 12
+        let start = DockCheck.usage(days: [0, 0, 0]); model.limits = start.limits; model.now = start.now; model.usageHint = ""; model.dockUsageOn = true
+        usage = DockUsageWindow(model: model) { [weak self, window] in
+            (CGRect(x: s.minX, y: window.frame.minY + 15, width: (self?.dockX ?? 100) - s.minX, height: 70), s, 5)
+        }
+        usage?.update()
+    }
+
+    private func playUsage() {
+        let moves = ProcessInfo.processInfo.environment["LOTSE_FILM_DOCK"] == "1", home = dockX, open = CACurrentMediaTime()
+        let short = DockCheck.usage(days: [0, 0, 0]), long = DockCheck.usage(days: [1, 1, 1]), gone = DockCheck.usage(days: [nil, 3, 3]), login = DockCheck.usage([], login: true)
+        var plan = [(0.0, long), (1.5, short), (3, long), (3.15, short), (4.5, gone), (6, login), (7.5, long)]
+        // Wie `DockTracker`: 120-mal je Sekunde melden, solange sich die Kante bewegt.
+        drive = Timer.scheduledTimer(withTimeInterval: 1.0 / 120, repeats: true) { [weak self] _ in MainActor.assumeIsolated {
+            guard let self, let usage = self.usage else { return }
+            let t = CACurrentMediaTime() - open, phase = t.truncatingRemainder(dividingBy: 3)
+            // Der Wechsel hängt am selben Takt: `asyncAfter` darf um ein Zehntel der Wartezeit zu spät kommen.
+            var turned = 0
+            if let next = plan.first, t >= next.0 {
+                plan.removeFirst(); turned = 1
+                self.model.limits = next.1.limits; self.model.usageHint = next.1.usageHint; self.model.now = next.1.now; usage.update()
+            }
+            if moves {      // 54 pt in 0,25 s hinaus, 1,5 s später zurück
+                let x = home + 54 * (phase < 1.5 ? min(1, phase / 0.25) : max(0, 1 - (phase - 1.5) / 0.25))
+                if x != self.dockX { self.dockX = x.rounded(); usage.update() }
+            }
+            let f = usage.filmWindow.frame
+            self.places.append(String(format: "%.4f;%.1f;%.1f;%.1f;%d", t, self.dockX, f.minX, f.width, turned))
+        } }
     }
 
     func run(_ seconds: Double) {
@@ -74,7 +116,8 @@ import SwiftUI
             })
             b.orderFrontRegardless(); back = b
         }
-        if swap == nil { window.orderFrontRegardless() }
+        if swap == nil, usage == nil { window.orderFrontRegardless() }
+        usage?.filmWindow.orderFrontRegardless()
         Task { @MainActor in
             do {
                 if let swap {     // einmal auf und zu: Gemessen wird ab dem Zustand, in dem die App die meiste Zeit steht
@@ -83,7 +126,7 @@ import SwiftUI
                 }
                 try await Task.sleep(for: .seconds(1))
                 let content = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: swap == nil)
-                let ids = (swap?.filmWindows ?? [window]).map { CGWindowID($0.windowNumber) }
+                let ids = (swap?.filmWindows ?? usage.map { [$0.filmWindow] } ?? [window]).map { CGWindowID($0.windowNumber) }
                 let ours = content.windows.filter { ids.contains($0.windowID) }
                 guard ours.count == ids.count, let own = ours.first else { throw CocoaError(.fileNoSuchFile) }
                 let scale = window.backingScaleFactor, rate = window.screen?.maximumFramesPerSecond ?? 60
@@ -110,7 +153,7 @@ import SwiftUI
                 try await Task.sleep(for: .seconds(1))
                 let open = CACurrentMediaTime()
                 if ProcessInfo.processInfo.environment["LOTSE_FILM_BUSY"] != nil { Self.busy(since: open) }
-                show()
+                if usage != nil { playUsage() } else { show() }
                 if swap != nil { countClicks() }
                 if let lip {
                     // `LOTSE_FILM_APP=sofort|danach`: dazu die kleine Insel am selben Modell und die Meldungen der App beim Umschalten
@@ -162,6 +205,10 @@ import SwiftUI
                 queue.sync {}
                 try rows.joined(separator: "\n").write(to: dir.appendingPathComponent("bilder.csv"), atomically: true, encoding: .utf8)
                 try "\(cfg.width) \(cfg.height) \(rate) \(open)".write(to: dir.appendingPathComponent("masse.txt"), atomically: true, encoding: .utf8)
+                if usage != nil {
+                    drive?.invalidate()
+                    try (["t;dock;links;breite;wechsel"] + places).joined(separator: "\n").write(to: dir.appendingPathComponent("lage.csv"), atomically: true, encoding: .utf8)
+                }
                 print("\(rows.count) neue Bilder, Bildschirm \(rate) Hz, Maßstab \(scale)")
                 print("Klicks landen bei:", swap == nil ? hits().sorted().joined(separator: ", ") : clicks.sorted { $0.key < $1.key }.map { "\($0.key) \($0.value)" }.joined(separator: ", "))
                 exit(0)
