@@ -163,7 +163,7 @@ import SwiftUI
                 out.append("\(name), Anmelden: Abstand \(g.text) pt, mindestens \(Int(edge)) und breit links wie rechts")
             }
         } }
-        return out + spacingTest() + glideTest() + shelfTest() + lipTest()
+        return out + spacingTest() + glideTest() + shelfTest() + eventTest() + lipTest()
     }
 
     /// Textfälle der Nutzung: Tage bis zum Ende je Fenster, 0 = heute, nil = Wert fehlt.
@@ -246,6 +246,36 @@ import SwiftUI
         return out
     }
 
+    /// Termin am Dock an einem festen Tag, damit Wochentag und Ziffern nicht vom Datum des Tests abhängen.
+    static func event(day: Int, title: String?) -> IslandModel {
+        let m = usage([42, 42, 42])
+        m.now = Calendar.current.date(from: DateComponents(year: 2027, month: 1, day: day, hour: 12))!
+        m.events = title.map { [CalEvent(id: "1", title: $0, start: m.now.addingTimeInterval(120), end: m.now.addingTimeInterval(4200), color: .orange, joinURL: URL(string: "https://zoom.us/j/1"))] } ?? []
+        return m
+    }
+
+    /// Ränder der Pille und die Lage des Datumsblocks (Wochentag und Zahl) darin.
+    static func eventSpacing(_ m: IslandModel, height h: CGFloat, narrow: Bool) -> (edge: Gaps, day: Gaps)? {
+        let w = narrow ? DockSpot.narrowWidth : DockSpot.width
+        guard let p = draw(DockEventView(model: m, narrow: narrow), width: w, height: h), let g = gaps(p, width: w, height: h, min: 60),
+              let first = columns(p, gap: 5).first, let day = gaps(p, width: w, height: h, min: 60, cols: first) else { return nil }
+        return (g, day)
+    }
+
+    static func eventTest() -> [String] {
+        var out: [String] = []
+        for narrow in [false, true] { for h in heights { for day in [4, 11, 26] { for title in ["Abstimmung", nil] {     // MO 4, MO 11, DI 26
+            let name = "Termin am Dock \(Int(h)) pt \(narrow ? "schmal" : "breit"), Tag \(day)\(title == nil ? ", leer" : "")"
+            guard let s = eventSpacing(event(day: day, title: title), height: h, narrow: narrow) else { out.append("\(name): nicht messbar"); continue }
+            if abs(s.day.top - s.day.bottom) > 1 { out.append("\(name): Datum oben \(s.day.top), unten \(s.day.bottom) pt") }
+            let left = narrow ? 12 : Double(DockSpot.inset(height: h, content: 34)), right = narrow ? 12 : Double(DockSpot.inset(height: h, content: 28))
+            // Ziffern haben links bis 2 pt eigene Luft („11“).
+            if s.edge.left < left - 0.5 || s.edge.left > left + 2.5 { out.append("\(name): Rand links \(s.edge.left) statt \(left) pt") }
+            if title != nil, abs(s.edge.right - right) > 0.5 { out.append("\(name): Rand rechts \(s.edge.right) statt \(right) pt") }
+        } } } }
+        return out
+    }
+
     /// Unterwegs zwischen zwei Texten: nichts ragt über den Rand, die Breite läuft in eine Richtung und endet genau am Ziel.
     static func glideTest() -> [String] {
         var out: [String] = []
@@ -306,6 +336,11 @@ import SwiftUI
             let m = usage(days: c.days)
             if let s = spacing(m, height: h) { print("Lücken \(c.name) \(Int(h))\tBreite \(width(m, height: h))\tLücken \(s.between)\tRand \(s.left) / \(s.right)") }
         } }
+        for narrow in [false, true] { for h in heights { for day in [4, 11, 26] {
+            if let s = eventSpacing(event(day: day, title: "Abstimmung"), height: h, narrow: narrow) {
+                print("Datum \(day) \(narrow ? "schmal" : "breit") \(Int(h))\tPille \(s.edge.text)\tDatum oben \(s.day.top) unten \(s.day.bottom)")
+            }
+        } } }
         for h in heights { for more in [0, 2, 12] {
             if let m = shelf(more: more), let s = shelfSpacing(m, height: h) { print("Ablage +\(more) \(Int(h))\tRand \(s.edge.text)\tLücken \(s.between)") }
         } }

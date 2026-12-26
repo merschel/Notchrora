@@ -150,6 +150,9 @@ struct DockEventView: View {
             Text("\(Calendar.current.component(.day, from: model.now))")
                 .font(Theme.font(TypeScale.display, .light)).monospacedDigit().foregroundStyle(DockInk.primary)
         }
+        // Unter der Grundlinie bleibt in Geist 0,295 der Schriftgröße frei, über den Versalien ebenso: unter der Zahl (20) also doppelt so viel
+        // wie über dem Wochentag (10). Der Unterschied kommt unten weg, sonst steht der Block 1,5 pt zu hoch.
+        .padding(.bottom, -0.295 * (TypeScale.display - TypeScale.caption))
         .fixedSize()      // so breit wie die Ziffern: Der Rand links misst bis zur Schrift, nicht bis zu einem leeren Kasten
     }
 
