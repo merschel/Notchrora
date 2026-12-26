@@ -222,6 +222,10 @@ final class DockEventWindow {
         panel.becomesKeyOnlyIfNeeded = true
         panel.contentView = EventHost(rootView: DockEventView(model: model))
         shadow = DockShadow(owner: panel)
+        Stage.windows.append { [weak panel] m in
+            (panel?.contentView as? EventHost)?.rootView = DockEventView(model: m ?? model)
+            panel?.ignoresMouseEvents = m != nil
+        }
     }
 
     func start() {

@@ -1091,6 +1091,12 @@ final class DockMusicWindow {
         menuPanel = panel()
         lipPanel.contentView = LipHost(rootView: MusicLipView(model: model))
         menuPanel.contentView = LipHost(rootView: MusicLipMorph(model: model, state: lipState))
+        Stage.windows.append { [weak self] m in
+            guard let self else { return }
+            (self.lipPanel.contentView as? LipHost<MusicLipView>)?.rootView = MusicLipView(model: m ?? model)
+            (self.menuPanel.contentView as? LipHost<MusicLipMorph>)?.rootView = MusicLipMorph(model: m ?? model, state: self.lipState)
+            self.lipPanel.ignoresMouseEvents = m != nil
+        }
     }
 
     func start() {
@@ -1146,6 +1152,7 @@ final class DockMusicWindow {
         // In Vollbild-Spaces ist die Lippe nicht zu sehen – dann holt auch der Rand nichts heraus.
         guard lipPanel.isOnActiveSpace else { since = nil; setOpen(false); return }
         if menuTracking { since = nil; return }
+        if let on = Stage.lip { since = nil; setOpen(on); menuPanel.ignoresMouseEvents = true; return }   // Testbühne
         // Griff des Lautstärkereglers in der Hand: Das Menü bleibt, auch wenn die Maus beim Ziehen herausrutscht.
         if model.room.held {
             if NSEvent.pressedMouseButtons & 1 != 0 { since = nil; return }

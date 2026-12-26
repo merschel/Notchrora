@@ -292,6 +292,10 @@ final class DockUsageWindow {
         panel.becomesKeyOnlyIfNeeded = true
         panel.contentView = UsageHost(rootView: DockUsageView(model: model))
         shadow = DockShadow(owner: panel)
+        Stage.windows.append { [weak panel] m in
+            (panel?.contentView as? UsageHost)?.rootView = DockUsageView(model: m ?? model)
+            panel?.ignoresMouseEvents = m != nil
+        }
     }
 
     func start() {

@@ -238,18 +238,18 @@ final class IslandModel: ObservableObject {
     }
     @Published var tab: Tab = .home
     @Published var glass: GlassStyle = GlassStyle(rawValue: UserDefaults.standard.string(forKey: "glass") ?? "") ?? .liquid {
-        didSet { if glass != .preview { UserDefaults.standard.set(glass.rawValue, forKey: "glass") } }
+        didSet { if loaded, glass != .preview { UserDefaults.standard.set(glass.rawValue, forKey: "glass") } }
     }
     @Published var usageHint = ""
 
     /// Farbschema der Insel.
     @Published var palette = Theme.palette {
-        didSet { Theme.palette = palette; UserDefaults.standard.set(palette.rawValue, forKey: "palette") }
+        didSet { Theme.palette = palette; if loaded { UserDefaults.standard.set(palette.rawValue, forKey: "palette") } }
     }
 
     /// Wie die Ruhe-Pille zeigt, dass Claude arbeitet.
     @Published var wave: WaveStyle = WaveStyle(rawValue: UserDefaults.standard.string(forKey: "wave") ?? "") ?? .fine {
-        didSet { UserDefaults.standard.set(wave.rawValue, forKey: "wave") }
+        didSet { if loaded { UserDefaults.standard.set(wave.rawValue, forKey: "wave") } }
     }
     /// Bis dahin läuft die Welle zur Ansicht, auch wenn Claude gerade nicht arbeitet.
     @Published var wavePreviewUntil = Date.distantPast

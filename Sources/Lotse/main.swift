@@ -75,7 +75,7 @@ final class HostView: NSHostingView<IslandView> {
 
 final class IslandController {
     static let size = CGSize(width: 920, height: 1400)    // Höhe wird auf den Bildschirm begrenzt; zu knapp schiebt macOS den Inhalt nach oben
-    let model: IslandModel
+    private(set) var model: IslandModel
     let panel = IslandPanel()
     private var monitors: [Any] = []
     private var tracker: Timer?
@@ -112,6 +112,13 @@ final class IslandController {
         }
         model.releaseKeyboard = { [weak self] in self?.releaseKeyboard() }
         RingSight.shared.watch(panel)
+        let real = model
+        Stage.windows.append { [weak self] m in
+            guard let self, let host = self.panel.contentView as? HostView else { return }
+            self.model = m ?? real
+            host.model = self.model
+            host.rootView = IslandView(model: self.model)
+        }
         reposition()
         NotificationCenter.default.addObserver(
             forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main
@@ -635,16 +642,14 @@ enum Demo {
         // dock-music-lippe-zu (Musik läuft), -leer (keine Musik), -auf (Menü offen), -auf-leer; dock-music = nur das Menü.
         if base == "dock-music" || base.hasPrefix("dock-music-lippe") {
             let state = base.hasPrefix("dock-music-lippe-") ? String(base.dropFirst("dock-music-lippe-".count)) : "auf"
+            Self.music(m)
             if state.hasSuffix("leer") { m.track = nil } else {
-                m.track?.artwork = NSWorkspace.shared.icon(forFile: "/Applications/Spotify.app")
                 let env = ProcessInfo.processInfo.environment     // LOTSE_PROGRESS=0…100, LOTSE_PAUSED=1
                 m.track?.isPlaying = env["LOTSE_PAUSED"] != "1"; m.track?.duration = 250; m.track?.positionAt = Date()
                 m.track?.position = env["LOTSE_PROGRESS"].flatMap { Double($0) }.map { $0 * 2.5 } ?? 92
             }
             // Regler: LOTSE_VOLUME=35 (Vorgabe), 0…100, „–“ = kein Wert.
             let vol = ProcessInfo.processInfo.environment["LOTSE_VOLUME"] ?? "35"
-            m.spotifyDevices = [SpotifyDevice(id: "probe", name: "Wohnzimmer + Küche", type: "Speaker", active: true)]
-            m.room.target = { .spotify(m.spotifyDevices[0]) }
             m.room.demo(Double(vol).map { .init(level: $0 / 100, muted: false) })
             let opened = state.hasPrefix("auf")
             let piece = MusicLipMorph(model: m, state: LipState(open: opened))
@@ -668,6 +673,15 @@ enum Demo {
             return
         }
         render(m, tall: tall, to: path)
+    }
+
+    /// Beispielmusik für Lippe und Musik-Kachel: Cover, Stelle im Titel, Raum und Lautstärke (Probebilder, Testbühne).
+    @MainActor static func music(_ m: IslandModel) {
+        m.track?.artwork = NSWorkspace.shared.icon(forFile: "/Applications/Spotify.app")
+        m.track?.duration = 250; m.track?.position = 92; m.track?.positionAt = Date()
+        m.spotifyDevices = [SpotifyDevice(id: "probe", name: "Wohnzimmer + Küche", type: "Speaker", active: true)]
+        m.room.target = { [weak m] in m?.spotifyDevices.first.map { .spotify($0) } ?? .lost }
+        m.room.demo(.init(level: 0.35, muted: false))
     }
 
     /// Ein Modell mit Beispieldaten für den genannten Zustand (Probebilder, Vorführung).

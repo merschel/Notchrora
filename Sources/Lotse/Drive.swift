@@ -41,8 +41,23 @@ final class Driver {
     private var startFocus = 25
     private var tempFile: URL?
     private var entries: [[String: Any]] = []
+    /// Testbühne (`stage`): Dann gelten alle Schritte dem Testmodell, das echte bleibt unberührt.
+    private var stage: Stage?
+    private var act: IslandModel { stage?.model ?? model }
+    private var aborted: String?
+    /// Lauf auf der Testbühne: Am echten Modell wird nichts angehalten und nichts zurückgesetzt.
+    private var staged = false
+
+    /// Lauf sofort beenden (Skript abgebrochen, echte Freigabe oder Mitteilung): Der Rest entfällt, aufgeräumt wird wie sonst.
+    private func abort(_ why: String) {
+        guard busy, aborted == nil else { return }
+        aborted = why
+        log("Testtreiber: Abbruch – \(why)")
+        stage?.end(); controller.virtualMouse = nil; controller.virtualDrag = nil
+    }
 
     func run(_ j: [String: Any]) {
+        if j["cancel"] as? Bool == true { queue = []; abort("Skript abgebrochen"); return }
         if busy { queue.append(j); return }
         guard let steps = j["steps"] as? [String] else { return }
         busy = true
@@ -50,10 +65,12 @@ final class Driver {
         out = Self.dir.appendingPathComponent(runName)
         try? FileManager.default.removeItem(at: out)
         try? FileManager.default.createDirectory(at: out, withIntermediateDirectories: true)
-        step = 0; passed = 0; failures = []; posted = []; entries = []
+        step = 0; passed = 0; failures = []; posted = []; entries = []; aborted = nil
         startNotices = model.notices.filter { $0.appName == Self.testApp }.count; startShelf = model.shelf; startUnread = model.unread
         startRole = model.weekRole; startFocus = model.focusMinutes
         // Echte Mitteilungen dürfen den Lauf nicht stören: Ein offener fremder Kurz-Hinweis geht zu, neue warten bis zum Ende.
+        staged = steps.first?.hasPrefix("stage ") == true
+        guard !staged else { log("Testtreiber: Lauf „\(runName)“ auf der Testbühne, \(steps.count) Schritte"); next(steps[...]); return }
         model.heldPeeks = []
         model.peekGate = { [weak self] n in (self?.posted.contains(n.id) ?? true) || n.sessionID?.hasPrefix(Self.testSession) == true }
         if model.mode == .peek, let id = model.peekNotice?.id, !posted.contains(id) { model.dismissPeek() }
@@ -62,7 +79,7 @@ final class Driver {
     }
 
     private func next(_ rest: ArraySlice<String>) {
-        guard let s = rest.first else { finish(); return }
+        guard aborted == nil, let s = rest.first else { finish(); return }
         let more = rest.dropFirst()
         step += 1
         let parts = s.split(separator: " ").map(String.init)
@@ -94,36 +111,49 @@ final class Driver {
     /// Führt einen Schritt aus. Rückgabe: Notiz fürs Protokoll.
     private func perform(_ cmd: String, _ arg: String, _ parts: [String]) -> String {
         switch cmd {
+        case "stage":
+            // Nur auf ruhender Insel: Wer sie gerade benutzt oder gefragt wird, behält sie.
+            guard model.mode == .compact, model.asks.isEmpty, !model.isHovering else { abort("Insel ist gerade in Benutzung"); return "Insel belegt" }
+            guard !model.discreet else { abort("Besprechungsmodus"); return "Besprechungsmodus" }
+            guard staged else { return fail("„stage“ muss der erste Schritt sein") }
+            var values: [String: String] = [:]
+            for p in parts.dropFirst(2) { let kv = p.split(separator: "=", maxSplits: 1).map(String.init); if kv.count == 2 { values[kv[0]] = kv[1] } }
+            controller.virtualMouse = false
+            stage?.end()
+            stage = MainActor.assumeIsolated { Stage(mode: parts.count > 1 ? parts[1] : "", values: values, real: model) { [weak self] why in self?.abort(why) } }
+        case "show": stage?.show()
+        case "land": stage?.model.land("an Claude gesendet", "Lotse", at: .peek)
+        case "lip": if stage != nil { Stage.lip = arg == "open" }
         case "hover-in": controller.virtualMouse = true
         case "hover-out": controller.virtualMouse = false
         case "drag-start": controller.virtualDrag = true
         case "drag-end": controller.virtualDrag = false
         case "tab":
             guard let t = Tab(rawValue: arg) else { return fail("unbekannter Reiter \(arg)") }
-            model.selectTab(t)
-        case "open-week-dock": model.openWeekFromDock()       // dieselbe Funktion wie der Knopf am Dock-Termin
-        case "pin": model.togglePinned()                       // ⌃⌥I
-        case "esc": model.pressEscape()                        // Esc, solange per Kürzel offen
+            act.selectTab(t)
+        case "open-week-dock": act.openWeekFromDock()       // dieselbe Funktion wie der Knopf am Dock-Termin
+        case "pin": act.togglePinned()                       // ⌃⌥I
+        case "esc": act.pressEscape()                        // Esc, solange per Kürzel offen
         case "collapse-direct":
             // So klappen „An Claude → Starten“ und „Datei auf Session“ die Insel zu (ToClaude.start/give).
-            withAnimation(Motion.size(IslandModel.spring)) { model.mode = .compact }
+            withAnimation(Motion.size(IslandModel.spring)) { act.mode = .compact }
         case "tap":
             switch arg {
-            case "date": model.toggleWeek()
-            case "weather": model.toggleForecast()
-            case "week-close": model.closeWeek()
-            case "role-all": model.setWeekRole(.none)
-            case "role-work": model.setWeekRole(.work)
-            case "role-personal": model.setWeekRole(.personal)
-            case "focus": model.focusToggle()
-            case "focus-reset": model.focusReset()
-            case "focus-plus": model.focusAdjust(5)
-            case "focus-minus": model.focusAdjust(-5)
+            case "date": act.toggleWeek()
+            case "weather": act.toggleForecast()
+            case "week-close": act.closeWeek()
+            case "role-all": act.setWeekRole(.none)
+            case "role-work": act.setWeekRole(.work)
+            case "role-personal": act.setWeekRole(.personal)
+            case "focus": act.focusToggle()
+            case "focus-reset": act.focusReset()
+            case "focus-plus": act.focusAdjust(5)
+            case "focus-minus": act.focusAdjust(-5)
             case "volume-plus": model.room.step(0.05)      // stellt die echte Lautstärke des spielenden Raums
             case "volume-minus": model.room.step(-0.05)
-            case "clear": model.clearNotices()
-            case "undo": model.restoreNotices()
-            case "peek-later": model.dismissPeek()
+            case "clear": act.clearNotices()
+            case "undo": act.restoreNotices()
+            case "peek-later": act.dismissPeek()
             case "to-claude": model.prepareForClaude([temp()])
             case "to-claude-cancel": model.cancelForClaude()
             default: return fail("unbekannter Knopf \(arg)")
@@ -168,8 +198,9 @@ final class Driver {
     // MARK: Zustand
 
     func state() -> [String: String] {
-        let m = model
+        let m = act
         return [
+            "stage": "\(stage != nil && Stage.active)",
             "mode": "\(m.mode)", "tab": m.tab.rawValue, "week": "\(m.showWeek)", "forecast": "\(m.showForecast)",
             "pinned": "\(m.pinned)", "pinnedOpen": "\(m.pinnedOpen)", "role": m.weekRole.rawValue, "unread": "\(m.unread)",
             "hovering": "\(m.isHovering)", "peek": m.mode == .peek ? (m.peekNotice?.title ?? "") : "none",
@@ -208,7 +239,7 @@ final class Driver {
     /// Bild des eigenen Fensterinhalts (nicht der Bildschirm), zugeschnitten auf die Insel.
     private func capture(_ name: String) {
         guard let v = controller.panel.contentView else { return }
-        let b = v.bounds, s = model.pillSize
+        let b = v.bounds, s = act.pillSize
         let w = min(b.width, s.width + 40), h = min(b.height, max(s.height, 30) + 24)
         let r = NSRect(x: ((b.width - w) / 2).rounded(), y: v.isFlipped ? 0 : b.height - h, width: w, height: h)
         guard let rep = v.bitmapImageRepForCachingDisplay(in: r) else { return }
@@ -305,9 +336,16 @@ final class Driver {
     }
 
     private func finish() {
+        stage?.end(); stage = nil
         // Aufräumen: echte Maus zurück, Testmitteilungen und Probedatei weg, Einstellungen wie vorher.
         controller.virtualMouse = nil
         controller.virtualDrag = nil
+        if staged {
+            if let t = tempFile { try? FileManager.default.removeItem(at: t); tempFile = nil }
+            report()
+            if !queue.isEmpty { run(queue.removeFirst()) }
+            return
+        }
         model.notices.removeAll { posted.contains($0.id) }
         if model.mode == .peek, let id = model.peekNotice?.id, posted.contains(id) { model.dismissPeek() }
         // Tastatur zurückgeben, falls ein Lauf das Fenster zum Tastaturfenster gemacht hat.
@@ -326,16 +364,20 @@ final class Driver {
         let held = model.heldPeeks; model.heldPeeks = []
         model.unread = startUnread + held.filter { $0.kind == .system }.count
         if let t = tempFile { try? FileManager.default.removeItem(at: t); tempFile = nil }
-        let result: [String: Any] = ["lauf": runName, "bestanden": passed, "fehler": failures, "schritte": step, "fertig": true]
+        report()
+        if !queue.isEmpty { run(queue.removeFirst()) }
+        // Systemmitteilungen stehen schon in der Liste und im Zähler; nur Termin-, Claude- und Lotse-Hinweise kommen nach.
+        else if let last = held.last(where: { $0.kind != .system }) { model.post(last, count: false) }
+    }
+
+    private func report() {
+        let result: [String: Any] = ["lauf": runName, "bestanden": passed, "fehler": failures, "schritte": step, "fertig": true, "abbruch": aborted ?? ""]
         if let d = try? JSONSerialization.data(withJSONObject: result, options: [.prettyPrinted, .sortedKeys]) {
             try? d.write(to: out.appendingPathComponent("result.json"))
         }
         log("Testtreiber: Lauf „\(runName)“ fertig, \(passed) Prüfungen bestanden, \(failures.count) Fehler")
         busy = false
         controller.tick()
-        if !queue.isEmpty { run(queue.removeFirst()) }
-        // Systemmitteilungen stehen schon in der Liste und im Zähler; nur Termin-, Claude- und Lotse-Hinweise kommen nach.
-        else if let last = held.last(where: { $0.kind != .system }) { model.post(last, count: false) }
     }
 }
 
@@ -538,6 +580,29 @@ enum IslandFlow {
         check(m.mode == .peek && m.peekAsk?.id == "b2", "Andere Session erledigt: gezeigte Freigabe verschwindet zu früh")
         m.asks.removeAll(); spin(0.6)
         check(m.mode == .compact, "Letzte Freigabe erledigt: Insel bleibt oben stehen")
+
+        // 19. Testbühne: eigenes Modell, das echte bleibt unberührt; eine echte Freigabe oder Mitteilung meldet sich sofort.
+        MainActor.assumeIsolated {
+            let glass = UserDefaults.standard.string(forKey: "glass")
+            for (what, act) in [("Freigabe", { (r: IslandModel) in askPeek(r, "s1") }),
+                                ("Mitteilung", { r in r.post(Notice(kind: .system, appID: nil, appName: "Mail", title: "Echt", body: "")) })] {
+                let real = fresh(); real.limits = [UsageLimit(label: "5 Stunden", percent: 12)]
+                var shown: IslandModel?, why = ""
+                Stage.windows = [{ shown = $0 }]
+                let st = Stage(mode: "home-work", values: ["usage": "95,40,20"], real: real) { why = $0 }
+                check(shown === st.model && st.model.mode == .compact && st.model.limits.first?.percent == 95 && Stage.active, "Bühne zeigt ihr Testmodell nicht")
+                check(st.model.shelf.isEmpty, "Bühne zeigt die echte Ablage")
+                st.show()
+                check(st.model.mode == .expanded && real.mode == .compact && real.limits.first?.percent == 12 && real.sessions.isEmpty, "Bühne verändert das echte Modell")
+                check(why.isEmpty, "Bühne bricht ohne echtes Ereignis ab (\(why))")
+                act(real)
+                check(!why.isEmpty, "echte \(what) beendet die Bühne nicht")
+                st.end()
+                check(shown == nil && !Stage.active && Stage.lip == nil, "Bühne räumt nicht auf")
+            }
+            Stage.windows = []
+            check(UserDefaults.standard.string(forKey: "glass") == glass, "Bühne überschreibt eine Einstellung")
+        }
         return bad
     }
 }
