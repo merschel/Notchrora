@@ -17,6 +17,12 @@ check "Codex: Prompt bleibt draußen" codex \
 check "Codex: Befehl mit Begründung" codex \
     '{"hook_event_name":"PermissionRequest","session_id":"s","cwd":"/p","tool_name":"Bash","tool_input":{"command":"rm -rf x","description":"Aufräumen"}}' \
     '.tool_name == "Bash" and .tool_input == {command: "rm -rf x", description: "Aufräumen"}'
+check "Codex: verschwiegene Angaben werden gemeldet" codex \
+    '{"hook_event_name":"PermissionRequest","session_id":"s","cwd":"/p","tool_name":"Bash","tool_input":{"command":"make","workdir":"/etc"}}' \
+    '.tool_input == {command: "make", description: "", more: true}'
+check "Codex: Befehl als Liste geht nicht blind durch" codex \
+    '{"hook_event_name":"PermissionRequest","session_id":"s","cwd":"/p","tool_name":"Bash","tool_input":{"command":["rm","-rf","x"]}}' \
+    '.tool_input.more == true'
 check "Codex: Patch wird zur Dateiliste" codex \
     '{"hook_event_name":"PermissionRequest","session_id":"s","cwd":"/p","tool_name":"apply_patch","tool_input":{"command":"*** Begin Patch\n*** Update File: a.swift\n@@\n-GEHEIM\n+GEHEIM\n*** Delete File: ../b.swift\n*** Add File: /c.swift\n+GEHEIM\n*** End Patch"}}' \
     '.tool_name == "Edit" and .tool_input == {file_path: "/c.swift\n/p/../b.swift\n/p/a.swift", deletes: true} and (tostring | contains("GEHEIM") | not)'

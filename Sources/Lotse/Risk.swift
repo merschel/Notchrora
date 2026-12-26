@@ -38,8 +38,12 @@ enum Risk {
 
     /// Ab dieser Länge überblickt niemand den Text im kleinen Feld der Insel.
     private static let longText = 2000
+    private static let hiding = #"[\x00-\x08\x0B-\x1F\x7F\u200B\u2060\uFEFF\u202A-\u202E\u2066-\u2069]"#
 
     static func assess(tool: String, input: [String: Any], cwd: String, detail: String) -> String {
+        // Was nicht ganz zu sehen ist, geht nie blind per Kürzel: leere Anzeige, verschwiegene Angaben, Steuerzeichen, die Text verstecken oder umdrehen.
+        if detail.isEmpty || input["more"] as? Bool == true { return "lässt sich hier nicht vollständig anzeigen" }
+        if detail.range(of: hiding, options: .regularExpression) != nil { return "enthält unsichtbare Zeichen" }
         let reason = rule(tool: tool, input: input, cwd: cwd, detail: detail)
         return reason.isEmpty && detail.count > longText ? "ist sehr lang, bitte erst ganz lesen" : reason
     }
@@ -51,24 +55,25 @@ enum Risk {
             if action.range(of: writeVerbs, options: .regularExpression) != nil {
                 return "verschickt oder ändert etwas über ein externes Werkzeug"
             }
-            return detail.isEmpty ? "lässt sich hier nicht vollständig anzeigen" : ""
+            return ""
         }
         if ["Edit", "Write", "MultiEdit", "NotebookEdit"].contains(tool) {
             if input["deletes"] as? Bool == true { return "löscht Dateien" }
             let home = NSHomeDirectory(), project = (cwd as NSString).standardizingPath
-            let sensitive = ["/.claude/", "/.ssh/", "/Library/LaunchAgents/", "/.config/", "/.aws/", "/.gnupg/"]
+            let sensitive = ["/.claude/", "/.ssh/", "/Library/LaunchAgents/", "/.config/", "/.aws/", "/.gnupg/", "/.git/",
+                             // Hooks und Anweisungen der KIs und Lotses eigene Skripte: Wer sie ändert, bestimmt, was später von allein läuft.
+                             "/.codex/", "/.copilot/", "/.cursor/", "/.gemini/", "/.agents/", "/Library/Application Support/Lotse/"]
             // Codex ändert mit einem Patch mehrere Dateien auf einmal: ein Pfad je Zeile. „..“ wird vorher aufgelöst.
             let paths = ((input["file_path"] ?? input["notebook_path"]) as? String ?? "").components(separatedBy: "\n")
                 .map { ($0 as NSString).standardizingPath }
             for path in paths {
                 let dotInHome = path.hasPrefix(home + "/.") && !path.dropFirst(home.count + 1).contains("/")
-                if dotInHome || sensitive.contains(where: path.contains) { return "ändert eine Einstellungsdatei" }
+                if dotInHome || sensitive.contains(where: { path.range(of: $0, options: .caseInsensitive) != nil }) { return "ändert eine Einstellungsdatei" }
             }
             if !cwd.isEmpty, !paths.allSatisfy({ $0.hasPrefix(project + "/") }) { return "ändert eine Datei außerhalb des Projekts" }
             return ""
         }
-        // Unbekanntes Werkzeug ohne anzeigbaren Inhalt: nie blind per Kürzel erlauben.
-        return detail.isEmpty ? "lässt sich hier nicht vollständig anzeigen" : ""
+        return ""
     }
 
     /// Kleiner Selbsttest der Befehlsregeln (`Lotse --selftest`): gefährlich muss erkannt, harmlos darf nicht erkannt werden.
@@ -95,6 +100,14 @@ enum Risk {
         if edit("/Users/x/p/a.swift\n/Users/x/q/b.swift").isEmpty { out.append("NICHT ERKANNT: zweite Datei außerhalb des Projekts") }
         if edit("/Users/x/p/../q/b.swift").isEmpty { out.append("NICHT ERKANNT: Pfad mit ..") }
         if edit("/Users/x/p/a.swift", deletes: true).isEmpty { out.append("NICHT ERKANNT: Patch löscht eine Datei") }
+        for path in ["/Users/x/p/.codex/hooks.json", "/Users/x/p/.Claude/settings.json", "/Users/x/p/.git/hooks/pre-commit"] where edit(path).isEmpty {
+            out.append("NICHT ERKANNT: \(path)")
+        }
+        func shown(_ detail: String, _ input: [String: Any] = [:]) -> String { assess(tool: "Bash", input: input, cwd: "/Users/x/p", detail: detail) }
+        if !shown("git status").isEmpty { out.append("FALSCH ERKANNT: harmloser Befehl") }
+        if shown("").isEmpty { out.append("NICHT ERKANNT: Befehl ohne Text") }
+        if shown("make", ["more": true]).isEmpty { out.append("NICHT ERKANNT: verschwiegene Angaben") }
+        if shown("ls \u{202E}fdsa").isEmpty { out.append("NICHT ERKANNT: umgedrehter Text") }
         for c in harmless where !bash(c).isEmpty { out.append("FALSCH ERKANNT (\(bash(c))): \(c)") }
         // Externe Werkzeuge: Was lang ist, steht ganz da und lässt sich nicht mit dem Kürzel durchwinken.
         let long = ["query": String(repeating: "a", count: 5000) + "ENDE"]

@@ -197,7 +197,11 @@ enum Agent: String, CaseIterable, Identifiable {
        elif $tool == "Agent" or $tool == "Task" then {description: ($in.description | cut(200))}
        # Wer eine Freigabe erteilt, muss alles sehen: Nur dann kommen die Angaben unbekannter Werkzeuge mit.
        elif .hook_event_name == "PermissionRequest" then $in
-       else {} end) as $input
+       else {} end) as $shown
+    # Zeigt die Insel nur einen Teil (oder kommt der Befehl als Liste), sagt sie das und sperrt das Kürzel (`Risk`).
+    | (if .hook_event_name == "PermissionRequest" and (["Bash", "Read", "Grep", "Glob", "WebFetch", "WebSearch"] | index([$tool]))
+          and (($in | del(.timeout, .timeout_ms)) as $all | any($all | keys[]; . as $k | $all[$k] != $shown[$k])) then $shown + {more: true}
+       else $shown end) as $input
     | ((.hook_event_name // .hookEventName) | str) as $raw
     | ((.terminationReason // .status) | str | ascii_downcase) as $end
     | ({"sessionStart": "SessionStart", "sessionEnd": "SessionEnd", "beforeSubmitPrompt": "UserPromptSubmit", "stop": "Stop",
