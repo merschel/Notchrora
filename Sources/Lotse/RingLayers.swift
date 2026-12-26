@@ -145,7 +145,10 @@ final class RingLayerView: NSView {
         if r.printing < 1 {
             let tip = RingLook.tip, end = r.printing * (1 + tip), from = max(0, end - tip)
             func a(_ x: Double) -> Double { min(1, max(0, (end - x) / tip)) }
-            revealMask.colors = [a(0), a(from), a(min(1, end)), a(1)].map { CGColor(gray: 0, alpha: $0) }
+            // Typen ausgeschrieben: Der Compiler aus Xcode auf GitHub leitet sie hier nicht selbst her.
+            let light: [Double] = [a(0), a(from), a(min(1, end)), a(1)]
+            let colors: [CGColor] = light.map { CGColor(gray: 0, alpha: CGFloat($0)) }
+            revealMask.colors = colors
             revealMask.locations = [0, from, min(1, end), 1].map { NSNumber(value: $0) }
             if reveal.mask == nil { reveal.mask = revealMask }
         } else if building {
