@@ -29,7 +29,7 @@ cat > "$APP/Contents/Info.plist" <<'EOF'
     <key>CFBundlePackageType</key><string>APPL</string>
     <key>CFBundleShortVersionString</key><string>1.0</string>
     <key>CFBundleVersion</key><string>1</string>
-    <key>LSMinimumSystemVersion</key><string>14.0</string>
+    <key>LSMinimumSystemVersion</key><string>26.0</string>
     <key>LSUIElement</key><true/>
     <key>NSHighResolutionCapable</key><true/>
     <key>NSCalendarsFullAccessUsageDescription</key><string>Lotse zeigt deinen nächsten Termin in der Insel.</string>
@@ -42,6 +42,8 @@ cat > "$APP/Contents/Info.plist" <<'EOF'
 </dict>
 </plist>
 EOF
+# Fortlaufende Nummer aus der Git-Historie: Daran lässt sich ein Update erkennen.
+/usr/libexec/PlistBuddy -c "Set :CFBundleVersion $(git rev-list --count HEAD 2>/dev/null || echo 1)" "$APP/Contents/Info.plist"
 xattr -cr "$APP"   # Finder-Attribute würden die Signatur verhindern
 # Mit eigenem Zertifikat "Lotse Dev" bleiben die macOS-Freigaben über Neubauten erhalten.
 IDENTITY="Lotse Dev"

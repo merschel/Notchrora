@@ -20,10 +20,11 @@ mkdir -p "$ziel" "$here/.build"
 [ "$w" -nt "$here/scripts/live-werkzeug.swift" ] || swiftc -O "$here/scripts/live-werkzeug.swift" -o "$w" || exit 2
 buehne=nein; grep -aq "Insel ist gerade in Benutzung" "$app" && buehne=ja
 mess="$ziel/messwerte.jsonl"; [ -n "$filter" ] || : > "$mess"
-lauf=""; film=""; offen=""; fehlt=""; schlecht=0
+n=0; lauf=""; film=""; offen=""; fehlt=""; schlecht=0
 
-sende() { f="$ein/live-$$-$(date +%s)-$RANDOM"; printf '%s' "$1" > "$f.tmp" && mv "$f.tmp" "$f.json"; }
+sende() { f="$ein/live-$$-$(date +%s)-$((n = n + 1))"; printf '%s' "$1" > "$f.tmp" && mv "$f.tmp" "$f.json"; }
 warte() { t=0; while [ ! -s "$1" ] && [ "$t" -lt "$2" ]; do sleep 0.05; t=$((t + 1)); done; [ -s "$1" ]; }
+# shellcheck disable=SC2329  # läuft über trap
 zurueck() {
   trap - EXIT INT TERM HUP
   [ -n "$film" ] && kill "$film" 2>/dev/null

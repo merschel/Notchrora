@@ -20,6 +20,7 @@ echo "Swift: $(xcrun swift --version 2>&1 | head -1)"
 
 # Eigenes Zertifikat: Damit erkennt macOS Lotse nach jedem Neubau wieder, und erteilte Freigaben
 # (Kalender, Festplattenvollzugriff, Bedienungshilfen …) bleiben erhalten. Es verlässt diesen Mac nie.
+# shellcheck disable=SC1111  # deutsche Anführungszeichen sind gewollt
 say "Signatur-Zertifikat „Lotse Dev“"
 if security find-identity -p codesigning | grep -q "Lotse Dev"; then
     echo "Schon vorhanden."
@@ -46,6 +47,7 @@ CFG
     security import "$T/lotse.p12" -k "$HOME/Library/Keychains/login.keychain-db" -P "$P" -T /usr/bin/codesign >/dev/null \
         || die "Zertifikat ließ sich nicht in den Anmelde-Schlüsselbund legen."
     security find-identity -p codesigning | grep -q "Lotse Dev" || die "Zertifikat wurde angelegt, wird aber nicht gefunden."
+    # shellcheck disable=SC1111
     echo "Angelegt. Fragt macOS beim Signieren nach dem Schlüsselbund, bitte „Immer erlauben“ wählen."
 fi
 

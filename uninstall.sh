@@ -10,8 +10,9 @@ fi
 rm -rf "$APP"
 cat <<'TXT'
 Lotse ist entfernt. Liegen geblieben (bei Bedarf selbst löschen):
-  ~/Library/Application Support/Lotse      Hook-Skripte, Filterregeln
-  ~/Library/Logs/Lotse.log                 Protokoll
+  ~/Library/Application Support/Lotse      Hook-Skripte, Filterregeln, Spotify-Anmeldung
+  ~/Library/Logs/Lotse.log, Lotse.log.1    Protokoll
+  ~/.claude/settings.json.vor-lotse        Sicherung von vor dem Verbinden
   ~/Documents/Lotse Mitschnitte            deine Aufnahmen
   Einstellungen:  defaults delete local.lotse.app
   Zertifikat „Lotse Dev“ in der Schlüsselbundverwaltung (Anmeldung)
