@@ -782,8 +782,10 @@ struct IslandSurface: ViewModifier {
             } else {
                 // Dunkle Fläche um alles (bewusst so), die Kacheln darauf sind eigene Glasstücke.
                 // Die Fläche ist bewusst kein Glas und kein Elternteil mit Maske – sonst würden die Kacheln matt.
+                // Goldenes Licht der Rückfrage: hinter dem Inhalt und hinter dem Notch-Streifen, der schwarz bleibt.
                 content
                     .background(notchBand)
+                    .backgroundPreferenceValue(RingLight.Key.self) { RingGlow(light: $0, shape: Rectangle(), part: .hof(0.22, reach: 300)) }
                     .clipShape(shape)
                     .background(
                         shape.fill(LinearGradient(colors: Theme.tones.surface,
@@ -836,19 +838,19 @@ struct TopRow: View {
             }
             // Am Notch steht in der Kopfzeile nur, von wem der Hinweis kommt – der Titel steht ohnehin in der Karte darunter.
             let from = n.appName.components(separatedBy: " · ").first ?? ""
-            return Status(text: n.kind == .system ? n.appName : n.title, short: from.isEmpty ? n.title : from, color: Theme.accent, pulsing: true)
+            return Status(text: n.kind == .system ? n.appName : n.title, short: from.isEmpty ? n.title : from, color: n.needsYou ? Theme.gold : Theme.accent, pulsing: true)
         }
         if model.mode == .drop { return Status(text: "Ablage", color: Theme.accent, pulsing: true) }
         // Im Besprechungsmodus nennt die Pille keine Projekt- oder Terminnamen.
         let hide = model.discreet
         if let a = model.asks.first, a.isQuestion {
-            return Status(text: hide ? "Claude hat eine Frage" : "Claude hat eine Frage · \(a.project)", short: "Frage", color: Theme.accent, pulsing: true)
+            return Status(text: hide ? "Claude hat eine Frage" : "Claude hat eine Frage · \(a.project)", short: "Frage", color: Theme.gold, pulsing: true)
         }
         if let a = model.asks.first {
-            return Status(text: hide ? "Claude wartet auf dein OK" : "Claude wartet auf dein OK · \(a.project)", short: "OK?", color: Theme.accent, pulsing: true)
+            return Status(text: hide ? "Claude wartet auf dein OK" : "Claude wartet auf dein OK · \(a.project)", short: "OK?", color: Theme.gold, pulsing: true)
         }
         if let s = model.sessions.first(where: { $0.status == .waiting }) {
-            return Status(text: hide ? "Claude braucht dich" : "Claude braucht dich · \(s.project)", short: "Claude", color: Theme.accent, pulsing: true)
+            return Status(text: hide ? "Claude braucht dich" : "Claude braucht dich · \(s.project)", short: "Claude", color: Theme.gold, pulsing: true)
         }
         let busy = model.sessions.contains { $0.status == .working }
         // Arbeitet Claude, zeigt die Pille, woran – der nächste Termin drängt sich erst fünf Minuten vorher vor.
@@ -1248,7 +1250,7 @@ struct PeekView: View {
                 Button(notice.kind == .calendar ? (notice.url != nil ? "Beitreten" : "OK") : "Öffnen") {
                     model.open(notice); model.dismissPeek()
                 }
-                .buttonStyle(CapsuleStyle(primary: true, compact: true))
+                .buttonStyle(CapsuleStyle(primary: true, compact: true, gold: notice.needsYou))
             }
         }
     }
@@ -1258,7 +1260,7 @@ struct PeekView: View {
             Group {
                 if notice.kind == .claude {
                     // „Claude braucht dich" / „hat eine Frage": das Leuchtfeuer mit goldenen Wellen.
-                    StagedMascot(size: 42) { _ in notice.title.contains("braucht") ? .waiting : .idle }
+                    StagedMascot(size: 42) { _ in notice.needsYou ? .waiting : .idle }
                 } else {
                     // Die Kachel hat keine Zeilenluft wie der Text daneben: um diese tiefer, dann stehen beide auf `edge`.
                     AppIcon(id: notice.appID, size: 34).padding(.top, Raster.edge - Raster.textTop)
@@ -1546,11 +1548,10 @@ struct AskScene: View {
     private var risky: Bool { !ask.risk.isEmpty }
 
     var body: some View {
-        HStack(alignment: .top, spacing: 16) {
-            Group { if staged { StagedMascot(size: 60) { _ in .waiting } } else { Mascot(size: 60, state: .waiting) } }
+        HStack(alignment: .top, spacing: 23) {
+            LensRing(state: .waiting, staged: staged).padding(.top, 3.5)
             VStack(alignment: .leading, spacing: 8) {
                 HStack(spacing: 8) {
-                    Dot(pulsing: true)
                     Text(ask.project).font(Theme.font(TypeScale.body, .semibold)).foregroundStyle(Theme.text).lineLimit(1)
                     Text(sentence).font(Theme.font(TypeScale.small)).foregroundStyle(Theme.muted).lineLimit(1)
                 }
@@ -1559,7 +1560,7 @@ struct AskScene: View {
                     questions.modifier(SlideIn(step: 1, active: staged))
                     HStack(spacing: 8) {
                         Button("In Claude beantworten") { openInClaude() }
-                            .buttonStyle(CapsuleStyle(primary: true, compact: true))
+                            .buttonStyle(CapsuleStyle(primary: true, compact: true, gold: true))
                         Text("⌃⌥J").font(Theme.font(TypeScale.small)).foregroundStyle(Theme.faint)
                     }
                     .modifier(SlideIn(step: 3, active: staged))
@@ -1583,8 +1584,8 @@ struct AskScene: View {
                     Button { model.answer?(ask, "deny") } label: { keyed("Ablehnen", "⌃⌥N") }
                         .buttonStyle(CapsuleStyle(compact: true))
                     // Bei riskanten Befehlen gibt es kein Kürzel und keine hervorgehobene Voreinstellung.
-                    Button { model.answer?(ask, "allow") } label: { keyed("Erlauben", risky ? "" : "⌃⌥Y") }
-                        .buttonStyle(CapsuleStyle(primary: !risky, compact: true))
+                    Button { model.answer?(ask, "allow") } label: { keyed("Erlauben", risky ? "" : "⌃⌥Y", dim: 0.72) }
+                        .buttonStyle(CapsuleStyle(primary: !risky, compact: true, gold: true))
                     Button("In Claude ansehen") {
                         model.answer?(ask, "pass")
                         if let s = model.sessions.first(where: { $0.id == ask.sessionID }) { model.openSession?(s) }
@@ -1635,7 +1636,12 @@ struct AskScene: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, 12).padding(.vertical, 8)
-        .background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(Theme.raised))
+        .background(field(Color.white.opacity(0.13)))
+    }
+
+    /// Vertiefung für Befehl und Fragen: dunkler als die Fläche, damit das goldene Licht dahinter die Schrift nicht stört.
+    private func field(_ edge: Color) -> some View {
+        RoundedRectangle(cornerRadius: 9, style: .continuous).fill(Color.black.opacity(0.34)).strokeBorder(edge, lineWidth: 1)
     }
 
     /// Der Befehl steht immer vollständig da – kurze direkt, lange in einem scrollbaren Feld.
@@ -1651,17 +1657,15 @@ struct AskScene: View {
                 text.fixedSize(horizontal: false, vertical: true).padding(.horizontal, 12).padding(.vertical, 8)
             }
         }
-        .background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(Theme.raised))
-        .overlay(RoundedRectangle(cornerRadius: 9, style: .continuous)
-            .strokeBorder(Theme.warn.opacity(risky ? 0.55 : 0), lineWidth: 1))
+        .background(field(risky ? Theme.warn.opacity(0.55) : .white.opacity(0.13)))
         .accessibilityLabel("Befehl: \(ask.detail)")
     }
 
     /// Knopftext mit leise danebengestelltem Tastenkürzel.
-    private func keyed(_ title: String, _ keys: String) -> some View {
+    private func keyed(_ title: String, _ keys: String, dim: Double = 0.6) -> some View {
         HStack(spacing: 8) {
             Text(title)
-            if !keys.isEmpty { Text(keys).font(Theme.font(TypeScale.small)).opacity(0.6) }
+            if !keys.isEmpty { Text(keys).font(Theme.font(TypeScale.small)).opacity(dim) }
         }
     }
 
@@ -2265,16 +2269,16 @@ struct ClaudeTile: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .contentShape(Rectangle())
-    }
-
-    private func meta(_ s: ClaudeSession) -> String {
         // So hoch wie die Szene mit Feld und Planleiste war: Die Karte ist mit und ohne den neuen Aufbau gleich hoch.
         .frame(minHeight: now.isEmpty ? nil : s.status == .working && s.planTotal > 1 ? 89 : 77)
-        var parts: [String] = []
-        if !s.model.isEmpty { parts.append(s.model) }
+        .contentShape(Rectangle())
+    }
     /// Abstand der Grundlinien in der großen Szene.
     private static let lineStep: CGFloat = 21
+
+    private func meta(_ s: ClaudeSession) -> String {
+        var parts: [String] = []
+        if !s.model.isEmpty { parts.append(s.model) }
         if let c = s.contextPercent { parts.append("Kontext \(c) %") }
         parts.append(Fmt.ago(s.updated, now: model.now))
         return parts.joined(separator: " · ")
@@ -2365,10 +2369,6 @@ struct Meter: View {
     }
 }
 
-struct CalendarTile: View {
-    @ObservedObject var model: IslandModel
-    var compact = false
-
 /// Die Leiste eines Limits im Licht des Rings: Der gefüllte Teil wird zum Ende hin heller, dort sitzt der Lichtpunkt (`spark`) in einem
 /// Schein. Punkt und Schein ragen über die Leiste hinaus, ohne Platz zu beanspruchen (gebaut wie `LipProgress`).
 private struct MeterBar: View {
@@ -2404,6 +2404,10 @@ private struct MeterBar: View {
             .frame(height: Self.height)
     }
 }
+
+struct CalendarTile: View {
+    @ObservedObject var model: IslandModel
+    var compact = false
 
     /// Der Tag, um den es geht: heute, solange noch etwas ansteht – sonst morgen.
     private var day: (label: String, date: Date, events: [CalEvent]) {

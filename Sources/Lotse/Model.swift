@@ -24,6 +24,8 @@ struct Notice: Identifiable {
     var brief = false              // kurze Bestätigung ohne Knöpfe
     var symbol: String? = nil      // Symbol für kleine Meldungen (Laden, Kopfhörer …)
     var card: String? = nil        // gestaltete Geräte-Karte, z. B. "headphones"
+    /// Claude wartet auf dich (Freigabe, Frage, Eingabe): Punkt, Ring und Hauptknopf sind dann golden.
+    var needsYou: Bool { kind == .claude && ["Claude braucht dich", "Claude wartet auf dein OK", "Claude hat eine Frage"].contains(title) }
     /// Nummer des Eintrags in der Mitteilungszentrale – verschwindet er dort (gelesen, weggeklickt), geht er auch hier.
     var recordID: Int64? = nil
     /// Wie lange der Hinweis stehen bleibt (Sekunden); nil = übliche Dauer. Termin-Erinnerungen bleiben länger.
