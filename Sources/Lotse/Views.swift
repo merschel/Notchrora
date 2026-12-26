@@ -615,7 +615,9 @@ struct IslandView: View {
                         WorkWave(style: model.wave).frame(height: 22).padding(.horizontal, 12).offset(y: 19 + (model.hasNotch ? IslandView.chin : 0))
                     }
                 }
-                .allowsHitTesting(false).transition(.opacity)
+                .allowsHitTesting(false)
+                // Weg, bevor die Insel aufgeht: Sonst läge die Linie quer über der wachsenden Karte.
+                .transition(.asymmetric(insertion: .opacity, removal: .opacity.animation(.easeOut(duration: 0.06))))
             }
         }
         // Hinter der Fläche, damit auch sie mitwächst: Davor sprang die kleine Insel in einem Bild auf die neue Breite.
