@@ -386,6 +386,30 @@ final class Driver {
 /// Spielt die Abläufe des Insel-Modells ohne Fenster durch: Hover, Woche, Vorhersage, Dock, Kürzel, Hinweise, Ziehen.
 /// Die Zeitgeber laufen echt (kurz eingestellt); dazwischen läuft der Haupt-Run-Loop weiter.
 enum IslandFlow {
+    /// `--peek-film <ordner>`: Öffnen einer Freigabe als Einzelbilder, gerendert in einem Fenster, das nie auf den Bildschirm kommt.
+    static func peekFilm(_ dir: URL) {
+        let m = IslandModel(persist: false); m.topInset = 30
+        var s = ClaudeSession(id: "s9", project: "lotse-e2e", status: .working, message: "", updated: Date())
+        s.detail = "Beispielschritt"; s.startedAt = Date(); m.sessions = [s]
+        let host = NSHostingView(rootView: IslandView(model: m))
+        let win = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 620, height: 220), styleMask: .borderless, backing: .buffered, defer: false)
+        win.isReleasedWhenClosed = false; win.contentView = host; win.backgroundColor = .darkGray
+        host.layoutSubtreeIfNeeded(); RunLoop.main.run(until: Date().addingTimeInterval(0.6))
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        s.status = .waiting; m.sessions = [s]
+        var a = PermissionAsk(id: "x9", sessionID: "s9", project: "lotse-e2e", tool: "Bash", detail: "ls e2e"); a.summary = "Testbefehl"
+        m.asks = [a]
+        m.post(Notice(kind: .claude, appID: nil, appName: "Claude", title: "Claude wartet auf dein OK", body: "ls", sessionID: "s9"))
+        let t0 = Date()
+        while Date().timeIntervalSince(t0) < 1.8 {
+            let t = Date().timeIntervalSince(t0)
+            guard let rep = host.bitmapImageRepForCachingDisplay(in: host.bounds) else { break }
+            host.cacheDisplay(in: host.bounds, to: rep)
+            try? rep.representation(using: .png, properties: [:])?.write(to: dir.appendingPathComponent(String(format: "%04d.png", Int(t * 1000))))
+            RunLoop.main.run(until: Date().addingTimeInterval(0.03))
+        }
+    }
+
     static func doneAfterAsk() -> [String] {
         var bad: [String] = []
         func spin(_ s: TimeInterval) { RunLoop.main.run(until: Date().addingTimeInterval(s)) }
@@ -401,7 +425,22 @@ enum IslandFlow {
         var s = ClaudeSession(id: "s9", project: "Probe", status: .waiting, message: "", updated: Date())
         m.sessions = [s]; m.asks = [PermissionAsk(id: "x9", sessionID: "s9", project: "Probe", tool: "Bash", detail: "ls")]
         m.post(Notice(kind: .claude, appID: nil, appName: "Claude", title: "Claude wartet auf dein OK", body: "ls", sessionID: "s9"))
-        spin(0.8)
+        // Text und Knöpfe kommen mit dem Öffnen: Nach 0,6 s (0,35 s und Luft für einen ausgelasteten Rechner) sind sie so hell wie am Ende.
+        func content() -> Int {
+            guard let rep = host.bitmapImageRepForCachingDisplay(in: host.bounds) else { return 0 }
+            host.cacheDisplay(in: host.bounds, to: rep)
+            let k = CGFloat(rep.pixelsWide) / host.bounds.width
+            var n = 0       // helle Punkte rechts vom Leuchtfeuer: Text, Befehl, Knöpfe
+            for y in stride(from: 40, to: 130, by: 2) { for x in stride(from: 285, to: 700, by: 2) {
+                if (rep.colorAt(x: Int(CGFloat(x) * k), y: Int(CGFloat(y) * k))?.usingColorSpace(.sRGB)?.greenComponent ?? 0) > 0.55 { n += 1 }
+            } }
+            return n
+        }
+        spin(0.6)
+        let early = content()
+        spin(1.2)
+        let late = content()
+        check(late > 300 && early * 100 >= late * 90, "Freigabe: Text und Knöpfe sind 0,6 s nach dem Öffnen noch nicht da (helle Punkte \(early) von \(late))")
         check(m.pillSize.height > 100, "Freigabe: gemeldete Größe \(m.pillSize) ist die der kleinen Insel")
         m.asks.removeAll { $0.sessionID == "s9" }
         s.status = .done; s.tookSeconds = 6; s.doneAt = Date(); m.sessions = [s]

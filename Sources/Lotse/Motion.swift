@@ -33,6 +33,9 @@ enum Motion {
     /// Inhaltswechsel bei offener Insel. Mit „Bewegung reduzieren“ ohne Wachsen, nur die Übergänge blenden.
     static var content: Animation? { reduced ? nil : ease }
 
+    /// Inhalt eines Kurz-Hinweises: kommt mit der aufgehenden Form und steht nach 0,35 s ganz da. `step` staffelt die Zeilen um je 30 ms.
+    static func arrive(_ step: Int = 0) -> Animation { .easeInOut(duration: 0.25).delay(0.03 * Double(min(step, 3))) }
+
     /// Zeile, die oben aufklappt (Woche, Vorhersage): rutscht herein, mit „Bewegung reduzieren“ nur Einblenden.
     static var reveal: AnyTransition {
         reduced ? .opacity.animation(ease) : .opacity.combined(with: .move(edge: .top))

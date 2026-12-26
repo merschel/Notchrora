@@ -312,7 +312,7 @@ private struct Blur: ViewModifier {
 private extension AnyTransition {
     /// Inhalt taucht weich aus der Insel auf statt hart einzublenden.
     static var emerge: AnyTransition {
-        .asymmetric(insertion: .opacity.animation(.easeOut(duration: 0.22).delay(0.16)),
+        .asymmetric(insertion: .opacity.animation(.easeInOut(duration: 0.2)),
                     removal: .opacity.animation(.easeOut(duration: 0.09)))
     }
 }
@@ -1220,7 +1220,7 @@ struct PeekView: View {
                 } else if let s = doneSession {
                     VStack(alignment: .leading, spacing: 12) {
                         DoneScene(model: model, session: s, staged: true)
-                        buttons.padding(.leading, FinishedText.textInset).modifier(SlideIn(delay: 0.95))
+                        buttons.padding(.leading, FinishedText.textInset).modifier(SlideIn(step: 2))
                     }
                 } else {
                     plain
@@ -1270,7 +1270,7 @@ struct PeekView: View {
                 }
                 buttons
             }
-            .modifier(SlideIn(delay: 0.78, active: notice.kind == .claude))
+            .modifier(SlideIn(step: 0, active: notice.kind == .claude))
             Spacer(minLength: 0)
         }
     }
@@ -1332,9 +1332,9 @@ struct CalendarPeek: View {
     }
 }
 
-/// Text gleitet nach dem Aufleuchten von links herein.
+/// Text gleitet mit dem Öffnen von links herein; Text und Knöpfe warten nicht auf das Leuchtfeuer daneben.
 struct SlideIn: ViewModifier {
-    var delay: Double
+    var step: Int
     var active = true
     @State private var shown = false
 
@@ -1345,7 +1345,7 @@ struct SlideIn: ViewModifier {
             .onAppear {
                 guard active else { return }
                 if Theme.calm || StagedMascot.instant { shown = true; return }
-                withAnimation(.easeOut(duration: 0.5).delay(delay)) { shown = true }
+                withAnimation(Motion.arrive(step)) { shown = true }
             }
     }
 }
@@ -1518,7 +1518,7 @@ struct DoneScene: View {
             }
             .frame(width: FinishedText.symbolWidth)
             FinishedText(title: session.project, line: FinishedText.took(session.tookSeconds), sentence: session.summary, dot: true)
-                .modifier(SlideIn(delay: 0.78, active: staged))
+                .modifier(SlideIn(step: 0, active: staged))
             Spacer(minLength: 0)
         }
     }
@@ -1543,22 +1543,22 @@ struct AskScene: View {
                     Text(ask.project).font(Theme.font(TypeScale.body, .semibold)).foregroundStyle(Theme.text).lineLimit(1)
                     Text(sentence).font(Theme.font(TypeScale.small)).foregroundStyle(Theme.muted).lineLimit(1)
                 }
-                .modifier(SlideIn(delay: 0.78, active: staged))
+                .modifier(SlideIn(step: 0, active: staged))
                 if ask.isQuestion {
-                    questions.modifier(SlideIn(delay: 0.86, active: staged))
+                    questions.modifier(SlideIn(step: 1, active: staged))
                     HStack(spacing: 8) {
                         Button("In Claude beantworten") { openInClaude() }
                             .buttonStyle(CapsuleStyle(primary: true, compact: true))
                         Text("⌃⌥J").font(Theme.font(TypeScale.small)).foregroundStyle(Theme.faint)
                     }
-                    .modifier(SlideIn(delay: 0.98, active: staged))
+                    .modifier(SlideIn(step: 3, active: staged))
                 }
                 if !ask.isQuestion, !ask.summary.isEmpty {
                     Text(ask.summary).font(Theme.font(TypeScale.body)).foregroundStyle(Theme.text)
                         .lineLimit(3).fixedSize(horizontal: false, vertical: true)
-                        .modifier(SlideIn(delay: 0.84, active: staged))
+                        .modifier(SlideIn(step: 1, active: staged))
                 }
-                if !ask.isQuestion, !ask.detail.isEmpty { command.modifier(SlideIn(delay: 0.9, active: staged)) }
+                if !ask.isQuestion, !ask.detail.isEmpty { command.modifier(SlideIn(step: 2, active: staged)) }
                 if risky {
                     HStack(spacing: 8) {
                         Image(systemName: "exclamationmark.triangle.fill").font(.system(size: 11))
@@ -1580,7 +1580,7 @@ struct AskScene: View {
                     }
                     .buttonStyle(.plain).font(Theme.font(TypeScale.small)).foregroundStyle(Theme.muted).padding(.leading, 4)
                 }
-                .modifier(SlideIn(delay: 0.98, active: staged))
+                .modifier(SlideIn(step: 3, active: staged))
                 }
             }
             // Füllt die Breite selbst: Ein Spacer daneben bekäme die 16 pt HStack-Abstand und rückte den Rand rechts ein.

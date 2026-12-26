@@ -303,6 +303,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             return
         }
         if let i = args.firstIndex(of: "--dock-probe") { DockProbe.run(args.count > i + 1 ? Int(args[i + 1]) ?? 5 : 5) }
+        if let i = args.firstIndex(of: "--peek-film"), args.count > i + 1 { IslandFlow.peekFilm(URL(fileURLWithPath: args[i + 1])); exit(0) }
         if args.contains("--selftest") {
             let problems = IslandFlow.selfTest() + Risk.selfTest() + WindowSnap.selfTest() + ClaudeHooks.selfTest() + Leave.selfTest() + DockSpot.selfTest() + LipSpot.selfTest() + ResumePlan.selfTest() + UsageText.selfTest() + DockShelfLayout.selfTest() + DockEvent.selfTest() + SpotifyConnect.selfTest() + Sonos.selfTest() + RoomVolume.selfTest() + KnobTrack.selfTest() + LayoutCheck.selfTest() + DockCheck.selfTest()
             print(problems.isEmpty ? "Selbsttest: Insel-Abläufe, Risiko-Regeln, Einrast-Zonen, Claude-Hooks, Losgehen und Dock-Musik in Ordnung" : problems.joined(separator: "\n"))
