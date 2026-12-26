@@ -302,6 +302,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             let r = LipRun(dir: nil); sources = [r]; r.load(args.count > i + 1 ? Double(args[i + 1]) ?? 20 : 20)
             return
         }
+        if let i = args.firstIndex(of: "--ring-load"), args.count > i + 1 {
+            let r = RingLoad(mode: args[i + 1]); sources = [r]; r.run(args.count > i + 2 ? Double(args[i + 2]) ?? 10 : 10)
+            return
+        }
         if let i = args.firstIndex(of: "--dock-probe") { DockProbe.run(args.count > i + 1 ? Int(args[i + 1]) ?? 5 : 5) }
         if let i = args.firstIndex(of: "--peek-film"), args.count > i + 1 { IslandFlow.peekFilm(URL(fileURLWithPath: args[i + 1])); exit(0) }
         if args.contains("--selftest") {
@@ -890,6 +894,25 @@ enum Demo {
             m.peekNotice = Notice(kind: .system, appID: Apps.claude, appName: "Claude", title: "Claude", body: "Claude hat die Antwort abgeschlossen")
             m.mode = .peek
         case "home-done": m.sessions = [m.sessions[1]]; m.mode = .expanded; tall = true
+        case "home-idle": m.sessions = [m.sessions[1]]; m.sessions[0].summary = ""; m.mode = .expanded; tall = true
+        case "home-wait", "need":     // Claude wartet auf eine Eingabe, ohne Freigabe zum Beantworten
+            m.sessions = [m.sessions[0]]; m.sessions[0].status = .waiting; m.sessions[0].message = "Wartet auf deine Eingabe."
+            m.peekNotice = Notice(kind: .claude, appID: Apps.claude, appName: "Claude · Lotse", title: "Claude braucht dich", body: "Wartet auf deine Eingabe.", sessionID: "a")
+            m.mode = mode == "need" ? .peek : .expanded; tall = mode != "need"
+        case "home-long", "ask-long":     // längste Texte
+            m.sessions = [m.sessions[0]]
+            m.sessions[0].project = "Kampagnenplanung Frühjahr und Sommer 2027"
+            m.sessions[0].planStep = "Rechnungen aus dem Archiv einlesen, prüfen und nach Kunden getrennt in die neue Übersicht übertragen"
+            m.sessions[0].detail = "Sucht in allen Unterordnern nach doppelten Einträgen, vergleicht Beträge und schreibt das Ergebnis in die gemeinsame Tabelle der Abteilung"
+            if mode == "ask-long" {
+                m.sessions[0].status = .waiting
+                var ask = PermissionAsk(id: "x", sessionID: "a", project: m.sessions[0].project, tool: "mcp__tabellenverwaltung__zeilen_einfuegen_und_formatieren",
+                                        detail: "swift build -c release && .build/release/Lotse --selftest && .build/release/Lotse --snapshot preview/ask.png ask --notch --palette aqua && open preview/ask.png && git status --short")
+                ask.summary = "Baut Lotse neu, prüft alle Abläufe und Abstände im Selbsttest, zeichnet danach ein Probebild der Rückfrage und zeigt zum Schluss, welche Dateien sich geändert haben"
+                m.asks = [ask]
+                m.peekNotice = Notice(kind: .claude, appID: Apps.claude, appName: "Claude · Lotse", title: "Claude wartet auf dein OK", body: "", sessionID: "a")
+                m.mode = .peek
+            } else { m.mode = .expanded; tall = true }
         case "home-work": m.sessions = [m.sessions[0]]; m.mode = .expanded; tall = true
         case "voyage":
             m.mode = .expanded; tall = true
