@@ -17,6 +17,7 @@ import SwiftUI
         }
         out += probeTest()
         out += cornerTest()
+        out += lensTest()
         out += textTest()
         out += setupTest()
         out += liveHintTest()
@@ -117,6 +118,31 @@ import SwiftUI
             out.append("Text \(notch ? "mit" : "ohne") Notch: nur \(measured[notch, default: 0]) Texte gemessen")
         }
         if CommandLine.arguments.contains("--text-report") { print("Texte gemessen: ohne Notch \(measured[false]!), mit Notch \(measured[true]!)") }
+        return out
+    }
+
+    /// Die Zeichen für Mail und Kopfhörer stehen auf 0,3 pt genau in der Mitte ihrer Linse und halten rundum Abstand zur inneren Glaskante.
+    static func lensTest() -> [String] {
+        var out: [String] = []
+        for (symbol, size) in [("envelope", LensIcon.large), ("headphones", LensIcon.large), ("envelope", 24)] {
+            let r = ImageRenderer(content: LensGlyph(symbol: symbol, size: size).background(Color.black)), k = 8.0
+            r.scale = CGFloat(k)
+            guard let p = r.cgImage.flatMap({ Pixels($0) }) else { out.append("Linse \(symbol): kein Bild"); continue }
+            var x0 = p.w, x1 = -1, y0 = p.h, y1 = -1, far = 0.0
+            let mid = Double(size) / 2
+            for y in 0..<p.h {
+                for x in 0..<p.w where p.rgb(x, y).0 > 127 {
+                    x0 = min(x0, x); x1 = max(x1, x); y0 = min(y0, y); y1 = max(y1, y)
+                    far = max(far, hypot((Double(x) + 0.5) / k - mid, (Double(y) + 0.5) / k - mid))
+                }
+            }
+            guard x1 >= 0 else { out.append("Linse \(symbol): kein Zeichen"); continue }
+            let dx = Double(x0 + x1 + 1) / 2 / k - mid, dy = Double(y0 + y1 + 1) / 2 / k - mid
+            let room = mid * (1 - 0.075 / 0.74) - far        // bis zur inneren Glaskante, siehe `LightRing.glass`
+            let text = String(format: "%.2f nach rechts, %.2f nach unten, %.1f pt Luft", dx, dy, room)
+            if CommandLine.arguments.contains("--text-report") { print("Linse \(symbol) \(Int(size)): \(text)") }
+            if abs(dx) > 0.3 || abs(dy) > 0.3 || room < 2 { out.append("Linse \(symbol) \(Int(size)) pt: Zeichen nicht mittig oder zu groß (\(text))") }
+        }
         return out
     }
 

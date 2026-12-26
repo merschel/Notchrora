@@ -1465,33 +1465,51 @@ struct SlideIn: ViewModifier {
     }
 }
 
-/// Rundes Zeichen in derselben Glaslinse wie das Leuchtfeuer: Mail, Kopfhörer. Ein SF-Symbol im cremefarbenen Licht, am Rand der
-/// Lichtpunkt für „neu“ bzw. „verbunden“. Wirft kein Licht auf die Fläche, das bleibt dem Ring vorbehalten.
+/// Rundes Zeichen in derselben Glaslinse wie das Leuchtfeuer: Mail, Kopfhörer. Ein SF-Symbol im cremefarbenen Licht, im Kurz-Hinweis am
+/// Rand der Lichtpunkt für „neu“ bzw. „verbunden“. Wirft kein Licht auf die Fläche, das bleibt dem Ring vorbehalten.
 struct LensIcon: View {
     var symbol: String
-    /// Durchmesser der Linse: so groß wie die Linse des Leuchtfeuers in einem Hinweis (0,74 × 46) und wie ein App-Symbol dort.
-    static let size: CGFloat = 34
+    var size: CGFloat = LensIcon.large
+    /// Kurz-Hinweis: Die Linse blendet mit der Form ein, danach geht einmal der Lichtpunkt an. In Listen steht sie einfach da, ohne Punkt.
+    var staged = false
+    /// So groß wie die Linse des Leuchtfeuers in einem Hinweis (0,74 × 46) und wie ein App-Symbol dort.
+    static let large: CGFloat = 34
+    @State private var here = false
     @State private var lit = false
 
     var body: some View {
+        let still = Theme.calm || StagedMascot.instant      // Probebilder und „Bewegung reduzieren“: gleich alles da
         ZStack {
             Canvas { g, sz in LightRing.glass(g, CGPoint(x: sz.width / 2, y: sz.height / 2), Double(sz.width) / 2 / 0.74, .accent, 0) }
-            Image(systemName: symbol).font(.system(size: 14, weight: .medium)).foregroundStyle(Theme.cream)
-            // Oben rechts auf der Glaskante; der Hof bleibt im Rahmen der Linse, sonst stünde er näher am Rand der Insel.
-            Canvas { g, sz in
-                let r = Double(sz.width) / 2
-                spark(g, CGPoint(x: r + (r - 0.5) * cos(.pi / 4), y: r - (r - 0.5) * sin(.pi / 4)), core: 1.9, glow: 5)
+            LensGlyph(symbol: symbol, size: size)
+            if staged {
+                // Oben rechts auf der Glaskante; der Hof bleibt im Rahmen der Linse, sonst stünde er näher am Rand der Insel.
+                Canvas { g, sz in
+                    let r = Double(sz.width) / 2, d = (r - 0.5) * 0.5.squareRoot()
+                    spark(g, CGPoint(x: r + d, y: r - d), core: 1.9, glow: 5)
+                }
+                .opacity(lit || still ? 1 : 0)
             }
-            .opacity(lit ? 1 : 0)
         }
-        .frame(width: Self.size, height: Self.size)
-        .opacity(LayoutProbe.active ? 0 : 1)
+        .frame(width: size, height: size)
+        .opacity(LayoutProbe.active || (staged && !here && !still) ? 0 : 1)
         .background { if LayoutProbe.active { Circle().fill(LayoutProbe.card) } }      // Messbild: die Linse als volle Scheibe
         .onAppear {
-            if Theme.calm || StagedMascot.instant { lit = true; return }
+            guard staged, !still else { return }
+            withAnimation(Motion.arrive()) { here = true }
             withAnimation(Motion.fade.delay(Motion.drawDelay + Motion.fadeTime)) { lit = true }
         }
         .accessibilityHidden(true)
+    }
+}
+
+/// Das Zeichen allein, damit `LayoutCheck.lensTest` nachmisst, ob es in der Mitte der Linse steht.
+struct LensGlyph: View {
+    var symbol: String
+    var size: CGFloat
+    var body: some View {
+        Image(systemName: symbol).font(.system(size: (size * 0.42).rounded(), weight: .medium)).foregroundStyle(Theme.cream)
+            .frame(width: size, height: size)
     }
 }
 
@@ -1502,21 +1520,21 @@ struct DeviceCard: View {
     var title: String
     var subtitle: String
     /// Ecke der Insel um die Karte: konzentrisch zur Linse.
-    static let islandRadius: CGFloat = LensIcon.size / 2 + Raster.edge
+    static let islandRadius: CGFloat = LensIcon.large / 2 + Raster.edge
     static func symbol(_ card: String?) -> String? { ["mail": "envelope", "headphones": "headphones"][card ?? ""] }
 
     var body: some View {
         HStack(spacing: FinishedText.symbolGap) {
-            LensIcon(symbol: Self.symbol(kind) ?? "bell").frame(width: FinishedText.symbolWidth, alignment: .leading)
+            LensIcon(symbol: Self.symbol(kind) ?? "bell", staged: true).frame(width: FinishedText.symbolWidth, alignment: .leading)
             VStack(alignment: .leading, spacing: 4) {
                 Text(title).font(Theme.font(TypeScale.title, .semibold)).foregroundStyle(Theme.text)
                 Text(subtitle).font(Theme.font(TypeScale.small)).foregroundStyle(kind == "mail" ? Theme.soft : Theme.accent)
             }
             .lineLimit(1)
+            .modifier(SlideIn(step: 0))         // nur der Text gleitet, die Linse steht wie das Leuchtfeuer an ihrem Platz
             Spacer(minLength: 0)
         }
-        .modifier(SlideIn(step: 0))
-        .frame(height: LensIcon.size)       // die Linse gibt die Höhe vor, nicht die Zeilenluft der Schrift
+        .frame(height: LensIcon.large)       // die Linse gibt die Höhe vor, nicht die Zeilenluft der Schrift
         .padding(.horizontal, Raster.side).padding(.vertical, Raster.edge)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(title) \(subtitle)")
@@ -2643,8 +2661,7 @@ struct NotificationsTile: View {
                         HStack(spacing: 8) {
                             HStack(spacing: 8) {
                                 if n.card == "mail" {
-                                    Image(systemName: "envelope.fill").font(.system(size: 11, weight: .medium)).foregroundStyle(Theme.accent)
-                                        .frame(width: 24, height: 24).background(Circle().fill(Theme.raised))
+                                    LensIcon(symbol: "envelope", size: 24)
                                 } else {
                                     AppIcon(id: n.appID, size: 24)
                                 }
