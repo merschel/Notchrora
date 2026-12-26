@@ -53,6 +53,7 @@ enum ToClaude {
     }
 
     static func start(_ model: IslandModel, task: String, folder: String?, files: [URL]) {
+        guard files.allSatisfy({ Guard.isPlain($0.path) }), Guard.isPlain(folder ?? "") else { refuse(model); return }
         guard let url = link(task: task, folder: folder, files: files) else { return }
         if let f = folder { remember(f) }
         log("An Claude: \(files.count) Datei(en)\(folder == nil ? "" : ", mit Ordner")")
@@ -62,10 +63,21 @@ enum ToClaude {
         if opened { model.land("an Claude gesendet", folder.map { ($0 as NSString).lastPathComponent } ?? "neue Unterhaltung", at: .peek) }
     }
 
+    /// Ein Dateiname mit Zeilenumbruch oder Steuerzeichen könnte als Befehl oder Auftrag gelesen werden.
+    private static func refuse(_ model: IslandModel) {
+        log("An Claude: nicht übergeben, Dateiname enthält Steuerzeichen")
+        withAnimation(Motion.size(IslandModel.spring)) { model.mode = .compact }
+        model.post(Notice(kind: .info, appID: Apps.claude, appName: "Lotse", title: "Datei nicht übergeben",
+                          body: "Der Dateiname enthält unsichtbare Steuerzeichen. Benenn sie um und versuch es noch einmal.", brief: true,
+                          symbol: "exclamationmark.triangle"))
+    }
+
     /// Datei aus der Insel an eine laufende Session geben: Session nach vorn holen, die Pfade ins Eingabefeld einfügen.
     /// Eingefügt wird über die Zwischenablage (⌘V); danach bekommt sie zurück, was vorher darin lag.
     static func give(_ model: IslandModel, files: [URL], to s: ClaudeSession) {
-        let text = files.map { $0.path.contains(" ") ? "\"\($0.path)\"" : $0.path }.joined(separator: " ") + " "
+        let paths = files.compactMap { Guard.pastePath($0.path) }
+        guard paths.count == files.count else { refuse(model); return }
+        let text = paths.joined(separator: " ") + " "
         log("An Session: \(files.count) Datei(en)")
         withAnimation(Motion.size(IslandModel.spring)) { model.mode = .compact }
         // Dieselbe Weiche wie beim Öffnen – sonst wartet Lotse auf eine App, die gar nicht kommt.

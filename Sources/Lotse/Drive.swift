@@ -61,7 +61,7 @@ final class Driver {
         if busy { queue.append(j); return }
         guard let steps = j["steps"] as? [String] else { return }
         busy = true
-        runName = (j["run"] as? String ?? "lauf").replacingOccurrences(of: "/", with: "-")
+        runName = Guard.runName(j["run"] as? String ?? "")
         out = Self.dir.appendingPathComponent(runName)
         try? FileManager.default.removeItem(at: out)
         try? FileManager.default.createDirectory(at: out, withIntermediateDirectories: true)
