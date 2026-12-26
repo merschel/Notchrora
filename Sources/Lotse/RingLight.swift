@@ -72,8 +72,9 @@ struct RingGlow<S: InsettableShape>: View {
         .accessibilityHidden(true)
     }
 
+    /// Ohne Ring keine Lagen: Leere rechneten bei jedem Bild der Größenänderung mit und kosteten die kleine Insel sichtbare Bilder.
     @ViewBuilder private func lit(_ v: some View, _ on: Bool) -> some View {
-        if LightRing.live && !Theme.calm { FadeLayer(on: on, content: v) } else { v.opacity(on ? 1 : 0) }
+        if light != nil, LightRing.live && !Theme.calm { FadeLayer(on: on, content: v) } else { v.opacity(on ? 1 : 0) }
     }
 
     @ViewBuilder private func layer(_ color: Color, _ p: CGPoint, _ size: CGSize) -> some View {

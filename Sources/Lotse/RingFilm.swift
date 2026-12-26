@@ -7,7 +7,7 @@ import SwiftUI
 /// Ergebnis: `bilder.raw` (BGRA, nur der Ausschnitt), `bilder.csv` (Zeit je Bild) und `masse.txt` (Breite, Höhe, Bildrate, Zeitpunkt des Öffnens).
 /// `LOTSE_FILM_NOTCH=0` zeigt die Insel ohne Notch.
 /// Modus `lippe`: statt der Insel die Musik-Lippe, geht alle 1,5 s auf oder zu. `LOTSE_FILM_STEPS=ruht,working,waiting,…` schaltet die
-/// Sessions der kleinen Insel alle 1,5 s weiter.
+/// Sessions der kleinen Insel alle 1,5 s weiter (`LOTSE_FILM_PACE` in Sekunden, für den Abbruch mitten in der Bewegung).
 /// `LOTSE_FILM_SWITCH=<status>` wechselt nach 3 s den Zustand der ersten Session (working, waiting, done).
 @MainActor final class RingFilm: NSObject, SCStreamOutput {
     private let window: NSWindow, model: IslandModel, target: IslandMode, dir: URL, crop: CGRect?
@@ -88,7 +88,8 @@ import SwiftUI
                         }
                     }
                 }
-                for (k, s) in steps.dropFirst().enumerated() { DispatchQueue.main.asyncAfter(deadline: .now() + 1.5 * Double(k)) { [weak self] in self?.set(s) } }
+                let pace = Double(ProcessInfo.processInfo.environment["LOTSE_FILM_PACE"] ?? "") ?? 1.5
+                for (k, s) in steps.dropFirst().enumerated() { DispatchQueue.main.asyncAfter(deadline: .now() + pace * Double(k)) { [weak self] in self?.set(s) } }
                 if let next = ProcessInfo.processInfo.environment["LOTSE_FILM_SWITCH"] {
                     DispatchQueue.main.asyncAfter(deadline: .now() + 3) { [model] in
                         model.sessions[0].status = next == "waiting" ? .waiting : next == "done" ? .done : .working
@@ -100,9 +101,22 @@ import SwiftUI
                 try rows.joined(separator: "\n").write(to: dir.appendingPathComponent("bilder.csv"), atomically: true, encoding: .utf8)
                 try "\(cfg.width) \(cfg.height) \(rate) \(open)".write(to: dir.appendingPathComponent("masse.txt"), atomically: true, encoding: .utf8)
                 print("\(rows.count) neue Bilder, Bildschirm \(rate) Hz, Maßstab \(scale)")
+                print("Klicks landen bei:", hits().sorted().joined(separator: ", "))
                 exit(0)
             } catch { print("FEHLER:", error); exit(1) }
         }
+    }
+
+    /// Welche Ansichten einen Klick irgendwo im Fenster bekämen: Die Lagen des Lichts dürfen nicht darunter sein.
+    private func hits() -> Set<String> {
+        guard let v = window.contentView else { return [] }
+        var found = Set<String>()
+        for x in stride(from: 2, to: v.bounds.width, by: 6) {
+            for y in stride(from: 2, to: v.bounds.height, by: 6) {
+                if let h = v.hitTest(v.convert(CGPoint(x: x, y: y), to: v.superview)) { found.insert(String(String(describing: type(of: h)).prefix(40))) }
+            }
+        }
+        return found
     }
 
     /// `LOTSE_FILM_BUSY=1`: schreibt jede Strecke über 8 ms auf, in der der Hauptfaden am Stück beschäftigt war (Beginn, Dauer).
