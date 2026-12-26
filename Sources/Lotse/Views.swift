@@ -292,6 +292,18 @@ struct NotchShape: Shape {
     }
 }
 
+/// Meldet die Größe bei jedem Layout-Durchgang. `onChange(of: g.size)` und `onGeometryChange` tun das nicht zuverlässig: Ändert sich
+/// die Größe zweimal im selben Bild (Freigabe weg, Fertig-Karte sofort da), verwirft SwiftUI die zweite Meldung. Die Insel hielt sich
+/// dann für klein, und Klicks auf die Knöpfe der Karte gingen ins Fenster dahinter.
+struct SizeReport: Layout {
+    var report: (CGSize) -> Void
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize { proposal.replacingUnspecifiedDimensions() }
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        report(bounds.size)
+        for s in subviews { s.place(at: bounds.origin, proposal: ProposedViewSize(bounds.size)) }
+    }
+}
+
 private struct Blur: ViewModifier {
     var radius: CGFloat
     func body(content: Content) -> some View { content.blur(radius: radius) }
@@ -601,11 +613,7 @@ struct IslandView: View {
                 .allowsHitTesting(false).transition(.opacity)
             }
         }
-        .background(GeometryReader { g in
-            Color.clear
-                .onAppear { model.pillSize = g.size }
-                .onChange(of: g.size) { _, s in model.pillSize = s }
-        })
+        .background(SizeReport(report: { model.pillSize = $0 }) { Color.clear })
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .ignoresSafeArea()
         .environment(\.glass, model.glass)

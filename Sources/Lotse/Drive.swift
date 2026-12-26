@@ -386,6 +386,32 @@ final class Driver {
 /// Spielt die Abläufe des Insel-Modells ohne Fenster durch: Hover, Woche, Vorhersage, Dock, Kürzel, Hinweise, Ziehen.
 /// Die Zeitgeber laufen echt (kurz eingestellt); dazwischen läuft der Haupt-Run-Loop weiter.
 enum IslandFlow {
+    static func doneAfterAsk() -> [String] {
+        var bad: [String] = []
+        func spin(_ s: TimeInterval) { RunLoop.main.run(until: Date().addingTimeInterval(s)) }
+        func check(_ ok: Bool, _ what: String) { if !ok { bad.append("Insel-Ablauf: \(what)") } }
+        // 20. Fertig-Meldung direkt nach einer offenen Freigabe (Stop kommt mit beidem im selben Moment): Die gemeldete Größe der Insel
+        // muss zur gezeichneten Karte passen, sonst gehen Klicks auf „Später“ und „Öffnen“ durch sie hindurch. Die Ansicht liegt
+        // dafür in einem Fenster, das nie auf den Bildschirm kommt.
+        let m = IslandModel(persist: false)
+        let host = NSHostingView(rootView: IslandView(model: m))
+        let win = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 920, height: 400), styleMask: .borderless, backing: .buffered, defer: false)
+        win.isReleasedWhenClosed = false; win.contentView = host
+        host.layoutSubtreeIfNeeded(); spin(0.3)
+        var s = ClaudeSession(id: "s9", project: "Probe", status: .waiting, message: "", updated: Date())
+        m.sessions = [s]; m.asks = [PermissionAsk(id: "x9", sessionID: "s9", project: "Probe", tool: "Bash", detail: "ls")]
+        m.post(Notice(kind: .claude, appID: nil, appName: "Claude", title: "Claude wartet auf dein OK", body: "ls", sessionID: "s9"))
+        spin(0.8)
+        check(m.pillSize.height > 100, "Freigabe: gemeldete Größe \(m.pillSize) ist die der kleinen Insel")
+        m.asks.removeAll { $0.sessionID == "s9" }
+        s.status = .done; s.tookSeconds = 6; s.doneAt = Date(); m.sessions = [s]
+        m.post(Notice(kind: .claude, appID: nil, appName: "Claude", title: "Claude ist fertig", body: "", sessionID: "s9"))
+        spin(1.2)
+        check(m.mode == .peek && m.pillSize.width > 440 && m.pillSize.height > 80, "Fertig nach Freigabe: gemeldete Größe \(m.pillSize) ist nicht die der Karte")
+        win.contentView = nil; win.close()
+        return bad
+    }
+
     static func selfTest() -> [String] {
         var bad: [String] = []
         func spin(_ s: TimeInterval) { RunLoop.main.run(until: Date().addingTimeInterval(s)) }
@@ -580,6 +606,8 @@ enum IslandFlow {
         check(m.mode == .peek && m.peekAsk?.id == "b2", "Andere Session erledigt: gezeigte Freigabe verschwindet zu früh")
         m.asks.removeAll(); spin(0.6)
         check(m.mode == .compact, "Letzte Freigabe erledigt: Insel bleibt oben stehen")
+
+        bad += doneAfterAsk()
 
         // 19. Testbühne: eigenes Modell, das echte bleibt unberührt; eine echte Freigabe oder Mitteilung meldet sich sofort.
         MainActor.assumeIsolated {
