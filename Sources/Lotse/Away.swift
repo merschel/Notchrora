@@ -163,7 +163,7 @@ struct AwayView: View {
             if !summary.done.isEmpty { parts.append(summary.done.map(\.project).prefix(2).joined(separator: ", ") + (summary.done.count == 1 ? " ist fertig" : " sind fertig")) }
             if !summary.waiting.isEmpty { parts.append(summary.waiting.map(\.project).prefix(2).joined(separator: ", ") + " wartet auf dich") }
             let target = summary.waiting.first ?? summary.done.first
-            out.append(AnyView(row(icon: AnyView(Mascot(size: 26, state: summary.waiting.isEmpty ? .idle : .waiting, lit: true)),
+            out.append(AnyView(row(icon: AnyView(Mascot(size: 26, state: summary.waiting.isEmpty ? .idle : .waiting)),
                                    title: "Claude", detail: hide ? "\(summary.done.count + summary.waiting.count) Sessions" : parts.joined(separator: " · "),
                                    meta: summary.waiting.isEmpty ? "" : "\(summary.waiting.count) wartet", accent: !summary.waiting.isEmpty) {
                 if let s = target { model.openSession?(s) }

@@ -21,6 +21,10 @@ enum Motion {
     /// `Mascot` stattdessen in 0,2 s von Standbild zu Standbild (`fade`).
     static var morph: Animation? { reduced ? nil : .easeInOut(duration: 0.7) }
 
+    /// Aufbau des Rings im Hinweis: wartet, bis die Insel fast steht, und zeichnet sich dann in einem Zug.
+    static let drawDelay: TimeInterval = 0.28, draw: TimeInterval = 0.65
+    static var build: Animation? { reduced ? nil : .easeInOut(duration: draw).delay(drawDelay) }
+
     /// Kleines, das an seinem Platz ein- oder ausblendet; bleibt auch mit „Bewegung reduzieren“.
     static let fade = Animation.easeOut(duration: 0.2)
 

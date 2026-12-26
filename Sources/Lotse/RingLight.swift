@@ -18,9 +18,9 @@ struct RingLight {
 struct LensRing: View {
     var state: Mascot.State
     var plan: Mascot.Plan? = nil
-    /// Im Kurz-Hinweis zeichnet sich der Ring erst; das Licht kommt, wenn er aufleuchtet.
+    /// Im Kurz-Hinweis zeichnet sich der Ring erst; das Licht kommt mit ihm.
     var staged = false
-    @State private var built = false
+    @State private var begun = false
 
     static let size: CGFloat = 92
     /// Durchmesser der Linse (0,74 × `size`), auf ganze Punkte aufgerundet.
@@ -38,12 +38,12 @@ struct LensRing: View {
             .background { if LayoutProbe.active { Circle().fill(LayoutProbe.card) } }
             .anchorPreference(key: RingLight.Key.self, value: .center) {
                 RingLight(center: $0, gold: state == .waiting,
-                          on: (state == .waiting || state == .working) && (!staged || built || Theme.calm || StagedMascot.instant))
+                          on: (state == .waiting || state == .working) && (!staged || begun || Theme.calm || StagedMascot.instant))
             }
             .task {
                 guard staged else { return }
-                try? await Task.sleep(nanoseconds: 1_000_000_000)      // so lange baut sich `StagedMascot` auf
-                if !Task.isCancelled { built = true }
+                try? await Task.sleep(nanoseconds: UInt64(Motion.drawDelay * 1_000_000_000))
+                if !Task.isCancelled { begun = true }
             }
     }
 }

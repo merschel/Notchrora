@@ -1738,7 +1738,7 @@ struct DropTargets: View {
         let on = model.dropTarget == s.id
         let state = s.status == .working ? "arbeitet" : s.status == .waiting ? "wartet auf dich" : "fertig · " + Fmt.ago(s.doneAt ?? s.updated, now: model.now)
         return HStack(spacing: 8) {
-            Mascot(size: 26, state: s.status == .waiting ? .waiting : s.status == .working ? .working : .idle, lit: true)
+            Mascot(size: 26, state: s.status == .waiting ? .waiting : s.status == .working ? .working : .idle)
             VStack(alignment: .leading, spacing: 4) {
                 Text(s.project).font(Theme.font(TypeScale.body, .medium)).foregroundStyle(on ? Theme.onIce : Theme.text).lineLimit(1)
                 Text(state).font(Theme.font(TypeScale.small)).foregroundStyle(on ? Theme.onIce.opacity(0.7) : Theme.faint).lineLimit(1)

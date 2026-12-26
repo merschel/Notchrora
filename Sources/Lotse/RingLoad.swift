@@ -13,6 +13,7 @@ import SwiftUI
 
     /// Eigenes Fenster oben links, ohne Klicks und Fokus (auch für `RingFilm`).
     static func window(_ view: IslandView) -> NSWindow {
+        LightRing.live = true
         let top = NSScreen.main?.visibleFrame ?? .zero, size = CGSize(width: 900, height: 560)
         let w = NSWindow(contentRect: CGRect(x: top.minX + 20, y: top.maxY - size.height - 20, width: size.width, height: size.height),
                          styleMask: .borderless, backing: .buffered, defer: false)

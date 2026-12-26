@@ -20,8 +20,6 @@ struct Mascot: View {
     var plan: Plan? = nil
     /// Für den Aufbau einer Karte: Anteil des schon gezeichneten Rings.
     var printing: Double = 1
-    /// Solange nicht „an“, ist der Ring gedämpft grau.
-    var lit = true
     /// VoiceOver liest den Zustand vor. Aus, wo der Text daneben dasselbe sagt.
     var spoken = false
     /// Der Date-Wert, dessen Schlussmoment schon gelaufen ist.
@@ -29,17 +27,15 @@ struct Mascot: View {
     /// Der letzte Schlussmoment und wann er abgebrochen wurde: So klingt er beim Wechsel aus, statt zu verschwinden.
     @SwiftUI.State private var lastDone: Date?
     @SwiftUI.State private var leftDone: Date?
-    /// Nach einem Wechsel läuft die Zeit weiter, bis die Form angekommen ist – sonst bliebe der Punkt mitten im Ausblenden stehen.
+    /// Ein abgebrochener Schlussmoment braucht noch Bilder, bis er ausgeklungen ist.
     @SwiftUI.State private var coasting = false
     @ObservedObject private var sight = RingSight.shared
     @Environment(\.sea) private var sea
 
     /// Dauer des Schlussmoments bei „fertig“.
     static let doneDuration: TimeInterval = 1.9
-    /// Etwas länger als `Motion.morph`.
-    private static let coastDuration: TimeInterval = 0.8
-    /// Bilder pro Sekunde (`defaults write local.lotse.app mascotFPS 20`).
-    private static let fps: Double = { let v = UserDefaults.standard.double(forKey: "mascotFPS"); return v >= 2 ? min(v, 60) : 30 }()
+    /// Etwas länger als das Ausklingen in `flash`.
+    private static let coastDuration: TimeInterval = 0.5
 
     static func plan(_ s: ClaudeSession?) -> Plan? {
         guard let s, s.status == .working, s.planTotal > 0 else { return nil }
@@ -47,23 +43,19 @@ struct Mascot: View {
     }
 
     private var doneSince: Date? { if case .done(let since) = state { return since } else { return nil } }
-    /// In Ruhe steht alles still, dann wird auch nichts neu gezeichnet. Ebenso, solange niemand die Insel sehen kann.
-    private var moving: Bool {
+    /// Nur der Schlussmoment braucht je Bild neue Werte. Alles, was dauerhaft läuft, bewegt der Fensterserver (`RingLayers`).
+    private var flashing: Bool {
         if Theme.calm || Probe.time != nil || !sight.visible { return false }
         if coasting { return true }
-        switch state {
-        case .working, .waiting: return true
-        case .idle: return false
-        case .done(let since): return settled != since && Date().timeIntervalSince(since) < Self.doneDuration
-        }
+        guard let since = doneSince else { return false }
+        return settled != since && Date().timeIntervalSince(since) < Self.doneDuration
     }
 
     var body: some View {
         Group { if Theme.calm { still } else { live } }
             .frame(width: size, height: size)
             .onChange(of: state) { old, _ in
-                coasting = old != .idle && !Theme.calm
-                if case .done = old { leftDone = Date() }
+                if case .done(let since) = old { leftDone = Date(); coasting = settled != since && !Theme.calm } else { coasting = false }
             }
             .task(id: state) {
                 var left = Self.coastDuration
@@ -83,20 +75,20 @@ struct Mascot: View {
     }
 
     private var live: some View {
-        TimelineView(.animation(minimumInterval: 1 / Self.fps, paused: !moving)) { ctx in
+        TimelineView(.animation(paused: !flashing)) { ctx in
             let f = flash(ctx.date)
             ring(time: Probe.time ?? ctx.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 100_000), flash: f.at, strength: f.strength)
         }
         .animation(Motion.morph, value: state)
         .animation(Motion.morph, value: plan)
         .animation(Motion.morph, value: sea)
-        .animation(Motion.morph, value: lit)
+        .animation(Motion.build, value: printing)
     }
 
     /// „Bewegung reduzieren“: je Zustand ein Standbild, das alte blendet ins neue. „Fertig“ zeigt den Funken so lange, wie er sonst dauert.
     private var still: some View {
         let sparks = doneSince.map { settled != $0 && (Probe.time ?? Date().timeIntervalSince($0)) < Self.doneDuration } ?? false
-        let look = Look(state: state, plan: plan, sea: sea, lit: lit, sparks: sparks)
+        let look = Look(state: state, plan: plan, sea: sea, sparks: sparks)
         return ZStack {
             ring(time: 0.8, flash: sparks ? 0.27 : 0, glint: 0).id(look).transition(.opacity)
         }
@@ -104,18 +96,18 @@ struct Mascot: View {
     }
 
     private struct Look: Hashable {
-        var kind: Int, done, total, sea: Int, lit, sparks: Bool
-        init(state: State, plan: Plan?, sea: Int, lit: Bool, sparks: Bool) {
+        var kind: Int, done, total, sea: Int, sparks: Bool
+        init(state: State, plan: Plan?, sea: Int, sparks: Bool) {
             switch state { case .working: kind = 1; case .waiting: kind = 2; default: kind = 0 }
             done = plan?.done ?? -1; total = plan?.total ?? -1
-            self.sea = sea; self.lit = lit; self.sparks = sparks
+            self.sea = sea; self.sparks = sparks
         }
     }
 
     private func ring(time: Double, flash: Double, strength: Double = 1, glint: Double = 1) -> LightRing {
         LightRing(size: size, time: time, flash: flash, strength: strength, glint: glint,
                   work: state == .working ? 1 : 0, wait: state == .waiting ? 1 : 0, sea: Double(sea),
-                  plan: plan?.share ?? 0, planned: plan == nil ? 0 : 1, lit: lit ? 1 : 0, printing: printing)
+                  plan: plan?.share ?? 0, planned: plan == nil ? 0 : 1, printing: printing, running: sight.visible)
     }
 
     /// Fortschritt des Schlussmoments (0…1, 0 = keiner) und seine Stärke: Bricht ihn ein neuer Zustand ab, klingt er in 0,4 s aus.
@@ -155,38 +147,29 @@ final class RingSight: ObservableObject {
     }
 }
 
-/// Der Aufbau im Hinweis: Der Ring zeichnet sich einmal herum, dann leuchtet er auf und geht in seinen Zustand über.
+/// Der Aufbau im Hinweis: Der Ring zeichnet sich in einem Zug und gleich in seiner Farbe, dann geht er ohne Halt in seinen Zustand über.
 struct StagedMascot: View {
     var size: CGFloat
-    /// Der Zustand nach dem Aufbau; bekommt den Zeitpunkt, zu dem der Aufbau fertig ist.
+    /// Der Zustand; bekommt den Zeitpunkt, zu dem der Aufbau fertig ist.
     var then: (Date) -> Mascot.State
     @State private var start = Date()
-    @State private var built = false
+    @State private var drawn = false
     /// Für Probebilder: sofort fertig zeigen.
     static var instant = false
 
     var body: some View {
-        let calm = Theme.calm, ready = built || calm || Self.instant
-        TimelineView(.animation(minimumInterval: 1.0 / 30, paused: ready)) { ctx in
-            let t = ctx.date.timeIntervalSince(start) - 0.28            // erst, wenn die Form fast steht
-            Mascot(size: size, state: ready ? then(calm ? start : start.addingTimeInterval(1.0)) : .idle,
-                   printing: ready ? 1 : min(1, max(0, t / 0.4)), lit: ready || t >= 0.5)
-        }
-        .onAppear { start = Date() }
-        .task {
-            try? await Task.sleep(nanoseconds: 1_000_000_000)
-            if !Task.isCancelled { built = true }
-        }
+        let ready = Theme.calm || Self.instant
+        Mascot(size: size, state: then(ready ? start : start.addingTimeInterval(Motion.drawDelay + Motion.draw)), printing: ready || drawn ? 1 : 0)
+            .onAppear { drawn = true }
     }
 }
 
 // MARK: - Zeichnung
 
-private struct RGB {
+struct RGB {
     var r, g, b: Double
     static let cream = RGB(r: 1, g: 0.975, b: 0.93), gold = RGB(r: 0.95, g: 0.80, b: 0.60)
     static let yellow = RGB(r: 1, g: 0.80, b: 0.25), red = RGB(r: 1, g: 0.36, b: 0.28)
-    static let grey = RGB(r: 0.42, g: 0.42, b: 0.42)
     static var accent: RGB {
         let c = NSColor(Theme.accent).usingColorSpace(.sRGB) ?? .white
         return RGB(r: c.redComponent, g: c.greenComponent, b: c.blueComponent)
@@ -195,15 +178,16 @@ private struct RGB {
         let k = min(1, max(0, k))
         return RGB(r: r + (o.r - r) * k, g: g + (o.g - g) * k, b: b + (o.b - b) * k)
     }
+    func cg(_ a: Double) -> CGColor { CGColor(srgbRed: r, green: g, blue: b, alpha: min(1, max(0, a))) }
     func color(_ a: Double = 1) -> Color { Color(.sRGB, red: r, green: g, blue: b, opacity: min(1, max(0, a))) }
 }
 
-private func mix(_ a: Double, _ b: Double, _ k: Double) -> Double { a + (b - a) * k }
-private func smooth(_ a: Double, _ b: Double, _ x: Double) -> Double {
+func mix(_ a: Double, _ b: Double, _ k: Double) -> Double { a + (b - a) * k }
+func smooth(_ a: Double, _ b: Double, _ x: Double) -> Double {
     let t = min(1, max(0, (x - a) / (b - a)))
     return t * t * (3 - 2 * t)
 }
-private func bump(_ x: Double, _ a: Double, _ b: Double, _ c: Double) -> Double { smooth(a, b, x) * (1 - smooth(b, c, x)) }
+func bump(_ x: Double, _ a: Double, _ b: Double, _ c: Double) -> Double { smooth(a, b, x) * (1 - smooth(b, c, x)) }
 
 /// Der Lichtpunkt am Ende eines Bogens (Plan-Ring, Nutzungs-Ringe am Dock) und der Funke bei „fertig“:
 /// cremefarbener Kern, weicher Hof. `core` und `glow` sind Radien.
@@ -212,6 +196,76 @@ func spark(_ g: GraphicsContext, _ p: CGPoint, core: Double, glow: Double, alpha
                              .init(color: RGB.cream.color(alpha * 0.25), location: min(0.95, core / glow * 1.3)), .init(color: RGB.cream.color(0), location: 1)])
     g.fill(Path(ellipseIn: CGRect(x: p.x - glow, y: p.y - glow, width: 2 * glow, height: 2 * glow)),
            with: .radialGradient(s, center: p, startRadius: 0, endRadius: glow))
+}
+
+/// Maße und Farben des Rings aus seinen Reglern: eine Rechnung für den gemalten (`LightRing`) und den lebenden Ring (`RingLayers`).
+struct RingLook {
+    let u: Double, small: Bool
+    let wait: Double, sea: Double, high: Double
+    /// Schlussmoment: rundum heller Ring.
+    let d1: Double
+    let warn: RGB, storm: Double, tone: RGB, shade: RGB, power: Double
+    /// Radius des Lichts, Dicke des Rings, dunkle Scheibe (Radius und Versatz).
+    let rd: Double, thick: Double, inner: Double, hole: CGPoint
+    /// `busy`: Punkt, Schweif und Plan. `sweep`: Anteil des umlaufenden Schweifs, `planMix`: der des Plans, `bead`: Deckkraft des Punkts.
+    let busy: Double, sweep: Double, planMix: Double, bead: Double
+    /// Lichthof: Stärke im Tal des Atems und wie viel an der Spitze dazukommt.
+    let haloLow: Double, haloSwing: Double
+
+    /// Umlauf im Uhrzeigersinn, Bogenmaß je Sekunde (2,7 s je Runde).
+    static let turnSpeed = 2.3
+    /// Weiches Ende beim Aufbau, Anteil des Umfangs.
+    static let tip = 0.08
+    static let rim: [(Double, Double)] = [(0, 0.20), (0.125, 0.80), (0.25, 0.20), (0.5, 0.18), (0.625, 0.95), (0.75, 0.20), (1, 0.20)]
+    /// Stützstellen rundum für den Schweif: Helligkeit 0…1, am hellsten bei 0.
+    static let places: [NSNumber] = (0...60).map { NSNumber(value: Double($0) / 60) }
+    static let turns: [Double] = (0...60).map { 0.5 + 0.5 * cos(Double($0) / 60 * 2 * .pi) }
+
+    init(_ r: LightRing) {
+        u = Double(r.size) / 2; small = r.size < LightRing.lensFrom
+        wait = r.wait; sea = r.sea; high = min(1, max(0, r.sea - 1))
+        let here = smooth(0, 1, r.printing)      // beim Aufbau kommt das Licht mit dem Ring
+        d1 = smooth(0, 0.16, r.flash) * (1 - smooth(0.62, 1, r.flash)) * r.strength
+        // „Braucht dich“ hat Vorrang: Die Korona tritt zurück, sonst verschwimmt sie mit den Wellen.
+        warn = RGB.yellow.mix(.red, r.sea - 1); storm = min(1, max(0, r.sea)) * (1 - 0.7 * r.wait)
+        let gold = max(r.wait, smooth(0, 0.1, r.flash) * (1 - smooth(0.8, 1, r.flash)) * r.strength)
+        tone = RGB.accent.mix(.gold, gold)
+        power = (0.55 + 0.25 * r.work + 0.75 * r.wait + bump(r.flash, 0, 0.3, 1) * 0.9 * r.strength) * here
+
+        rd = Self.radius(small, r.wait) * u
+        busy = max(r.work, d1) * (1 - r.wait)
+        let ringed = min(1, max(r.work, d1) + r.wait)                            // rundum gleich dick
+        thick = Self.thickness(small, rd, u, r.wait)
+        inner = mix(rd * LightRing.restInner, rd - thick, ringed)
+        let away = mix(LightRing.restOffset, 0, ringed) * rd
+        hole = CGPoint(x: 0.74 * away, y: -0.67 * away)
+        shade = RGB.cream.mix(tone, mix(mix(0.42, 0.30, ringed), 0.55, r.wait)).mix(warn, storm * 0.10)
+        sweep = r.work * (1 - r.wait) * (1 - d1)
+        bead = sweep * here
+        planMix = r.planned * busy
+        haloLow = mix(0.34 * (1 - r.work * 0.4), 0.46 * 0.82, r.wait) * here
+        haloSwing = 0.46 * 0.36 * r.wait * here
+    }
+
+    private static func radius(_ small: Bool, _ wait: Double) -> Double { mix(small ? 0.66 : 0.44, small ? 0.50 : 0.42, wait) }
+    private static func thickness(_ small: Bool, _ rd: Double, _ u: Double, _ wait: Double) -> Double {
+        mix(max((small ? 0.24 : 0.17) * rd, 0.8), max((small ? 0.15 : 0.068) * u, 0.8), wait)
+    }
+    /// Maße am Ziel: Wellen und Korona laufen mit festen Wegen.
+    private func settled(_ wait: Double) -> (rd: Double, thick: Double, reach: Double, room: Double) {
+        let rd = Self.radius(small, wait) * u
+        return (rd, Self.thickness(small, rd, u, wait), (small ? 0.97 : 0.70) * u, min(0.34, (small ? 0.93 : 0.73) - rd / u) * u)
+    }
+    var settledWait: (rd: Double, thick: Double, reach: Double, room: Double) { settled(1) }
+    var settledRest: (rd: Double, thick: Double, reach: Double, room: Double) { settled(0) }
+
+    func haloStops(_ halo: Double) -> [(color: RGB, alpha: Double, at: Double)] {
+        let falloff = small ? 5.0 : 7.0, glow = tone.mix(warn, storm)            // sonst säumt das Blau des Lichthofs die Korona
+        return [(tone, 0, rd * 0.5 / u), (tone, halo * 0.55, rd / u)] + (1...6).map { i in
+            let x = rd / u + (1 - rd / u) * Double(i) / 6
+            return (glow, halo * exp(-(x - rd / u) * falloff) * (1 - smooth(0.75, 1, x)), x)
+        }
+    }
 }
 
 /// Alle Zustände als stufenlose Regler: SwiftUI führt sie beim Wechsel weich an ihr Ziel.
@@ -228,16 +282,20 @@ struct LightRing: View, Animatable {
     var sea: Double = 0
     var plan: Double = 0
     var planned: Double = 0
-    var lit: Double = 1
+    /// Aufbau: Anteil des schon gezeichneten Rings. Lichthof, Linse und Punkt kommen mit ihm.
     var printing: Double = 1
+    /// Aus, wo niemand die Insel sieht.
+    var running = true
+    /// Im Fenster läuft der Ring als Lagen (`RingLayers`). Probebilder und „Bewegung reduzieren“ malen ihn, denn dort steht er.
+    nonisolated(unsafe) static var live = false
 
     typealias Pair = AnimatablePair
     var animatableData: Pair<Pair<Pair<Double, Double>, Pair<Double, Double>>, Pair<Double, Double>> {
-        get { .init(.init(.init(work, wait), .init(sea, plan)), .init(planned, lit)) }
+        get { .init(.init(.init(work, wait), .init(sea, plan)), .init(planned, printing)) }
         set {
             work = newValue.first.first.first; wait = newValue.first.first.second
             sea = newValue.first.second.first; plan = newValue.first.second.second
-            planned = newValue.second.first; lit = newValue.second.second
+            planned = newValue.second.first; printing = newValue.second.second
         }
     }
 
@@ -250,7 +308,9 @@ struct LightRing: View, Animatable {
     static let wavePeriod = 2.1
 
     var body: some View {
-        Canvas { ctx, sz in draw(ctx, sz) }
+        Group {
+            if Self.live && !Theme.calm { RingLayers(ring: self, running: running) } else { Canvas { ctx, sz in draw(ctx, sz) } }
+        }
             .frame(width: size, height: size)
             .accessibilityHidden(true)
     }
@@ -260,37 +320,19 @@ struct LightRing: View, Animatable {
     }
 
     private func draw(_ base: GraphicsContext, _ sz: CGSize) {
-        let u = Double(min(sz.width, sz.height)) / 2
-        let c = CGPoint(x: sz.width / 2, y: sz.height / 2)
-        let small = size < Self.lensFrom
-        let d1 = smooth(0, 0.16, flash) * (1 - smooth(0.62, 1, flash)) * strength
-        // „Braucht dich“ hat Vorrang: Die Korona tritt zurück, sonst verschwimmt sie mit den Wellen.
-        let warn = RGB.yellow.mix(.red, sea - 1), storm = min(1, max(0, sea)) * (1 - 0.7 * wait)
-        let gold = max(wait, smooth(0, 0.1, flash) * (1 - smooth(0.8, 1, flash)) * strength)
-        let tone = RGB.accent.mix(.gold, gold)
-        let power = (0.55 + 0.25 * work + 0.75 * wait + bump(flash, 0, 0.3, 1) * 0.9 * strength) * lit
-
-        let rd = mix(small ? 0.66 : 0.44, small ? 0.50 : 0.42, wait) * u        // Radius des Lichts
-        let busy = max(work, d1) * (1 - wait)                                    // Punkt, Schweif und Plan
-        let ringed = min(1, max(work, d1) + wait)                                // rundum gleich dick
-        let thick = mix(max((small ? 0.24 : 0.17) * rd, 0.8), max((small ? 0.15 : 0.068) * u, 0.8), wait)
-        let inner = mix(rd * Self.restInner, rd - thick, ringed)
-        let away = mix(Self.restOffset, 0, ringed) * rd
-        let hole = CGPoint(x: c.x + 0.74 * away, y: c.y - 0.67 * away)
-        let turn = time * 2.3                                                    // Umlauf im Uhrzeigersinn, 2,7 s
+        let look = RingLook(self), u = look.u, c = CGPoint(x: sz.width / 2, y: sz.height / 2)
+        let small = look.small, d1 = look.d1, warn = look.warn, storm = look.storm, tone = look.tone, power = look.power
+        let rd = look.rd, busy = look.busy, thick = look.thick, inner = look.inner
+        let hole = CGPoint(x: c.x + look.hole.x, y: c.y + look.hole.y)
+        let turn = time * RingLook.turnSpeed
 
         if !small { lens(base, c, u, tone, power) }
 
         // Lichthof: hört am Rand der Zeichenfläche auf, damit er nie abgeschnitten wirkt.
-        let beat = 1 + 0.18 * cos(time / Self.wavePeriod * 4 * .pi) * glint      // im Takt der Wellen
-        let halo = mix(0.34 * (1 - work * 0.4), 0.46 * beat, wait) * lit
+        let swing = look.haloSwing * (0.5 + 0.5 * cos(time / Self.wavePeriod * 4 * .pi) * glint)      // im Takt der Wellen
+        let halo = look.haloLow + swing
         if halo > 0.01 {
-            let falloff = small ? 5.0 : 7.0, glow = tone.mix(warn, storm)   // sonst säumt das Blau des Lichthofs die Korona
-            var stops: [Gradient.Stop] = [.init(color: tone.color(0), location: rd * 0.5 / u), .init(color: tone.color(halo * 0.55), location: rd / u)]
-            for i in 1...6 {
-                let x = rd / u + (1 - rd / u) * Double(i) / 6
-                stops.append(.init(color: glow.color(halo * exp(-(x - rd / u) * falloff) * (1 - smooth(0.75, 1, x))), location: x))
-            }
+            let stops = look.haloStops(halo).map { Gradient.Stop(color: $0.color.color($0.alpha), location: $0.at) }
             base.fill(circle(c, u), with: .radialGradient(Gradient(stops: stops), center: c, startRadius: 0, endRadius: u))
         }
         if storm > 0.01 { corona(base, c, u, rd, warn, small, storm) }
@@ -298,8 +340,7 @@ struct LightRing: View, Animatable {
 
         // Das Licht selbst, die dunkle Scheibe stanzt es aus.
         let steps = 60
-        let core = RGB.cream.mix(tone, mix(mix(0.42, 0.30, ringed), 0.55, wait)).mix(warn, storm * 0.10)
-        let shade = RGB.grey.mix(core, lit)
+        let shade = look.shade
         let stops: [Gradient.Stop] = (0...steps).map { i in
             let at = Double(i) / Double(steps)
             var l = mix(1, 0.46 + 0.70 * pow(0.5 + 0.5 * cos(at * 2 * .pi - turn), 2.5), work * (1 - wait) * (1 - d1))
@@ -309,7 +350,7 @@ struct LightRing: View, Animatable {
             let shine = pow(0.5 + 0.5 * cos(at * 2 * .pi - turn), 5) * glint
             let rest = 0.20 + mix(0.32, 0.12, smooth(0, 0.2, plan)) * shine
             l = mix(l, mix(rest, 1 - 0.32 * glint + 0.32 * shine, done), planned * busy)
-            return .init(color: shade.color(at <= printing ? l : 0), location: at)
+            return .init(color: shade.color(l * (1 - smooth(printing, printing + 0.02, at))), location: at)
         }
         base.drawLayer { g in
             g.fill(circle(c, rd), with: .conicGradient(Gradient(stops: stops), center: c, angle: .degrees(-90)))
@@ -318,7 +359,7 @@ struct LightRing: View, Animatable {
         }
 
         // Der laufende Punkt; mit Plan steht er am Ende des erledigten Stücks. Beide blenden ineinander, keiner springt.
-        let bead = work * (1 - wait) * (1 - d1) * lit
+        let bead = look.bead
         for (a, on) in [(turn, 1 - planned), (plan * 2 * .pi, planned * (1 - smooth(0.985, 1, plan)))] where bead * on > 0.01 {
             let r = rd - thick / 2
             spark(base, CGPoint(x: c.x + sin(a) * r, y: c.y - cos(a) * r), core: max(thick * 0.75, 1), glow: max(thick * 1.9, 2.5), alpha: bead * on)
@@ -344,8 +385,7 @@ struct LightRing: View, Animatable {
     private func lens(_ g: GraphicsContext, _ c: CGPoint, _ u: Double, _ tone: RGB, _ power: Double) {
         let r = 0.74 * u
         func rim(_ a: Double) -> GraphicsContext.Shading {
-            let s: [(Double, Double)] = [(0, 0.20), (0.125, 0.80), (0.25, 0.20), (0.5, 0.18), (0.625, 0.95), (0.75, 0.20), (1, 0.20)]
-            return .conicGradient(Gradient(stops: s.map { .init(color: RGB.cream.color($0.1 * a), location: $0.0) }), center: c)
+            return .conicGradient(Gradient(stops: RingLook.rim.map { .init(color: RGB.cream.color($0.1 * a), location: $0.0) }), center: c)
         }
         g.fill(circle(c, r), with: .radialGradient(Gradient(stops: [.init(color: .white.opacity(0.03), location: 0), .init(color: .white.opacity(0.05), location: 0.7),
                                                                     .init(color: tone.color(0.10 + 0.08 * power), location: 1)]), center: c, startRadius: 0, endRadius: r))
@@ -357,11 +397,25 @@ struct LightRing: View, Animatable {
     private func waves(_ g: GraphicsContext, _ c: CGPoint, _ rd: Double, to most: Double, _ thick: Double, _ tone: RGB) {
         let t = time / Self.wavePeriod
         for p in glint > 0 ? [t, t + 0.5].map({ $0 - $0.rounded(.down) }) : [0.4] {
-            let r = rd + (most - rd) * (1 - (1 - p) * (1 - p))
-            let alpha = 0.85 * pow(1 - p, 1.2) * smooth(0, 0.08, p) * wait * lit
-            let width = thick * (1 - 0.55 * p)
-            // Der Rand des Strichs, nicht seine Mitte, liegt auf dem Radius: So löst sich die Welle bündig vom Ring.
-            g.stroke(circle(c, r - width / 2), with: .color(tone.color(alpha)), lineWidth: width)
+            let w = Self.wave(p, rd: rd, to: most, thick: thick)
+            g.stroke(circle(c, w.r), with: .color(tone.color(w.alpha * wait)), lineWidth: w.width)
+        }
+    }
+    /// Eine Welle nach dem Anteil `p` ihres Wegs. Der Rand des Strichs, nicht seine Mitte, liegt auf dem Radius: So löst sie sich bündig vom Ring.
+    static func wave(_ p: Double, rd: Double, to most: Double, thick: Double) -> (r: Double, width: Double, alpha: Double) {
+        let width = thick * (1 - 0.55 * p)
+        return (rd + (most - rd) * (1 - (1 - p) * (1 - p)) - width / 2, width, 0.85 * pow(1 - p, 1.2) * smooth(0, 0.08, p))
+    }
+
+    /// Umriss der Korona rundum (0…1). Alle Bewegungen gehen in 5π Sekunden auf, damit sich der Lauf ohne Sprung wiederholt.
+    static func coronaHeights(time: Double, high: Double) -> [Double] {
+        (0..<72).map { i in
+            let a = Double(i) / 72 * 2 * .pi
+            let calm = 0.92 + 0.08 * sin(3 * a + time * 0.8)
+            // Ungleich hohe, ungleich breite Zungen: gleichmäßige läsen sich als Blume oder Zahnrad.
+            let lick = pow(0.5 + 0.5 * sin(8 * a + 1.2 * sin(2 * a - time * 0.8) + 0.7 * sin(3 * a + time * 1.2) + time * 0.8), 1.8)
+            let swell = 0.74 + 0.16 * sin(2 * a + time * 1.6) + 0.10 * sin(5 * a - time * 2.4)
+            return mix(calm, 0.30 + 0.70 * lick * swell, high)
         }
     }
 
@@ -370,14 +424,7 @@ struct LightRing: View, Animatable {
     /// Nach innen ist es ausgestanzt, damit Ring, Punkt und Plan lesbar bleiben. In der Linse bleibt es innerhalb des Glases.
     private func corona(_ g: GraphicsContext, _ c: CGPoint, _ u: Double, _ rd: Double, _ tone: RGB, _ small: Bool, _ storm: Double) {
         let high = min(1, max(0, sea - 1)), room = min(0.34, (small ? 0.93 : 0.73) - rd / u) * u, layers = 6
-        let heights: [Double] = (0..<72).map { i in
-            let a = Double(i) / 72 * 2 * .pi
-            let calm = 0.92 + 0.08 * sin(3 * a + time * 0.7)
-            // Ungleich hohe, ungleich breite Zungen: gleichmäßige läsen sich als Blume oder Zahnrad.
-            let lick = pow(0.5 + 0.5 * sin(8 * a + 1.2 * sin(2 * a - time * 0.8) + 0.7 * sin(3 * a + time * 1.3) + time * 0.9), 1.8)
-            let swell = 0.74 + 0.16 * sin(2 * a + time * 1.7) + 0.10 * sin(5 * a - time * 2.3)
-            return mix(calm, 0.30 + 0.70 * lick * swell, high)
-        }
+        let heights = Self.coronaHeights(time: time, high: high)
         g.drawLayer { l in
             l.drawLayer { b in
                 b.addFilter(.blur(radius: u * mix(0.045, 0.055, high)))
