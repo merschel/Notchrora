@@ -236,7 +236,8 @@ enum TypeScale {
     static let figureL: CGFloat = 34
 }
 
-/// Notch-Form: oben bündig mit kleinen Ohren, unten weich abgerundet.
+/// Notch-Form: oben bündig mit kleinen Ohren, unten weich abgerundet. Die unteren Ecken sind echte Kreisbögen: Nur damit gilt
+/// „außen = innen + Rand“ (`Raster.islandRadius`). Mit einer quadratischen Kurve waren es in der Diagonale 18 statt 16 pt.
 struct NotchShape: Shape {
     static let earWidth: CGFloat = 7
     var bottomRadius: CGFloat
@@ -261,9 +262,9 @@ struct NotchShape: Shape {
         p.addQuadCurve(to: CGPoint(x: left, y: r.minY + ear), control: CGPoint(x: left, y: r.minY))
         if s < 0.5 {
             p.addLine(to: CGPoint(x: left, y: r.maxY - br))
-            p.addQuadCurve(to: CGPoint(x: left + br, y: r.maxY), control: CGPoint(x: left, y: r.maxY))
+            p.addArc(tangent1End: CGPoint(x: left, y: r.maxY), tangent2End: CGPoint(x: left + br, y: r.maxY), radius: br)
             p.addLine(to: CGPoint(x: right - br, y: r.maxY))
-            p.addQuadCurve(to: CGPoint(x: right, y: r.maxY - br), control: CGPoint(x: right, y: r.maxY))
+            p.addArc(tangent1End: CGPoint(x: right, y: r.maxY), tangent2End: CGPoint(x: right, y: r.maxY - br), radius: br)
         } else {
             let h = r.minY + head
             let hr = min(11, s / 2), j = min(9, s / 2)      // Rundung der Leiste außen, Kehle zum Inhalt hin
@@ -273,9 +274,9 @@ struct NotchShape: Shape {
             p.addLine(to: CGPoint(x: bl - j, y: h))
             p.addQuadCurve(to: CGPoint(x: bl, y: h + j), control: CGPoint(x: bl, y: h))
             p.addLine(to: CGPoint(x: bl, y: r.maxY - br))
-            p.addQuadCurve(to: CGPoint(x: bl + br, y: r.maxY), control: CGPoint(x: bl, y: r.maxY))
+            p.addArc(tangent1End: CGPoint(x: bl, y: r.maxY), tangent2End: CGPoint(x: bl + br, y: r.maxY), radius: br)
             p.addLine(to: CGPoint(x: bR - br, y: r.maxY))
-            p.addQuadCurve(to: CGPoint(x: bR, y: r.maxY - br), control: CGPoint(x: bR, y: r.maxY))
+            p.addArc(tangent1End: CGPoint(x: bR, y: r.maxY), tangent2End: CGPoint(x: bR, y: r.maxY - br), radius: br)
             p.addLine(to: CGPoint(x: bR, y: h + j))
             p.addQuadCurve(to: CGPoint(x: bR + j, y: h), control: CGPoint(x: bR, y: h))
             p.addLine(to: CGPoint(x: right - hr, y: h))

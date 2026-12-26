@@ -16,6 +16,7 @@ import SwiftUI
             out += measure(img, mode: mode)
         }
         out += probeTest()
+        out += cornerTest()
         out += textTest()
         out += setupTest()
         out += liveHintTest()
@@ -24,6 +25,28 @@ import SwiftUI
         if LipSpot.menuRadius != LipSpot.itemRadius + LipSpot.menuPad { out.append("Abstände: Musik-Menü nicht konzentrisch") }
         if DockSpot.radius(height: 70) - DockShelfLayout.padding != DockShelfLayout.tileRadius {
             out.append("Abstände: Ablage-Kacheln nicht konzentrisch zum Dock-Glas")
+        }
+        return out
+    }
+
+    /// Die unteren Ecken der Inselform sind Kreisbögen, auf 0,1 pt genau und auch mit Schultern. Die Bilder oben (Maßstab 1) sehen
+    /// die 2 pt einer quadratischen Kurve nicht.
+    static func cornerTest() -> [String] {
+        var out: [String] = []
+        let r = CGRect(x: 0, y: 0, width: 400, height: 300)
+        for shoulder: CGFloat in [0, 40] {
+            for radius: CGFloat in [11, 13, 29, Raster.islandRadius] {
+                let path = NotchShape(bottomRadius: radius, shoulder: shoulder).path(in: r).cgPath   // `Path.contains` rundet auf ganze Punkte
+                let inset = NotchShape.earWidth + shoulder + radius
+                for (name, cx, dx) in [("links", r.minX + inset, CGFloat(-1)), ("rechts", r.maxX - inset, CGFloat(1))] {
+                    let round = stride(from: 0.0, through: 90, by: 5).allSatisfy { deg in
+                        let a = deg * .pi / 180
+                        func inside(_ d: CGFloat) -> Bool { path.contains(CGPoint(x: cx + dx * d * cos(a), y: r.maxY - radius + d * sin(a))) }
+                        return inside(radius - 0.1) && !inside(radius + 0.1)
+                    }
+                    if !round { out.append("Inselecke \(name) (Radius \(Int(radius)), Schulter \(Int(shoulder))) ist kein Kreisbogen") }
+                }
+            }
         }
         return out
     }
