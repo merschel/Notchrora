@@ -6,6 +6,8 @@ import SwiftUI
 /// lässt sie wie in der App aufgehen (nach 1 s) und nimmt nur dieses Fenster in der vollen Bildrate des Bildschirms auf.
 /// Ergebnis: `bilder.raw` (BGRA, nur der Ausschnitt), `bilder.csv` (Zeit je Bild) und `masse.txt` (Breite, Höhe, Bildrate, Zeitpunkt des Öffnens).
 /// `LOTSE_FILM_NOTCH=0` zeigt die Insel ohne Notch.
+/// Modus `lippe`: statt der Insel die Musik-Lippe, geht alle 1,5 s auf oder zu. `LOTSE_FILM_STEPS=ruht,working,waiting,…` schaltet die
+/// Sessions der kleinen Insel alle 1,5 s weiter.
 /// `LOTSE_FILM_SWITCH=<status>` wechselt nach 3 s den Zustand der ersten Session (working, waiting, done).
 @MainActor final class RingFilm: NSObject, SCStreamOutput {
     private let window: NSWindow, model: IslandModel, target: IslandMode, dir: URL, crop: CGRect?
@@ -13,17 +15,30 @@ import SwiftUI
     private let queue = DispatchQueue(label: "lotse.ringfilm")
     nonisolated(unsafe) private var out: FileHandle?
     nonisolated(unsafe) private var rows: [String] = []
+    private let lip: LipState?
+    private var extra: NSWindow?
 
     init(mode: String, dir: URL, crop: CGRect?) {
         self.dir = dir; self.crop = crop
-        model = Demo.build(mode: mode, notch: ProcessInfo.processInfo.environment["LOTSE_FILM_NOTCH"] != "0").0
+        lip = mode == "lippe" ? LipState() : nil
+        model = Demo.build(mode: lip != nil ? "compact" : mode, notch: ProcessInfo.processInfo.environment["LOTSE_FILM_NOTCH"] != "0").0
         StagedMascot.instant = false
         target = model.mode
         model.mode = .compact
         window = RingLoad.window(IslandView(model: model))
+        if let lip {
+            // Wie in der App: durchsichtiges Fenster, darin nur Lippe und Menü.
+            model.track = LipRun.track("Lied A", at: 40)
+            model.room.demo(.init(level: 0.35, muted: false))
+            let size = CGSize(width: LipSpot.menuSize.width, height: LipSpot.menuSize.height + 2 * LipSpot.ear)
+            window.setFrame(CGRect(x: window.frame.minX, y: window.frame.maxY - size.height, width: size.width, height: size.height), display: false)
+            window.backgroundColor = .clear; window.isOpaque = false; window.hasShadow = false
+            window.contentView = NSHostingView(rootView: MusicLipMorph(model: model, state: lip))
+        }
     }
 
     func run(_ seconds: Double) {
+        if let first = steps.first { model.track = nil; model.events = []; model.notices = []; model.unread = 0; set(first) }
         window.orderFrontRegardless()
         Task { @MainActor in
             do {
@@ -47,7 +62,35 @@ import SwiftUI
                 stream = st
                 try await Task.sleep(for: .seconds(1))
                 let open = CACurrentMediaTime()
+                if ProcessInfo.processInfo.environment["LOTSE_FILM_BUSY"] != nil { Self.busy(since: open) }
                 show()
+                if let lip {
+                    // `LOTSE_FILM_APP=sofort|danach`: dazu die kleine Insel am selben Modell und die Meldungen der App beim Umschalten
+                    // (Menü sichtbar, frische Lautstärke), gleich oder erst nach der Bewegung.
+                    let app = ProcessInfo.processInfo.environment["LOTSE_FILM_APP"]
+                    if app != nil {
+                        let w = RingLoad.window(IslandView(model: model)); w.setFrameOrigin(CGPoint(x: w.frame.minX, y: w.frame.minY - 300))
+                        w.orderFrontRegardless(); extra = w
+                    }
+                    for k in 0..<Int(seconds / 1.5) {
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5 * Double(k)) { [model, view = window.contentView] in
+                            let on = k % 2 == 0
+                            if app == "sofort" { model.dockMusicShown = on }
+                            if on { lip.ready = true; view?.layoutSubtreeIfNeeded() }
+                            DispatchQueue.main.async { lip.open = on }
+                            if !on { DispatchQueue.main.asyncAfter(deadline: .now() + LipSpot.motionDuration + 0.05) { lip.ready = false } }
+                            guard app != nil else { return }
+                            let wait = app == "danach" ? LipSpot.motionDuration + 0.05 : 0
+                            if app == "danach" { DispatchQueue.main.asyncAfter(deadline: .now() + wait) { model.dockMusicShown = on } }
+                            for n in 1...3 where on {
+                                DispatchQueue.main.asyncAfter(deadline: .now() + wait + 0.06 * Double(n)) {
+                                    model.room.demo(.init(level: 0.35 + 0.01 * Double(n), muted: false)); model.objectWillChange.send()
+                                }
+                            }
+                        }
+                    }
+                }
+                for (k, s) in steps.dropFirst().enumerated() { DispatchQueue.main.asyncAfter(deadline: .now() + 1.5 * Double(k)) { [weak self] in self?.set(s) } }
                 if let next = ProcessInfo.processInfo.environment["LOTSE_FILM_SWITCH"] {
                     DispatchQueue.main.asyncAfter(deadline: .now() + 3) { [model] in
                         model.sessions[0].status = next == "waiting" ? .waiting : next == "done" ? .done : .working
@@ -62,6 +105,27 @@ import SwiftUI
                 exit(0)
             } catch { print("FEHLER:", error); exit(1) }
         }
+    }
+
+    /// `LOTSE_FILM_BUSY=1`: schreibt jede Strecke über 8 ms auf, in der der Hauptfaden am Stück beschäftigt war (Beginn, Dauer).
+    private static func busy(since open: CFTimeInterval) {
+        var woke = CACurrentMediaTime()
+        let o = CFRunLoopObserverCreateWithHandler(nil, CFRunLoopActivity.allActivities.rawValue, true, .max) { _, what in
+            let now = CACurrentMediaTime()
+            if what == .afterWaiting { woke = now }
+            if what == .beforeWaiting, now - woke > 0.008 { print(String(format: "beschäftigt %.3f %3.0f ms", woke - open, (now - woke) * 1000)) }
+        }
+        CFRunLoopAddObserver(CFRunLoopGetMain(), o, .commonModes)
+    }
+
+    private var steps: [String] { (ProcessInfo.processInfo.environment["LOTSE_FILM_STEPS"] ?? "").split(separator: ",").map(String.init) }
+
+    private lazy var all = model.sessions
+    private func set(_ what: String) {
+        let one = all.first
+        guard what != "ruht", var s = one else { model.sessions = []; return }
+        s.status = what == "waiting" ? .waiting : .working
+        model.sessions = [s]
     }
 
     /// Den Hinweis oder die Insel mit derselben Bewegung öffnen wie die App (siehe `Stage.show`).

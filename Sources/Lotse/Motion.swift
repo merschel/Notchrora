@@ -6,9 +6,9 @@ import SwiftUI
 enum Motion {
     /// macOS-Einstellung „Bewegung reduzieren“ (Bedienungshilfen → Anzeige). Für Tests: `LOTSE_REDUCE_MOTION=1`.
     static var reduced: Bool {
-        NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
-            || ProcessInfo.processInfo.environment["LOTSE_REDUCE_MOTION"] == "1"
+        NSWorkspace.shared.accessibilityDisplayShouldReduceMotion || forced
     }
+    private static let forced = ProcessInfo.processInfo.environment["LOTSE_REDUCE_MOTION"] == "1"
 
     /// Öffnen per Hover und Inhaltswechsel (Reiter, Karten, Woche): gleichmäßig, in beide Richtungen gleich.
     static let duration: TimeInterval = 0.35
@@ -55,6 +55,10 @@ enum Motion {
     /// Kopfzeile wechselt zwischen Ruhe-Pille und Kurz-Hinweis: Das Alte ist weg, bevor das Neue kommt – nie zwei Texte übereinander.
     static let swap = AnyTransition.asymmetric(insertion: .opacity.animation(.easeInOut(duration: 0.2).delay(0.1)),
                                                removal: .opacity.animation(.easeOut(duration: 0.1)))
+
+    /// Text der kleinen Insel, wenn sie aus dem bloßen Ring aufgeht: kommt, sobald sie Platz hat.
+    static let follow = AnyTransition.asymmetric(insertion: .opacity.animation(.easeInOut(duration: 0.2).delay(0.18)),
+                                                 removal: .opacity.animation(.easeOut(duration: 0.09)))
 
     /// Zeile, die oben aufklappt (Woche, Vorhersage): rutscht herein, mit „Bewegung reduzieren“ nur Einblenden.
     static var reveal: AnyTransition {

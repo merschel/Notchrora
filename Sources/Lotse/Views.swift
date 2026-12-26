@@ -599,7 +599,6 @@ struct IslandView: View {
             }
         }
         .frame(width: width)
-        .animation(model.widthMotion, value: width)
         .fixedSize(horizontal: false, vertical: true)
         .modifier(IslandSurface(style: model.glass, compact: model.mode == .compact, expanded: model.mode == .expanded,
                                 notch: model.hasNotch, topInset: model.topInset, radius: radius, shoulder: shoulder))
@@ -619,6 +618,8 @@ struct IslandView: View {
                 .allowsHitTesting(false).transition(.opacity)
             }
         }
+        // Hinter der Fläche, damit auch sie mitwächst: Davor sprang die kleine Insel in einem Bild auf die neue Breite.
+        .animation(model.widthMotion, value: width)
         .background(SizeReport(report: { model.pillSize = $0 }) { Color.clear })
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .ignoresSafeArea()
@@ -927,10 +928,9 @@ struct TopRow: View {
 
     private var row: some View {
         HStack(spacing: 8) {
-            if model.mode == .compact, !model.hasNotch, status.text.isEmpty, !Self.hasTrail(model) {
-                // Nichts zu melden: nur das Leuchtfeuer, mittig.
-                Mascot(size: 25, state: mood, plan: Mascot.plan(mood == .working ? workingForTrail : nil), spoken: true).frame(maxWidth: .infinity)
-            } else {
+            // Ohne Notch und ohne etwas zu melden bleibt nur das Leuchtfeuer, mittig. Es ist dieselbe Ansicht wie mit Text und wandert
+            // beim Wechsel an seinen Platz, statt an einer Stelle zu verschwinden und an der anderen aufzutauchen.
+            let alone = model.mode == .compact && !model.hasNotch && status.text.isEmpty && !Self.hasTrail(model)
                 if model.hasNotch {
                     // Am Notch: zwei gleich breite Flügel, dazwischen die Aussparung. Was nicht in einen Flügel
                     // passt, wird gekürzt – hinter der Aussparung könnte es niemand lesen.
@@ -947,7 +947,9 @@ struct TopRow: View {
                     .frame(maxWidth: .infinity, alignment: .trailing).clipped()
                 } else {
                 if model.mode == .expanded { tabs } else { lead }
-                if model.mode == .compact {
+                if alone {
+                    EmptyView()
+                } else if model.mode == .compact {
                     // Zugeklappt ohne Notch: Die Laufzeit rückt bis auf denselben Abstand an den Text heran,
                     // den auch das Leuchtfeuer zum Text hat. Der Text darf sich zuerst ausbreiten.
                     trail.fixedSize()
@@ -961,18 +963,19 @@ struct TopRow: View {
                     trail
                 }
                 }
-            }
         }
         .padding(.horizontal, model.mode == .expanded ? Raster.side : 22)
     }
 
     @ViewBuilder private var lead: some View {
         let s = status
-        if model.mode == .compact, let t = model.track, t.isPlaying, !s.pulsing {
+        let alone = !model.hasNotch && s.text.isEmpty && !Self.hasTrail(model)
+        if model.mode == .compact, !alone, let t = model.track, t.isPlaying, !s.pulsing {
             Cover(image: t.artwork, size: 16, radius: 4)
         } else if model.mode == .compact {
             // Das Leuchtfeuer ist die Statusanzeige der Ruhe-Pille: Punkt läuft um = Claude arbeitet, goldene Wellen = braucht dich.
-            Mascot(size: 25, state: mood, plan: Mascot.plan(mood == .working ? workingForTrail : nil), spoken: !claudeSaid)
+            Mascot(size: 25, state: mood, plan: Mascot.plan(mood == .working ? workingForTrail : nil), spoken: alone || !claudeSaid)
+                .geometryGroup()       // sein Platz folgt der Insel, nur Farbe und Form seiner eigenen, langsameren Bewegung
         } else {
             Dot(color: s.color, pulsing: s.pulsing).id("\(s.pulsing)-\(model.mode == .peek)")
         }
@@ -981,9 +984,10 @@ struct TopRow: View {
             Ticker(full: Self.halves(s).0) {
                 Text(s.short).font(Theme.bar).foregroundStyle(Theme.text).lineLimit(1)
             }
-        } else {
+        } else if !(alone && model.mode == .compact) {
             Text(model.hasNotch && !(s.short.isEmpty && model.mode == .peek) ? s.short : s.text)
                 .font(Theme.bar).foregroundStyle(Theme.text).lineLimit(1)
+                .transition(model.mode == .compact ? Motion.follow : .opacity)      // erst wandert der Ring vorbei, dann kommt der Text
                 .contentTransition(.identity)       // ein neuer Text ersetzt den alten sofort, statt durch ihn hindurchzublenden
                 .layoutPriority(1)
         }

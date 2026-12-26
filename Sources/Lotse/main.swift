@@ -200,6 +200,9 @@ final class IslandController {
         return draggingFiles
     }
 
+    /// Einmal beim Start gelesen: Die Umgebung bei jeder Mausbewegung abzufragen kostete mehr als der ganze Ring.
+    private static let debug = ProcessInfo.processInfo.environment["LOTSE_DEBUG"] != nil
+
     private func checkMouse() {
         if FilmState.active { return }       // während der Aufnahme steuert das Drehbuch, nicht die Maus
         let p = NSEvent.mouseLocation
@@ -241,7 +244,7 @@ final class IslandController {
         let hold = visible && (typing || model.pinned)
 
         ticks += 1
-        if ProcessInfo.processInfo.environment["LOTSE_DEBUG"] != nil, ticks % 15 == 0 {
+        if Self.debug, ticks % 15 == 0 {
             log("debug maus \(p) rect \(rect) pill \(size) mode \(model.mode) drag \(dragging) key \(panel.isKeyWindow)")
         }
         let clickable = inside || hold
