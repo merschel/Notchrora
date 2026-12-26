@@ -1,22 +1,31 @@
-# Lotse
+<h1 align="center">Lotse</h1>
 
-Lotse ist eine kleine Insel oben in der Mitte des Mac-Bildschirms – am Notch des MacBooks oder als Pille auf einem externen Monitor. Sie zeigt, woran Claude Code gerade arbeitet, den nächsten Termin, Musik und die Mitteilungen anderer Apps. Ruht der Zeiger darauf, klappt sie auf.
+<p align="center">Eine Insel am Notch deines Macs. Sie zeigt, woran Claude Code arbeitet, wann der nächste Termin ist, welche Musik läuft und was andere Apps melden.</p>
+
+<p align="center"><img src="docs/bilder/ueberblick.webp" width="840" alt="Die aufgeklappte Insel: Musik, Wetter und nächster Termin oben, darunter eine Claude-Session bei Schritt 3 von 5 mit Nutzungsständen, unten zwei Mitteilungen"></p>
+
+> **In English:** Lotse ("pilot", as in harbour pilot) is a notch companion for macOS 26 that shows live Claude Code sessions, lets you approve or deny permission requests, and brings your calendar, music and notifications into one place. You build it on your own Mac with one script. The interface is German only for now.
+
+Lotse sitzt oben in der Mitte des Bildschirms, am Notch des MacBooks oder als Pille auf einem externen Monitor. Ruht der Zeiger darauf, klappt die Insel auf.
 
 ## Was Lotse kann
 
-- **Claude Code im Blick:** laufende Sessions mit Status, Fortschritt und Arbeitsdauer; Freigaben direkt in der Insel erlauben oder ablehnen; riskante Befehle werden markiert; Fragen von Claude erscheinen als Frage.
-- **Kalender:** nächster Termin, Wochenübersicht, Erinnerung fünf Minuten vorher und zum Beginn, „Beitreten“ bei Zoom-, Teams- und Meet-Links.
-- **Mitteilungen:** spiegelt, was andere Apps melden (Mail, Slack, Chrome …), mit einem Filter dafür, was die Insel aufklappen darf.
+- **Claude Code im Blick:** laufende Sessions mit Status, Fortschritt und Dauer, dazu die Nutzung der letzten fünf Stunden und der Woche.
+- **Freigaben aus der Insel:** erlauben oder ablehnen, ohne das Fenster zu wechseln. Bei riskanten Befehlen nennt Lotse den Grund und sperrt das Tastenkürzel zum Erlauben.
+- **Kalender:** nächster Termin, Wochenübersicht, Erinnerungen, „Beitreten“ für Zoom, Teams und Meet. Auf Wunsch sagt Lotse, wann du losgehen musst.
+- **Mitteilungen:** spiegelt, was andere Apps melden (Mail, Slack, Chrome und andere). Ein Filter legt fest, was die Insel aufklappen darf.
+- **Musik:** steuert Spotify von einer schmalen Lippe am rechten Bildschirmrand, auf Wunsch auch auf anderen Geräten im Haus.
+- **Neben dem Dock:** Nutzungsstände, nächster Termin und eine Ablage für Dateien.
 - **Arbeitsplatz:** Fokus-Timer, Verlauf der Zwischenablage, Mitschnitt von Calls (nur Ton) mit Transkript auf dem Gerät.
-- **Ablage:** Dateien auf die Insel ziehen und kurz parken, Bilder umwandeln.
-- **Lautstärke:** Gesamtlautstärke, Ausgabegerät wechseln, Wiedergabe steuern.
-- **Kleinigkeiten:** Wetter, Schnellzugriff auf Ordner, Fenster an den Bildschirmrand einrasten, Besprechungsmodus.
+- **Kleinigkeiten:** Wetter, Ausgabegerät wechseln, Fenster am Bildschirmrand einrasten, Besprechungsmodus.
+
+<p align="center"><img src="docs/bilder/freigabe.webp" width="840" alt="Claude bittet um eine Freigabe: Der Ring leuchtet golden, darunter stehen der Befehl npm test und die Knöpfe Ablehnen und Erlauben"></p>
 
 ## Voraussetzungen
 
 - macOS 26 (Tahoe) oder neuer
-- die Claude-App für den Mac mit dem Reiter „Code“ (oder Claude Code im Terminal)
-- Apples Command Line Tools – die Installation bietet sie an, falls sie fehlen
+- die Claude-App für den Mac mit dem Reiter „Code“ oder Claude Code im Terminal
+- Apples Command Line Tools; fehlen sie, öffnet das Installationsskript den Dialog dafür
 
 ## Installieren
 
@@ -24,13 +33,10 @@ Am einfachsten über Claude. Im Reiter „Code“ der Claude-App einen Ordner w�
 
 > Installiere Lotse aus dem Repo `trostdennie-ship-it/lotse` und führe mich durch die Einrichtung. Halte dich an die CLAUDE.md im Repo.
 
-Von Hand geht es so:
+Von Hand:
 
 ```bash
 git clone https://github.com/trostdennie-ship-it/lotse.git ~/Lotse
-```
-
-```bash
 ~/Lotse/install.sh
 ```
 
@@ -38,41 +44,63 @@ Das Skript prüft die Voraussetzungen, legt einmalig ein eigenes Signatur-Zertif
 
 ## Einrichten
 
-Der Assistent führt durch vier Dinge. Alles ist freiwillig und lässt sich später nachholen (Rechtsklick auf die Insel → Einstellungen … → Hilfe → „Einrichtung erneut öffnen“).
+Alles ist freiwillig und lässt sich später nachholen: Rechtsklick auf die Insel → Einstellungen … → Hilfe → „Einrichtung erneut öffnen“.
 
 | Schritt | Wozu | Was du tust |
 |---|---|---|
-| Claude verbinden | Sessions, Status und Freigaben in der Insel | ein Klick; danach Claude-Sessions neu starten |
+| Claude verbinden | Sessions, Status und Freigaben in der Insel | ein Klick, danach Claude-Sessions neu starten |
 | Kalender | Termine und Erinnerungen | „Vollzugriff erlauben“ im Dialog von macOS |
 | Mitteilungen | Mitteilungen anderer Apps | Festplattenvollzugriff für Lotse einschalten, Lotse neu starten |
 | Extras | Fenster einrasten, Wetter-Ort, Farben | nach Geschmack |
 
-Den Stand der Einrichtung schreibt Lotse laufend in eine Textdatei:
+Weitere Freigaben (Standort, Mikrofon, Systemaudio, Steuerung von Spotify) fragt macOS erst ab, wenn du die Funktion benutzt.
 
-```bash
-cat "$HOME/Library/Application Support/Lotse/einrichtung.txt"
-```
+## Datenschutz
 
-## Was Lotse auf dem Mac anfasst
+Lotse hat keinen eigenen Server, kein Konto und keine Nutzungsstatistik. Diese Funktionen sprechen mit der Außenwelt:
 
-- `~/.claude/settings.json` – beim Verbinden mit Claude kommen Hook-Einträge dazu. Vorher entsteht einmalig die Sicherung `settings.json.vor-lotse`. Fremde Einträge bleiben stehen.
-- `~/Library/Application Support/Lotse/` – Hook-Skripte, Ereignisse, Filterregeln.
-- `~/Library/Logs/Lotse.log` – Protokoll.
-- `~/Documents/Lotse Mitschnitte/` – Aufnahmen und Transkripte, nur wenn du selbst aufnimmst.
-- Anmelde-Schlüsselbund – das selbst erzeugte Zertifikat „Lotse Dev“.
+| Funktion | Wohin | Was |
+|---|---|---|
+| Wetter | Open-Meteo | der Ort, den du einträgst, und seine gerundeten Koordinaten |
+| Losgehen | Apple Karten | Adresse des Termins und dein Standort |
+| Route öffnen | Google Maps im Browser | Adresse des Termins, erst nach deinem Klick |
+| Spotify-Geräte | Spotify | Anmeldung mit deiner eigenen Client-ID, Steuerbefehle |
+| Cover | Bild-Server von Spotify | Abruf des Bildes zum laufenden Titel |
+| Sonos | dein WLAN | Suche nach Lautsprechern, Steuerbefehle |
+| Transkript | Apple | lädt einmalig das Sprachmodell, die Aufnahme bleibt auf dem Mac |
+| Claude-Nutzung | Anthropic, über das installierte Claude Code | Abfrage deiner Nutzungsstände, läuft von selbst, sobald Claude Code da ist |
+| Datei oder Auftrag an Claude | Claude-App | was du selbst übergibst |
 
-Nach außen geht nur der Ortsname fürs Wetter (an Open-Meteo). Die Hooks geben weder Dateiinhalte noch Prompts weiter, und alles bleibt auf dem Mac.
+Das liegt auf deinem Mac:
+
+- `~/.claude/settings.json`: Beim Verbinden mit Claude kommen Hook-Einträge dazu. Vorher entsteht einmalig die Sicherung `settings.json.vor-lotse`, fremde Einträge bleiben stehen.
+- `~/Library/Application Support/Lotse/`: Hook-Skripte, kurzlebige Ereignisse, Filterregeln und die Spotify-Anmeldung (nur für dein Benutzerkonto lesbar). Prompts, Dateiinhalte und Ausgaben von Werkzeugen lassen die Hooks weg. Bei einer Freigabe steht dort kurz, was du erlauben sollst, also der Befehl oder die Angaben des Werkzeugs.
+- `~/Library/Logs/Lotse.log`: Protokoll ohne Termin-, Projekt- und Dateinamen, höchstens zweimal 1 MB.
+- `~/Documents/Lotse Mitschnitte/`: Aufnahmen und Transkripte, nur wenn du selbst aufnimmst.
+- Anmelde-Schlüsselbund: das selbst erzeugte Zertifikat „Lotse Dev“.
+
+**Mitschnitte:** Nimm nur auf, wenn alle Beteiligten vorher zugestimmt haben. In Deutschland ist das heimliche Aufnehmen nicht öffentlicher Gespräche strafbar (§ 201 StGB).
+
+## Gut zu wissen
+
+Lotse nutzt an drei Stellen Schnittstellen, die niemand zusichert: die Datenbank der Mitteilungszentrale, die Sitzungslinks der Claude-App und die Nutzungsabfrage von Claude Code. Ein Update von macOS oder Claude kann diese Funktionen vorübergehend lahmlegen. Die Risiko-Erkennung bei Freigaben ist eine Hilfe und ersetzt nicht den Blick auf den Befehl.
 
 ## Aktualisieren und entfernen
 
 ```bash
-cd ~/Lotse && git pull && ./build.sh
+cd ~/Lotse && git pull && ./install.sh
 ```
 
 ```bash
 ~/Lotse/uninstall.sh
 ```
 
-## Für Neugierige
+Das zweite Skript nimmt die Hooks aus Claude Code, löscht die App und nennt dir, was liegen bleibt.
 
-Swift Package (AppKit und SwiftUI), gebaut ohne Xcode. `./build.sh` baut, signiert und installiert. `Lotse --selftest` prüft die Risiko-Regeln, die Einrast-Zonen und das Eintragen der Hooks; `Lotse --snapshot <png> <modus>` rendert die Insel als Bild, ohne dass sie auf dem Bildschirm erscheint. Mehr dazu in der [CLAUDE.md](CLAUDE.md).
+## Mitmachen
+
+Lotse ist ein Swift Package mit AppKit und SwiftUI und wird ohne Xcode-Projekt gebaut. Wie du baust und testest, steht in [CONTRIBUTING.md](CONTRIBUTING.md), die Architektur und alle bekannten Fallstricke in [CLAUDE.md](CLAUDE.md). Sicherheitslücken bitte vertraulich melden, siehe [SECURITY.md](SECURITY.md).
+
+Die Schrift Geist steht unter der [SIL Open Font License](Resources/Geist-OFL.txt).
+
+Lotse ist ein unabhängiges Projekt und steht in keiner Verbindung zu Anthropic, Apple, Spotify, Sonos oder Google. Alle Marken gehören ihren Inhabern.

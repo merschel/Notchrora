@@ -7,3 +7,10 @@ build.log
 preview/
 
 .DS_Store
+
+# Nur lokal: Entwürfe, Planungen und Einstellungen von Werkzeugen
+Entwurf/
+docs/superpowers/
+.superpowers/
+.claude/
+.impeccable/
