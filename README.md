@@ -101,6 +101,8 @@ Das zweite Skript nimmt die Hooks aus Claude Code, löscht die App und nennt dir
 
 Lotse ist ein Swift Package mit AppKit und SwiftUI und wird ohne Xcode-Projekt gebaut. Wie du baust und testest, steht in [CONTRIBUTING.md](CONTRIBUTING.md), die Architektur und alle bekannten Fallstricke in [CLAUDE.md](CLAUDE.md). Sicherheitslücken bitte vertraulich melden, siehe [SECURITY.md](SECURITY.md).
 
-Die Schrift Geist steht unter der [SIL Open Font License](Resources/Geist-OFL.txt).
+## Lizenz
+
+Lotse steht unter der [MIT-Lizenz](LICENSE). Die Schrift Geist steht unter der [SIL Open Font License](Resources/Geist-OFL.txt).
 
 Lotse ist ein unabhängiges Projekt und steht in keiner Verbindung zu Anthropic, Apple, Spotify, Sonos oder Google. Alle Marken gehören ihren Inhabern.
