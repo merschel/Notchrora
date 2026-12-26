@@ -38,7 +38,7 @@ struct Notice: Identifiable {
     /// Kleine Meldung ohne Knöpfe (Pille oder Geräte-Karte).
     var small: Bool { brief || (card != nil && !bigCard) }
     /// Große Karten mit eigenen Knöpfen („Während du weg warst", „Losgehen").
-    var bigCard: Bool { card == "away" || card == "leave" || card == "leave-ask" }
+    var bigCard: Bool { card == "away" || card == "leave" || card == "leave-ask" || card == IslandModel.setupCard }
 }
 
 extension Notice.Kind {
@@ -392,6 +392,23 @@ final class IslandModel: ObservableObject {
     @Published var now = Date()
     @Published var calendarDenied = false
     @Published var notificationsDenied = false
+    /// Sind die Kalender in diesem Lauf schon einmal gelesen? Vorher heißt eine leere Liste nichts.
+    var calendarsRead = false
+
+    // Fehlende Freigaben (SetupHints.swift)
+    @Published var gaps: [SetupGap] = []
+    /// Gerade erledigt: Für einen Moment steht dort der Haken.
+    @Published var gapsDone: Set<SetupGap> = []
+    @Published var setupLater: Set<String> = []
+    @Published var setupNever: Set<String> = []
+    /// Per Klick auf die Datums-Kachel geöffnet, auch wenn der Hinweis auf „Später“ steht.
+    @Published var hintForced = false
+    /// Die Signatur hat sich geändert: Der Schalter in den Systemeinstellungen steht auf an und wirkt trotzdem nicht.
+    @Published var setupRelearn = false
+    /// Der Testtreiber hat die Liste gesetzt; der echte Stand kommt danach zurück.
+    var gapsTest = false
+    var fixGap: ((SetupGap) -> Void)?
+    var saveMutes: (() -> Void)?
 
     // Arbeitsplatz
     @Published var note = "" { didSet { save() } }
@@ -766,6 +783,7 @@ final class IslandModel: ObservableObject {
     private func resetTransient() {
         if showWeek { showWeek = false }
         if showForecast { showForecast = false }
+        if hintForced { hintForced = false }
         // Per Kürzel offen gehalten: Wird sie anders geschlossen, darf sie nicht über `pinned` gleich wieder aufgehen.
         // Ausnahme: Die Insel ist nur gerade nicht zu sehen (Vollbild-Space) – dann bleibt sie festgehalten und geht beim Zurückkommen wieder auf.
         if pinnedOpen, islandVisible { pinnedOpen = false; releaseKeyboard?() }
@@ -777,7 +795,12 @@ final class IslandModel: ObservableObject {
     func selectTab(_ t: Tab) { withAnimation(Motion.content) { tab = t } }
 
     /// Klick auf die Datums-Kachel: Woche auf oder zu; Woche und Vorhersage schließen einander aus.
+    /// Fehlt der Kalender, öffnet und schließt sie stattdessen den Hinweis dazu – eine leere Woche hilft niemandem.
     func toggleWeek() {
+        if !showWeek, calendarGap != nil {
+            withAnimation(Motion.content) { hintForced.toggle(); showForecast = false }
+            return
+        }
         withAnimation(Motion.content) { showWeek.toggle(); if showWeek { showForecast = false } }
     }
     /// ✕ in der Wochenansicht.
@@ -801,7 +824,7 @@ final class IslandModel: ObservableObject {
     /// Woche vom Dock aus öffnen. Die Maus liegt dabei unten am Dock, nicht auf der Insel – kommt sie nicht
     /// hinauf, klappt die Insel nach ein paar Sekunden von selbst wieder zu.
     func openWeekFromDock() {
-        withAnimation(Motion.size(Self.spring)) { tab = .home; showWeek = true; showForecast = false; mode = .expanded }
+        withAnimation(Motion.size(Self.spring)) { tab = .home; showWeek = calendarGap == nil; hintForced = !showWeek; showForecast = false; mode = .expanded }
         hoverWork?.cancel()
         let work = DispatchWorkItem { [weak self] in
             guard let self, !self.hovering, !self.pinned, self.mode == .expanded else { return }

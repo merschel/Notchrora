@@ -92,6 +92,19 @@ private struct GeneralPane: View {
 
     var body: some View {
         Form {
+            // Dieselbe Liste wie Karte und Sprechblase; hier auch, was dort auf „Nicht mehr zeigen“ steht.
+            if !model.gaps.isEmpty {
+                Section("Das fehlt noch") {
+                    ForEach(model.gaps) { g in
+                        LabeledContent {
+                            Button(g.button) { model.fixGap?(g) }
+                        } label: {
+                            Text(g.title)
+                            Text(g.todo(relearn: model.setupRelearn))
+                        }
+                    }
+                }
+            }
             Section {
                 Toggle("Lotse beim Anmelden starten", isOn: $login)
                     .onChange(of: login) { _, on in

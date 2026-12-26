@@ -151,6 +151,10 @@ final class Driver {
             case "focus-minus": act.focusAdjust(-5)
             case "volume-plus": model.room.step(0.05)      // stellt die echte Lautstärke des spielenden Raums
             case "volume-minus": model.room.step(-0.05)
+            case "hint-later", "hint-never":
+                // Nur mit vorgetäuschten Punkten: Sonst merkte sich Lotse den Klick wirklich.
+                guard act.gapsTest || stage != nil, let g = act.hint else { return fail("keine Test-Sprechblase offen") }
+                if arg == "hint-later" { act.hintLater(g) } else { act.hintNever(g) }
             case "clear": act.clearNotices()
             case "undo": act.restoreNotices()
             case "peek-later": act.dismissPeek()
@@ -158,12 +162,22 @@ final class Driver {
             case "to-claude-cancel": model.cancelForClaude()
             default: return fail("unbekannter Knopf \(arg)")
             }
+        case "gap":
+            // Fehlende Freigaben vortäuschen (`gap calendar accessibility`, `gap none`); gefragt oder geöffnet wird dabei nichts.
+            let list = parts.dropFirst().filter { $0 != "none" }.map { ($0, SetupGap(rawValue: $0)) }
+            if let wrong = list.first(where: { $0.1 == nil }) { return fail("unbekannter Punkt \(wrong.0)") }
+            holdGaps()
+            withAnimation(Motion.content) { act.gapsDone = []; act.gaps = list.compactMap { $0.1 } }
+        case "solve":
+            guard let g = SetupGap(rawValue: arg), act.gaps.contains(g) else { return fail("Punkt \(arg) ist nicht offen") }
+            act.gapSolved(g)
         case "post":
             var n: Notice
             switch arg {
             case "system": n = Notice(kind: .system, appID: nil, appName: Self.testApp, title: "Testmitteilung", body: "vom Testtreiber")
             case "brief": n = Notice(kind: .info, appID: nil, appName: "", title: "Test", body: "kurz", brief: true, symbol: "checkmark")
             case "card": n = Notice(kind: .info, appName: "Lotse-Test", title: "Testkarte", body: "", card: "away", hold: 30)
+            case "setup": n = IslandModel.setupNotice()
             default: return fail("unbekannte Mitteilung \(arg)")
             }
             posted.append(n.id)
@@ -187,6 +201,20 @@ final class Driver {
         return ""
     }
 
+    /// Der echte Stand (offene Punkte, „Später“, „Nicht mehr zeigen“) wird gemerkt und nach dem Lauf zurückgesetzt.
+    private var realMutes: (later: Set<String>, never: Set<String>, gaps: [SetupGap])?
+    private func holdGaps() {
+        guard stage == nil, realMutes == nil else { return }
+        realMutes = (model.setupLater, model.setupNever, model.gaps)
+        model.gapsTest = true; model.setupLater = []; model.setupNever = []
+    }
+    private func releaseGaps() {
+        guard let r = realMutes else { return }
+        realMutes = nil
+        model.setupLater = r.later; model.setupNever = r.never; model.gapsDone = []; model.gaps = r.gaps; model.hintForced = false
+        model.gapsTest = false
+    }
+
     private func temp() -> URL {
         if let t = tempFile { return t }
         let u = FileManager.default.temporaryDirectory.appendingPathComponent("lotse-e2e-probe.txt")
@@ -200,6 +228,7 @@ final class Driver {
     func state() -> [String: String] {
         let m = act
         return [
+            "hint": m.hint?.rawValue ?? "none", "gaps": m.gaps.isEmpty ? "none" : m.gaps.map(\.rawValue).joined(separator: ","),
             "stage": "\(stage != nil && Stage.active)",
             "mode": "\(m.mode)", "tab": m.tab.rawValue, "week": "\(m.showWeek)", "forecast": "\(m.showForecast)",
             "pinned": "\(m.pinned)", "pinnedOpen": "\(m.pinnedOpen)", "role": m.weekRole.rawValue, "unread": "\(m.unread)",
@@ -324,6 +353,7 @@ final class Driver {
             ("copyClip", m.copyClip != nil), ("askWeatherCity", m.askWeatherCity != nil), ("setWeatherCity", m.setWeatherCity != nil),
             ("showFolders", m.showFolders != nil), ("openSettings", m.openSettings != nil), ("openSetup", m.openSetup != nil),
             ("toggleCalendar", m.toggleCalendar != nil), ("requestCalendar", m.requestCalendar != nil),
+            ("fixGap", m.fixGap != nil), ("saveMutes", m.saveMutes != nil),
             ("setCalendarRole", m.setCalendarRole != nil), ("leavePick", m.leavePick != nil), ("leaveLater", m.leaveLater != nil),
             ("leaveAllow", m.leaveAllow != nil), ("leaveNotNow", m.leaveNotNow != nil), ("awayLater", m.awayLater != nil),
             ("showAway", m.showAway != nil), ("releaseKeyboard", m.releaseKeyboard != nil),
@@ -347,6 +377,7 @@ final class Driver {
             return
         }
         model.notices.removeAll { posted.contains($0.id) }
+        releaseGaps()
         if model.mode == .peek, let id = model.peekNotice?.id, posted.contains(id) { model.dismissPeek() }
         // Tastatur zurückgeben, falls ein Lauf das Fenster zum Tastaturfenster gemacht hat.
         if controller.panel.isKeyWindow { model.releaseKeyboard?() }

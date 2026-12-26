@@ -59,6 +59,10 @@ struct SetupStatus: Equatable {
     var notices = false
     var chrome = false
     var accessibility = false
+    /// Claude Code wird auf diesem Mac benutzt (sonst fehlt an den Hooks nichts).
+    var claudeCode = false
+    /// Zahl der Kalender, die macOS kennt; nil = noch nicht gelesen.
+    var calendars: Int?
 
     static func read(model: IslandModel, snap: WindowSnap) -> SetupStatus {
         SetupStatus(hooks: ClaudeHooks.state(),
@@ -67,7 +71,9 @@ struct SetupStatus: Equatable {
                     calendar: EKEventStore.authorizationStatus(for: .event),
                     notices: !model.notificationsDenied,
                     chrome: Apps.url("com.google.Chrome") != nil,
-                    accessibility: snap.trusted)
+                    accessibility: snap.trusted,
+                    claudeCode: FileManager.default.fileExists(atPath: NSHomeDirectory() + "/.claude"),
+                    calendars: model.calendarsRead ? model.calendars.count : nil)
     }
 
     /// Kurzfassung als Text. Die laufende App schreibt sie nach „einrichtung.txt“, damit auch Claude den Stand prüfen kann.
@@ -81,7 +87,9 @@ struct SetupStatus: Equatable {
                  $0 == .unreadable ? "~/\(a.settingsPath) ist kein gültiges JSON" : "im Assistenten unter „Weitere KIs“ verbinden")
         } } + [
             line(claudeApp, "Claude-App gefunden", "Claude für den Mac installieren (für Sprung zur Session und Nutzungsstände)"),
-            line(calendar == .fullAccess, "Kalenderzugriff", "im Assistenten erlauben oder Systemeinstellungen → Datenschutz & Sicherheit → Kalender → Lotse: Vollzugriff"),
+            line(calendar == .fullAccess && calendars != 0, "Kalenderzugriff", calendar == .fullAccess
+                 ? "erteilt, aber kein Konto gefunden: Systemeinstellungen → Internetaccounts → Konto hinzufügen, „Kalender“ einschalten"
+                 : "im Assistenten erlauben oder Systemeinstellungen → Datenschutz & Sicherheit → Kalender → Lotse: Vollzugriff"),
             line(notices, "Mitteilungen anderer Apps lesbar", "Systemeinstellungen → Datenschutz & Sicherheit → Festplattenvollzugriff → Lotse einschalten, dann Lotse neu starten"),
             line(accessibility, "Fenster einrasten (optional)", "Systemeinstellungen → Datenschutz & Sicherheit → Bedienungshilfen → Lotse einschalten"),
         ]).joined(separator: "\n")
@@ -356,7 +364,7 @@ private struct OnboardingView: View {
         default:
             state(false, "", "Der Kalenderzugriff wurde abgelehnt oder nur eingeschränkt erteilt.")
             Button("Systemeinstellungen öffnen") { open("x-apple.systempreferences:com.apple.preference.security?Privacy_Calendars") }
-            note("Dort bei Lotse „Vollzugriff“ wählen. Danach Lotse neu starten.")
+            note("Dort bei Lotse „Vollzugriff“ wählen. Tut sich hier danach nichts, Lotse neu starten.")
             Button("Lotse neu starten") { restart() }
         }
     }

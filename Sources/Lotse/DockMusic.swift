@@ -574,6 +574,7 @@ extension IslandModel {
     }
 
     /// Schickt Spotify „play“ und prüft, ob es spielt. Frisch gestartet ist Spotify oft noch nicht bereit – dann nochmal.
+    static let spotifyLocked = "Lotse darf Spotify nicht steuern. Hier klicken und Spotify einschalten."
     /// Fehlt die Freigabe unter Automation, sagt das Menü es, statt still nichts zu tun.
     private func spotifyPlay(tries: Int) {
         // Läuft die Musik auf dem Mac, gehört sie nicht mehr dem gemerkten Sonos-Raum.
@@ -588,7 +589,7 @@ extension IslandModel {
                 // Erst wenn alle Versuche durch sind (oder es spielt), nimmt der Knopf „Spielt gleich …“ zurück.
                 if code == -1743 || state == "playing" || tries <= 1 { self.musicStarting = false }
                 if code == -1743 {
-                    self.musicHint = "Lotse darf Spotify nicht steuern: Systemeinstellungen → Datenschutz & Sicherheit → Automation → Lotse → Spotify einschalten."
+                    self.musicHint = Self.spotifyLocked
                     log("Musik-Lippe: Automation-Freigabe für Spotify fehlt")
                 } else if state == "playing" {
                     log("Musik-Lippe: Spotify spielt")
@@ -1093,7 +1094,11 @@ struct MusicLipMenu: View {
                     Text("Nichts läuft").font(Theme.font(TypeScale.body, .medium)).foregroundStyle(DockInk.primary)
                     Text("Spotify ist gerade still").font(Theme.font(TypeScale.small)).foregroundStyle(DockInk.secondary)
                     if let h = model.musicHint {
-                        Text(h).font(Theme.font(TypeScale.caption)).foregroundStyle(Theme.accent).lineLimit(2).fixedSize(horizontal: false, vertical: true)
+                        let line = Text(h).font(Theme.font(TypeScale.caption)).foregroundStyle(Theme.accent).lineLimit(2).fixedSize(horizontal: false, vertical: true)
+                        if h == IslandModel.spotifyLocked {
+                            Button { NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Automation")!) } label: { line }
+                                .buttonStyle(.press).help("Systemeinstellungen → Automation öffnen")
+                        } else { line }
                     }
                 }
                 Spacer(minLength: 0)

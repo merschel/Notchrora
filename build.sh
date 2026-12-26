@@ -2,6 +2,14 @@
 # Baut Lotse.app und installiert sie nach /Applications.  Aufruf: ./build.sh [--no-install]
 set -e
 cd "$(dirname "$0")"
+# Mit eigenem Zertifikat "Lotse Dev" bleiben die macOS-Freigaben über Neubauten erhalten. Ohne es würde ein Update alle
+# Freigaben verlieren: dann nicht installieren (vor dem Bau geprüft, damit niemand umsonst wartet). Nur bauen geht weiter.
+IDENTITY="Lotse Dev"
+if security find-identity -p codesigning | grep -q "$IDENTITY"; then CERT=1; else CERT=0; fi
+if [ "$CERT" = 0 ] && [ "$1" != "--no-install" ]; then
+    echo "Zertifikat '$IDENTITY' fehlt. Bitte ./install.sh ausführen: Es legt das Zertifikat an und installiert dann." >&2
+    exit 1
+fi
 swift build -c release > build.log 2>&1 || { tail -40 build.log; echo "BUILD FEHLGESCHLAGEN" >&2; exit 1; }
 tail -2 build.log
 # Außerhalb von „Dokumente" bauen: Dort hängt der Finder dem Paket Attribute an, an denen die Signatur scheitert.
@@ -45,12 +53,10 @@ EOF
 # Fortlaufende Nummer aus der Git-Historie: Daran lässt sich ein Update erkennen.
 /usr/libexec/PlistBuddy -c "Set :CFBundleVersion $(git rev-list --count HEAD 2>/dev/null || echo 1)" "$APP/Contents/Info.plist"
 xattr -cr "$APP"   # Finder-Attribute würden die Signatur verhindern
-# Mit eigenem Zertifikat "Lotse Dev" bleiben die macOS-Freigaben über Neubauten erhalten.
-IDENTITY="Lotse Dev"
-if security find-identity -p codesigning | grep -q "$IDENTITY"; then
+if [ "$CERT" = 1 ]; then
     codesign --force --sign "$IDENTITY" "$APP"
 else
-    echo "Hinweis: Zertifikat '$IDENTITY' fehlt – Ad-hoc-Signatur, Freigaben verfallen bei jedem Neubau."
+    echo "Hinweis: Zertifikat '$IDENTITY' fehlt – Ad-hoc-Signatur, nur zum Ausprobieren."
     codesign --force --sign - "$APP"
 fi
 rm -rf build/Lotse.app && mkdir -p build && cp -R "$APP" build/Lotse.app

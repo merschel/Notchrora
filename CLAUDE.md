@@ -40,7 +40,8 @@ Sprich Deutsch und in einfachen Worten; die Person ist nicht unbedingt Entwickle
 | Termin-Meldung aus einem Kalender, der gar nicht angezeigt wird | Die macOS-Kalender-App meldet unabhängig von Lotse. Lotse verwirft solche Mitteilungen anhand des Titels, wenn der Kalender in Einstellungen → Kalender ausgeschaltet ist. |
 | Kalender leer | Konto fehlt in Systemeinstellungen → Internetaccounts (dort „Kalender“ einschalten), oder der Kalender ist in Lotse ausgeschaltet. |
 | Nutzungsstände (5 Stunden / Woche) leer | Claude Code ist im Terminal nicht angemeldet: `claude` starten, `/login`. |
-| Freigaben nach jedem Neubau weg | Das Zertifikat „Lotse Dev“ fehlt, die App ist nur ad hoc signiert. `./install.sh` legt es an. |
+| Freigaben nach jedem Neubau weg | Das Zertifikat „Lotse Dev“ fehlt, die App ist nur ad hoc signiert. `./install.sh` legt es an; `./build.sh` installiert ohne Zertifikat nicht mehr. Steht der Schalter nach einem Zertifikatswechsel auf an und wirkt nicht: einmal aus und wieder an. |
+| Lotse sagt nach einem Update nicht, was fehlt | Die Karte kommt genau einmal je Fassung (`setupCardBuild`), danach steht die Sprechblase im Überblick. „Nicht mehr zeigen“ gilt dauerhaft (`setupNever`); offen bleibt der Punkt unter Einstellungen → „Das fehlt noch“. |
 | Fenster rasten nicht ein | Bedienungshilfen für Lotse fehlen. |
 | Mitschnitt startet nicht | Beim ersten Mal fragt macOS nach Bildschirm-/Systemaudioaufnahme und Mikrofon; falls es danach nicht läuft, Lotse neu starten. |
 
@@ -64,6 +65,7 @@ Protokoll: `~/Library/Logs/Lotse.log`. Einstellungen: `defaults read local.lotse
 
 - **Modale Dialoge vermeiden** (`runModal`). SwiftUI misst die Pille währenddessen nicht neu, die Insel klappt dann an der falschen Stelle auf. `panel.begin` nehmen und die Insel vorher einklappen.
 - **Kein `TabView` für Fenster mit vielen Reitern.** macOS 26 versteckt Reiter hinter einem Pfeil, sobald der Platz knapp wird. Einstellungen und Assistent haben deshalb eigene Leisten.
+- **Fehlende Freigaben (`SetupHints.swift`):** `SetupGap.open` leitet aus `SetupStatus` ab, was fehlt und wirklich gebraucht wird; Karte nach dem Update, Sprechblase, Einstellungen lesen dieselbe Liste. Prüfen löst nie einen Dialog von macOS aus, erst der Klick (`SetupWatcher.fix`). Die Sprechblase hat einen eigenen Platz unter der Kachelleiste, damit sie nichts Klickbares verdeckt, und schweigt bei Rückfragen, im Call und beim Teilen. Hinweise in der Akzentfarbe, nie in Gold (Gold heißt „Claude braucht dich“).
 - **Beim ersten Start keine Dialoge aus dem Nichts.** Kalender und Bedienungshilfen fragt erst der Assistent an (`OnboardingWindow.done`).
 - **Die Mitteilungen kommen aus der Datenbank der Mitteilungszentrale** (`~/Library/Group Containers/group.com.apple.usernoted/db2/db`), nur lesend. Das ist kein öffentliches Format und kann sich mit macOS ändern.
 - **Sprung zur Session und Sitzungstitel** nutzen Interna der Claude-App (`claude://code/continue?session=…`, `~/Library/Application Support/Claude/claude-code-sessions/`); die Nutzungsstände fragt `Usage.swift` beim mitgelieferten Claude Code ab. Beides kann mit einem Update der Claude-App brechen.

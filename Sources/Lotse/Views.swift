@@ -1265,6 +1265,8 @@ struct PeekView: View {
             if let c = model.leave, c.event.id == notice.event?.id { LeaveView(model: model, card: c) }
         } else if notice.card == "leave-ask" {
             LeaveAskView(model: model)
+        } else if notice.card == IslandModel.setupCard {
+            SetupCardView(model: model)
         } else if notice.card == Landed.card {
             LandedBadge(title: notice.title, target: notice.body)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -1853,13 +1855,18 @@ struct HomeView: View {
                     // Steht das Wetter in der Mitte, ist es genau so breit wie die Aussparung darüber.
                     StripWeather(model: model).frame(maxWidth: weatherUnderNotch ? model.notchWidth : .infinity).modifier(Rise(index: 1))
                 }
-                if model.shows("home.date") { StripDate(model: model).frame(maxWidth: .infinity).modifier(Rise(index: 2)) }
+                if model.shows("home.date") { StripDate(model: model).frame(maxWidth: .infinity).anchorPreference(key: HintAnchors.self, value: .bounds) { [.date: $0] }.modifier(Rise(index: 2)) }
                 // Der Timer steht im Überblick nur, solange er gebraucht wird – gestartet wird er im Reiter „Fokus, Zwischenablage, Termine".
                 if model.focusRunning || model.focusPaused != nil {
                     StripTimer(model: model).frame(width: 96).modifier(Rise(index: 3))
                 }
             }
             .frame(height: stripEmpty ? 0 : 92)
+            // Fehlt eine Freigabe: Platz für die Sprechblase. Gezeichnet wird sie darüber (`setupHint`), weil ihr Pfeil die Kachel kennen muss.
+            if let gap = model.hint {
+                SetupHint(model: model, gap: gap).hidden().anchorPreference(key: HintAnchors.self, value: .bounds) { [.slot: $0] }
+                    .transition(.identity)
+            }
             if model.showForecast, model.shows("home.weather"), !model.forecast.isEmpty {
                 ForecastRow(model: model).transition(Motion.reveal)
             }
@@ -1874,6 +1881,7 @@ struct HomeView: View {
                 NotificationsTile(model: model).modifier(Rise(index: 5))
             }
         }
+        .setupHint(model)
     }
 }
 
@@ -2129,6 +2137,12 @@ struct StripDate: View {
                                 // 3 pt Abstand: So passt die Kachel mit Knopf genau in die 92 pt der Reihe (mit 4 ragte sie 1 pt heraus).
                                 .buttonStyle(CapsuleStyle(primary: e.start.timeIntervalSince(model.now) < 5 * 60, compact: true)).padding(.top, 3)
                         }
+                    } else if let gap = model.calendarGap {
+                        HStack(spacing: 8) {
+                            Text("Kalender fehlt").font(Theme.font(TypeScale.body, .semibold)).foregroundStyle(Theme.text)
+                            Dot()
+                        }
+                        Text(gap.short).font(Theme.font(TypeScale.small)).foregroundStyle(Theme.muted).lineLimit(1)
                     } else {
                         Text(model.calendarDenied ? "Kein Kalenderzugriff" : "Nichts geplant").font(Theme.font(TypeScale.small)).foregroundStyle(Theme.muted)
                     }
@@ -2137,7 +2151,7 @@ struct StripDate: View {
             }
             .contentShape(Rectangle())
             .onTapGesture { model.toggleWeek() }
-            .help(model.showWeek ? "Woche schließen" : "Alle Termine der Woche zeigen")
+            .help(model.calendarGap != nil ? "Zeigen, was dem Kalender fehlt" : model.showWeek ? "Woche schließen" : "Alle Termine der Woche zeigen")
         }
     }
     private func when(_ e: CalEvent) -> String {

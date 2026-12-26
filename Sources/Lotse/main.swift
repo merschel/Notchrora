@@ -324,7 +324,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             RingLayerView.compare(dir); WaveLayerView.compare(dir); exit(0)
         }
         if args.contains("--selftest") {
-            let problems = IslandFlow.selfTest() + Risk.selfTest() + WindowSnap.selfTest() + ClaudeHooks.selfTest() + Agent.selfTest() + Leave.selfTest() + DockSpot.selfTest() + LipSpot.selfTest() + ResumePlan.selfTest() + UsageText.selfTest() + DockShelfLayout.selfTest() + DockEvent.selfTest() + SpotifyConnect.selfTest() + Sonos.selfTest() + RoomVolume.selfTest() + KnobTrack.selfTest() + LayoutCheck.selfTest() + DockCheck.selfTest() + RingLayerView.selfTest() + HookScripts.selfTest() + LogFile.selfTest() + Guard.selfTest()
+            let problems = IslandFlow.selfTest() + Risk.selfTest() + WindowSnap.selfTest() + ClaudeHooks.selfTest() + Agent.selfTest() + Leave.selfTest() + DockSpot.selfTest() + LipSpot.selfTest() + ResumePlan.selfTest() + UsageText.selfTest() + DockShelfLayout.selfTest() + DockEvent.selfTest() + SpotifyConnect.selfTest() + Sonos.selfTest() + RoomVolume.selfTest() + KnobTrack.selfTest() + LayoutCheck.selfTest() + DockCheck.selfTest() + RingLayerView.selfTest() + HookScripts.selfTest() + LogFile.selfTest() + Guard.selfTest() + SetupGap.selfTest()
             print(problems.isEmpty ? "Selbsttest: Insel-Abläufe, Risiko-Regeln, Einrast-Zonen, Hooks aller Coding-KIs, Losgehen und Dock-Musik in Ordnung" : problems.joined(separator: "\n"))
             exit(problems.isEmpty ? 0 : 1)
         }
@@ -447,9 +447,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         // Stand der Einrichtung als Textdatei – so kann auch Claude nachsehen, was noch fehlt.
         let statusFile = ClaudeSource.base.appendingPathComponent("einrichtung.txt")
         var lastReport = ""
+        let setup = SetupWatcher(model: model, snap: snap)
         let writeStatus = { [weak self] in
             guard let self else { return }
-            let r = SetupStatus.read(model: self.model, snap: self.snap).report
+            cal.check()
+            let status = SetupStatus.read(model: self.model, snap: self.snap)
+            setup.tick(status)
+            let r = status.report
             if r != lastReport { lastReport = r; try? (r + "\n").write(to: statusFile, atomically: true, encoding: .utf8) }
         }
         DispatchQueue.main.asyncAfter(deadline: .now() + 3) { writeStatus() }
@@ -857,6 +861,17 @@ enum Demo {
         case "leave-ask":
             m.peekNotice = Notice(kind: .info, appName: "Losgehen", title: "Standort für „Losgehen“", body: "", card: "leave-ask", hold: 60)
             m.mode = .peek; tall = true
+        case "setup", "setup-one":
+            m.gaps = mode == "setup" ? [.accessibility, .calendar, .notices] : [.calendar]
+            m.peekNotice = IslandModel.setupNotice()
+            m.mode = .peek; tall = true
+        case let h where h.hasPrefix("hint-"):
+            // hint-<punkt>: Sprechblase im Überblick, z. B. hint-calendar; hint-done mit Haken, hint-relearn nach geänderter Signatur.
+            let g = SetupGap(rawValue: String(h.dropFirst(5))) ?? (h == "hint-relearn" ? .calendarDenied : .calendar)
+            m.gaps = [g]; m.setupRelearn = h == "hint-relearn"
+            if h == "hint-done" { m.gapsDone = [g] }
+            if g.isCalendar { m.events = [] }
+            m.mode = .expanded; tall = true
         case "peek-system": m.peekNotice = m.notices[0]; m.mode = .peek
         case "peek-cal", "peek-cal-long":
             let long = mode == "peek-cal-long"

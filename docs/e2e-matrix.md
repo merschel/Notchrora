@@ -74,6 +74,8 @@ Wenn ein Knopf eine Funktion des Modells aufruft, ruft der Treiber genau diese F
 | Große Karte bei offener Insel wartet bis zum Zuklappen | S10, E14 |
 | Karte „Während du weg warst“: „Später“ / „Alles gesehen“ | G (`awayLater`, jetzt schon beim Start angeschlossen); P `away` |
 | Karte „Losgehen“: Verkehrsmittel / „Später“ / „Route“ / „Erlauben“ / „Nicht jetzt“ | G (`leavePick`, `leaveLater`, `leaveAllow`, `leaveNotNow`); Rechnung: `Leave.selfTest`; P `leave`, `leave-ask` |
+| Karte nach dem Update: „Freigeben“ / „Verbinden“ / „Später“ | E34; G (`fixGap` öffnet Dialog oder Systemeinstellungen); Regeln: `SetupGap.selfTest`; P `setup`, `setup-one` |
+| Sprechblase bei fehlender Freigabe: „Später“ / „Nicht mehr zeigen“ / Datums-Kachel | E32, E33; P `hint-calendar`, `hint-accessibility`, `hint-done`, `hint-relearn` |
 | Termin-Erinnerung mit Ton | – Ton wird im Test bewusst nicht ausgelöst; P `peek-cal` |
 | Besprechungsmodus (Titel verborgen, beim Teilen stumm) | – braucht echten Call oder Bildschirmfreigabe |
 

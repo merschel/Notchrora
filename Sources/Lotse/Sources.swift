@@ -7,7 +7,7 @@ import SQLite3
 
 final class CalendarSource {
     private let model: IslandModel
-    private let store = EKEventStore()
+    private var store = EKEventStore()
     private var timer: Timer?
     private var alerted = Set<String>()
     private var exact: Timer?
@@ -15,31 +15,39 @@ final class CalendarSource {
     init(model: IslandModel) { self.model = model }
 
     private var started = false
+    private var watch: NSObjectProtocol?
 
-    func start() {
-        // Beim allerersten Start fragt der Einrichtungsassistent nach dem Kalender – nicht ein Dialog aus dem Nichts.
-        if EKEventStore.authorizationStatus(for: .event) == .notDetermined, !OnboardingWindow.done, !asking { return }
-        guard !started else { return }
-        started = true
-        store.requestFullAccessToEvents { [weak self] granted, _ in
-            DispatchQueue.main.async {
-                guard let self else { return }
-                self.model.calendarDenied = !granted
-                guard granted else { return }
-                NotificationCenter.default.addObserver(
-                    forName: .EKEventStoreChanged, object: self.store, queue: .main
-                ) { [weak self] _ in self?.reload() }
-                self.timer = Timer.scheduledTimer(withTimeInterval: 30, repeats: true) { [weak self] _ in
-                    self?.reload()
-                }
-                self.reload()
-            }
-        }
+    /// Liest mit, sobald der Zugriff da ist. Fragt nie von selbst: Der Dialog von macOS kommt nur nach einem Klick (`request`).
+    func start() { check() }
+
+    /// Läuft im Fünf-Sekunden-Takt mit: Eine nachträglich erteilte oder entzogene Freigabe wirkt so ohne Neustart.
+    func check() {
+        let ok = EKEventStore.authorizationStatus(for: .event) == .fullAccess
+        if model.calendarDenied == ok { model.calendarDenied = !ok }
+        guard ok != started else { return }
+        started = ok
+        guard ok else { stop(); return }
+        // Ein vor der Freigabe angelegter Speicher bleibt leer.
+        store = EKEventStore()
+        watch = NotificationCenter.default.addObserver(
+            forName: .EKEventStoreChanged, object: store, queue: .main
+        ) { [weak self] _ in self?.reload() }
+        timer = Timer.scheduledTimer(withTimeInterval: 30, repeats: true) { [weak self] _ in self?.reload() }
+        reload()
     }
 
-    private var asking = false
-    /// Aus dem Assistenten: jetzt wirklich nach dem Zugriff fragen.
-    func request() { asking = true; start() }
+    private func stop() {
+        log("Kalender: Zugriff entzogen")
+        if let watch { NotificationCenter.default.removeObserver(watch) }
+        watch = nil
+        timer?.invalidate(); exact?.invalidate()
+        model.events = []; model.week = []; model.calendars = []; model.calendarsRead = false
+    }
+
+    /// Nach einem Klick (Assistent, Hinweis): jetzt wirklich nach dem Zugriff fragen.
+    func request() {
+        store.requestFullAccessToEvents { [weak self] _, _ in DispatchQueue.main.async { self?.check() } }
+    }
 
     private var loggedCalendars = ""
 
@@ -66,6 +74,7 @@ final class CalendarSource {
             if enabled { picked.append(c) }
         }
         if choices != model.calendars { model.calendars = choices }
+        model.calendarsRead = true
         let summary = "\(picked.count) von \(choices.count) angezeigt"
         if summary != loggedCalendars { loggedCalendars = summary; log("Kalender: \(summary)") }
         return picked
