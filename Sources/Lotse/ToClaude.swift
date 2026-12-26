@@ -55,7 +55,7 @@ enum ToClaude {
     static func start(_ model: IslandModel, task: String, folder: String?, files: [URL]) {
         guard let url = link(task: task, folder: folder, files: files) else { return }
         if let f = folder { remember(f) }
-        log("An Claude: \(files.count) Datei(en), Ordner \(folder.map { ($0 as NSString).lastPathComponent } ?? "–")")
+        log("An Claude: \(files.count) Datei(en)\(folder == nil ? "" : ", mit Ordner")")
         let opened = NSWorkspace.shared.open(url)
         withAnimation(Motion.size(IslandModel.spring)) { model.claudeFiles = []; model.mode = .compact }
         model.releaseKeyboard?()     // Auftrag ist raus: Tastatur zurück, sonst hält das Tastaturfenster die Insel
@@ -66,7 +66,7 @@ enum ToClaude {
     /// Eingefügt wird über die Zwischenablage (⌘V); danach bekommt sie zurück, was vorher darin lag.
     static func give(_ model: IslandModel, files: [URL], to s: ClaudeSession) {
         let text = files.map { $0.path.contains(" ") ? "\"\($0.path)\"" : $0.path }.joined(separator: " ") + " "
-        log("An Session: \(files.count) Datei(en) an \(s.project)")
+        log("An Session: \(files.count) Datei(en)")
         withAnimation(Motion.size(IslandModel.spring)) { model.mode = .compact }
         // Dieselbe Weiche wie beim Öffnen – sonst wartet Lotse auf eine App, die gar nicht kommt.
         let route = model.openSessionRoute?(s) ?? .none

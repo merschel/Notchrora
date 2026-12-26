@@ -29,7 +29,7 @@ struct SpotifyDevice: Identifiable, Equatable {
 }
 
 /// Anmeldung bei Spotify (PKCE, ohne Geheimnis) und das Umschalten des Geräts über die Web-API.
-/// Die Client-ID legt die Person selbst auf developer.spotify.com an; das Token liegt im Schlüsselbund.
+/// Die Client-ID legt die Person selbst auf developer.spotify.com an; das Token liegt als Datei (`TokenFile`).
 @MainActor
 final class SpotifyConnect {
     static let shared = SpotifyConnect()
@@ -94,27 +94,30 @@ final class SpotifyConnect {
 
     private func startListener() {
         listener?.cancel()
-        guard let l = try? NWListener(using: .tcp, on: NWEndpoint.Port(rawValue: Self.port)!) else {
+        // Nur auf diesem Mac erreichbar, nicht im WLAN.
+        let parameters = NWParameters.tcp
+        parameters.requiredLocalEndpoint = .hostPort(host: "127.0.0.1", port: NWEndpoint.Port(rawValue: Self.port)!)
+        guard let l = try? NWListener(using: parameters) else {
             log("Spotify: Port \(Self.port) belegt"); return
         }
+        l.stateUpdateHandler = { if case .failed(let error) = $0 { log("Spotify: Rückmeldung nicht möglich – \(error)") } }
         let expected = state
         l.newConnectionHandler = { [weak self] conn in
             conn.start(queue: .main)
             conn.receive(minimumIncompleteLength: 1, maximumLength: 8192) { data, _, _, _ in
                 let req = data.flatMap { String(data: $0, encoding: .utf8) } ?? ""
-                let path = req.split(separator: " ").dropFirst().first.map(String.init) ?? ""
-                let q = URLComponents(string: "http://x" + path)?.queryItems ?? []
-                let code = q.first { $0.name == "code" }?.value
-                let ok = code != nil && q.first { $0.name == "state" }?.value == expected
-                let body = ok ? "Lotse ist mit Spotify verbunden. Du kannst dieses Fenster schließen."
+                let reply = SpotifyCallback.read(req, state: expected)
+                var code: String?
+                if case .code(let c) = reply { code = c }
+                let body = code != nil ? "Lotse ist mit Spotify verbunden. Du kannst dieses Fenster schließen."
                               : "Anmeldung nicht abgeschlossen. Versuch es in den Lotse-Einstellungen noch einmal."
                 let html = "<html><meta charset=utf-8><body style='font:16px -apple-system;padding:40px'>\(body)</body></html>"
                 let resp = "HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: \(html.utf8.count)\r\nConnection: close\r\n\r\n" + html
                 conn.send(content: resp.data(using: .utf8), completion: .contentProcessed { _ in conn.cancel() })
-                guard path.hasPrefix("/callback") else { return }
+                if case .ignore = reply { return }
                 Task { @MainActor [weak self] in
                     self?.listener?.cancel(); self?.listener = nil
-                    if ok, let code { await self?.exchange(code) } else { log("Spotify: Anmeldung abgebrochen") }
+                    if let code { await self?.exchange(code) } else { log("Spotify: Anmeldung abgebrochen") }
                 }
             }
         }
@@ -132,7 +135,7 @@ final class SpotifyConnect {
         if await token(form) { log("Spotify: verbunden"); await refreshDevices() }
     }
 
-    /// Holt ein Zugangs-Token; speichert ein neues Refresh-Token im Schlüsselbund.
+    /// Holt ein Zugangs-Token; speichert ein neues Refresh-Token als Datei (`TokenFile`).
     private func token(_ form: [String: String]) async -> Bool {
         var r = URLRequest(url: URL(string: "https://accounts.spotify.com/api/token")!)
         r.httpMethod = "POST"
@@ -408,6 +411,7 @@ final class SpotifyConnect {
         if case .failed = player(code: 429, Data()) {} else { bad.append("Spotify: Fehler gilt als Antwort") }
         if route("playpause", playing: true)?.path != "pause" || route("playpause", playing: false)?.path != "play"
             || route("next track", playing: true)?.method != "POST" || route("x", playing: true) != nil { bad.append("Spotify: Tasten für andere Geräte") }
+        bad += SpotifyCallback.selfTest()
         bad += TokenFile.selfTest()
         return bad
     }

@@ -36,7 +36,15 @@ enum Risk {
     /// Schreibende Aktionen externer Werkzeuge (E-Mail senden, löschen, Rechnung anlegen …).
     private static let writeVerbs = #"(?i)(^|_|-)(send|reply|forward|create|update|delete|trash|remove|write|execute|share|publish|post|pay|transfer|move|mark|cancel|upload|run|set|add|edit|change|respond|approve|merge|archive|import|generate|label|unlabel|apply|copy|duplicate|restore|stop|spawn|save|enable|disable|insert|append|clear|submit|convert|register)"#
 
+    /// Ab dieser Länge überblickt niemand den Text im kleinen Feld der Insel.
+    private static let longText = 2000
+
     static func assess(tool: String, input: [String: Any], cwd: String, detail: String) -> String {
+        let reason = rule(tool: tool, input: input, cwd: cwd, detail: detail)
+        return reason.isEmpty && detail.count > longText ? "ist sehr lang, bitte erst ganz lesen" : reason
+    }
+
+    private static func rule(tool: String, input: [String: Any], cwd: String, detail: String) -> String {
         if tool == "Bash" { return bash(detail) }
         if tool.hasPrefix("mcp__") {
             let action = tool.components(separatedBy: "__").last ?? tool
@@ -76,6 +84,13 @@ enum Risk {
         var out: [String] = []
         for c in risky where bash(c).isEmpty { out.append("NICHT ERKANNT: \(c)") }
         for c in harmless where !bash(c).isEmpty { out.append("FALSCH ERKANNT (\(bash(c))): \(c)") }
+        // Externe Werkzeuge: Was lang ist, steht ganz da und lässt sich nicht mit dem Kürzel durchwinken.
+        let long = ["query": String(repeating: "a", count: 5000) + "ENDE"]
+        let shown = ToolText.argument("mcp__x__search", long)
+        if !shown.hasSuffix("ENDE") { out.append("Freigabe: lange Angabe wird gekürzt") }
+        if assess(tool: "mcp__x__search", input: long, cwd: "", detail: shown).isEmpty { out.append("Freigabe: sehr lange Angabe gilt als harmlos") }
+        if assess(tool: "Bash", input: [:], cwd: "", detail: "echo " + shown).isEmpty { out.append("Freigabe: sehr langer Befehl gilt als harmlos") }
+        if !assess(tool: "mcp__x__search", input: ["query": "kurz"], cwd: "", detail: "query: kurz").isEmpty { out.append("Freigabe: kurze Suche gilt als riskant") }
         return out
     }
 }

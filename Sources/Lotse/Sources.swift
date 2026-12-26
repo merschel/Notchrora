@@ -66,7 +66,7 @@ final class CalendarSource {
             if enabled { picked.append(c) }
         }
         if choices != model.calendars { model.calendars = choices }
-        let summary = choices.map { "\($0.enabled ? "✓" : "–") \($0.account) / \($0.title)\($0.role == .none ? "" : " [" + $0.role.title + "]")" }.joined(separator: "; ")
+        let summary = "\(picked.count) von \(choices.count) angezeigt"
         if summary != loggedCalendars { loggedCalendars = summary; log("Kalender: \(summary)") }
         return picked
     }
@@ -226,55 +226,8 @@ final class ClaudeSource {
         let fm = FileManager.default
         try? fm.createDirectory(at: Self.events, withIntermediateDirectories: true)
         try? fm.createDirectory(at: Self.answers, withIntermediateDirectories: true)
-        write(Self.hook, """
-        #!/bin/sh
-        # Lotse: legt Claude-Code-Hook-Ereignisse fuer die Insel ab. Blockiert nie.
-        d="$HOME/Library/Application Support/Lotse/events"
-        [ -d "$d" ] || exit 0
-        pgrep -xq Lotse || exit 0
-        f="$d/$(date +%s)-$$-$RANDOM"
-        # Nur das Nötige behalten (keine Dateiinhalte/Tool-Ausgaben) und merken, wo die Session läuft.
-        /usr/bin/jq -c --arg h "$CLAUDE_CODE_HOST_SESSION_ID" --arg e "$CLAUDE_CODE_ENTRYPOINT" --arg b "$__CFBundleIdentifier" \
-            'del(.tool_response, .tool_input.content, .tool_input.new_string, .tool_input.old_string, .prompt) | (if (.last_assistant_message | type) == "string" then .last_assistant_message |= .[0:600] else . end) + {lotse_host:$h, lotse_entry:$e, lotse_bundle:$b}' \
-            > "$f.tmp" 2>/dev/null || cat > "$f.tmp" 2>/dev/null
-        mv "$f.tmp" "$f.json" 2>/dev/null
-        exit 0
-        """)
-        // Freigabe-Hook: meldet die Anfrage und wartet kurz auf die Antwort aus der Insel.
-        // Ohne Antwort endet er ohne Entscheidung – dann fragt Claude ganz normal selbst.
-        write(Self.askHook, """
-        #!/bin/sh
-        b="$HOME/Library/Application Support/Lotse"
-        [ -d "$b/events" ] || exit 0
-        pgrep -xq Lotse || exit 0
-        id="ask-$(date +%s)-$$"
-        in=$(cat)
-        tool=$(printf '%s' "$in" | /usr/bin/jq -r '.tool_name // ""' 2>/dev/null)
-        printf '%s' "$in" | /usr/bin/jq -c --arg h "$CLAUDE_CODE_HOST_SESSION_ID" --arg e "$CLAUDE_CODE_ENTRYPOINT" --arg b "$__CFBundleIdentifier" \
-            '(if ((.tool_name // "") | test("^(Edit|Write|MultiEdit|NotebookEdit)$")) then del(.tool_input.content, .tool_input.new_string, .tool_input.old_string) else . end) + {lotse_host:$h, lotse_entry:$e, lotse_bundle:$b}' \
-            > "$b/events/$id.tmp" 2>/dev/null || exit 0
-        mv "$b/events/$id.tmp" "$b/events/$id.json" 2>/dev/null || exit 0
-        # Eine Frage an dich ist keine Freigabe: nur melden, beantwortet wird sie in Claude.
-        [ "$tool" = "AskUserQuestion" ] && exit 0
-        a="$b/answers/$id"
-        finish() { rm -f "$a"; : > "$b/events/$id.end"; }
-        trap 'finish; exit 0' TERM INT HUP
-        i=0
-        while [ $i -lt 225 ]; do
-            if [ -f "$a" ]; then
-                r=$(cat "$a"); finish
-                case "$r" in
-                    allow) printf '%s' '{"hookSpecificOutput":{"hookEventName":"PermissionRequest","decision":{"behavior":"allow"}}}' ;;
-                    deny) printf '%s' '{"hookSpecificOutput":{"hookEventName":"PermissionRequest","decision":{"behavior":"deny","message":"In Lotse abgelehnt."}}}' ;;
-                esac
-                exit 0
-            fi
-            sleep 0.2
-            i=$((i+1))
-        done
-        finish
-        exit 0
-        """)
+        write(Self.hook, HookScripts.event)
+        write(Self.askHook, HookScripts.ask)
 
         // Altlasten verwerfen
         for dir in [Self.events, Self.answers] {
@@ -383,7 +336,7 @@ final class ClaudeSource {
                 if let m = info.model { s.model = m }
             } else if s.titled { s.project = model.sessions.first { $0.id == sid }?.project ?? s.project }
             s.titled = s.project != project
-            if refresh { log("Claude-Session „\(s.project)“ · \(s.model.isEmpty ? "Modell unbekannt" : s.model) · \(s.host.isEmpty ? "ohne App-Kennung" : "mit App-Kennung")") }
+            if refresh { log("Claude-Session \(sid.prefix(8)) · \(s.model.isEmpty ? "Modell unbekannt" : s.model) · \(s.host.isEmpty ? "ohne App-Kennung" : "mit App-Kennung")") }
             s.updated = Date()
             change?(&s)
             if let i = model.sessions.firstIndex(where: { $0.id == sid }), !front {
@@ -424,13 +377,13 @@ final class ClaudeSource {
         case "PostToolUse", "PostToolUseFailure":
             // Nur die Freigabe abräumen, die zu genau diesem Werkzeugaufruf gehört – ein zweiter Agent
             // derselben Session darf eine noch offene Anfrage nicht mit wegnehmen.
-            let done = Self.argument(tool, input)
+            let done = ToolText.argument(tool, input)
             model.asks.removeAll { $0.sessionID == sid && $0.tool == tool && $0.detail == done }
             if !model.asks.contains(where: { $0.sessionID == sid }),
                model.sessions.first(where: { $0.id == sid })?.status == .waiting { update(.working, message: "") }
         case "PermissionRequest":
             var ask = PermissionAsk(id: file, sessionID: sid, project: project, tool: tool,
-                                    detail: Self.argument(tool, input))
+                                    detail: ToolText.argument(tool, input))
             // Nur bei Befehlen und Agenten ist „description" Claudes eigene Erklärung – bei anderen Werkzeugen ein Parameter.
             if ["Bash", "Task", "Agent"].contains(tool) {
                 ask.summary = (input["description"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
@@ -495,7 +448,7 @@ final class ClaudeSource {
                     s.detail = own.map { "Im Hintergrund: \($0)" } ?? ""
                     s.planStep = ""
                 }
-                log("Claude-Session wartet auf Hintergrundarbeit\(own.map { ": " + $0 } ?? "")")
+                log("Claude-Session \(sid.prefix(8)) wartet auf Hintergrundarbeit")
                 break
             }
             let took = max(1, Int(Date().timeIntervalSince(started)))
@@ -655,34 +608,9 @@ final class ClaudeSource {
         return (done, items.count, items.first { $0.status == "in_progress" }?.text ?? "")
     }
 
-    /// Was genau freigegeben wird – vollständig, damit vor dem Erlauben nichts verborgen bleibt.
-    static func argument(_ tool: String, _ input: [String: Any]) -> String {
-        func path(_ key: String) -> String {
-            (input[key] as? String ?? "").replacingOccurrences(of: NSHomeDirectory(), with: "~")
-        }
-        switch tool {
-        case "Bash": return (input["command"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-        case "Edit", "Write", "MultiEdit", "Read": return path("file_path")
-        case "NotebookEdit": return path("notebook_path")
-        case "Grep", "Glob": return input["pattern"] as? String ?? ""
-        case "WebFetch": return input["url"] as? String ?? ""
-        case "WebSearch": return input["query"] as? String ?? ""
-        case "Task", "Agent": return input["description"] as? String ?? ""
-        default:
-            // Unbekannte und externe Werkzeuge: alle Parameter als „Name: Wert"-Zeilen.
-            return input.keys.sorted().map { key -> String in
-                let v = input[key]!
-                var s = v as? String ?? ((try? JSONSerialization.data(withJSONObject: v, options: [.fragmentsAllowed, .sortedKeys]))
-                    .flatMap { String(data: $0, encoding: .utf8) } ?? "\(v)")
-                if s.count > 240 { s = String(s.prefix(239)) + "…" }
-                return "\(key): \(s)"
-            }.joined(separator: "\n")
-        }
-    }
-
     /// Kurzform fürs Statusfeld: nur der Dateiname bzw. die Adresse ohne Pfad.
     private static func brief(_ tool: String, _ input: [String: Any]) -> String {
-        let full = argument(tool, input)
+        let full = ToolText.argument(tool, input)
         switch tool {
         case "Edit", "Write", "MultiEdit", "Read", "NotebookEdit": return URL(fileURLWithPath: full).lastPathComponent
         case "WebFetch": return URL(string: full)?.host ?? full
@@ -698,7 +626,7 @@ final class ClaudeSource {
             // Claude liefert zu jedem Befehl eine Kurzbeschreibung in Klartext – die ist lesbarer als der Befehl.
             let said = (input["description"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
             if !said.isEmpty { return said }
-            var cmd = shorten(argument(tool, input).components(separatedBy: "\n").first ?? "")
+            var cmd = shorten(ToolText.argument(tool, input).components(separatedBy: "\n").first ?? "")
             if cmd.count > 70 { cmd = String(cmd.prefix(69)) + "…" }
             return cmd.isEmpty ? "führt einen Befehl aus" : "führt aus: \(cmd)"
         case "Edit", "MultiEdit", "NotebookEdit": return "bearbeitet \(arg)"
@@ -741,7 +669,7 @@ final class ClaudeSource {
             model.sessions[i].detail = ""; model.sessions[i].planStep = ""
             model.sessions[i].doneAt = s.updated; model.sessions[i].startedAt = nil
             model.sessions[i].updated = now      // noch eine Viertelstunde als „fertig“ sichtbar
-            log("Claude-Session „\(s.project)“ still seit \(Int(now.timeIntervalSince(s.updated) / 60)) Min – gilt als fertig")
+            log("Claude-Session \(s.id.prefix(8)) still seit \(Int(now.timeIntervalSince(s.updated) / 60)) Min – gilt als fertig")
         }
         model.sessions.removeAll {
             now.timeIntervalSince($0.updated) > ($0.status == .done ? 15 * 60 : 45 * 60)

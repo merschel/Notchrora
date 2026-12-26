@@ -36,7 +36,7 @@ final class Stage {
         Self.active = true
         Self.lip = false
         Self.windows.forEach { $0(m) }
-        // Nur echte Ereignisse, die Dennie sehen will, beenden die Bühne – nicht jede Änderung einer Session.
+        // Nur echte Ereignisse, die man sehen will, beenden die Bühne – nicht jede Änderung einer Session.
         real.$asks.dropFirst().filter { !$0.isEmpty }.sink { _ in interrupted("echte Freigabe") }.store(in: &bag)
         real.$mode.dropFirst().filter { $0 != .compact }.sink { _ in interrupted("echter Hinweis") }.store(in: &bag)
         let count = real.notices.count

@@ -102,7 +102,7 @@ final class CallRecorder: NSObject, SCStreamOutput, SCStreamDelegate {
             }
             try await s.startCapture()
             stream = s
-            log("Mitschnitt gestartet (Mikrofon \(micInput != nil ? "an" : "aus")): \(name)")
+            log("Mitschnitt gestartet (Mikrofon \(micInput != nil ? "an" : "aus"))")
             set(.recording(since: Date()))
         } catch {
             log("Mitschnitt: Start fehlgeschlagen – \(error)")
@@ -152,13 +152,13 @@ final class CallRecorder: NSObject, SCStreamOutput, SCStreamDelegate {
         do {
             try await Self.mixdown(from: rawURL, to: out)
             try? FileManager.default.removeItem(at: rawURL)
-            log("Mitschnitt gespeichert: \(out.lastPathComponent)")
+            log("Mitschnitt gespeichert")
             set(.done(out))
         } catch {
             // Abmischen misslungen: die Rohdatei mit zwei Spuren behalten, damit nichts verloren geht.
             let keep = out.deletingPathExtension().appendingPathExtension("mov")
             try? FileManager.default.moveItem(at: rawURL, to: keep)
-            log("Mitschnitt: Abmischen fehlgeschlagen – \(error); Rohdatei behalten")
+            log("Mitschnitt: Abmischen fehlgeschlagen (\((error as NSError).domain) \((error as NSError).code)); Rohdatei behalten")
             set(FileManager.default.fileExists(atPath: keep.path) ? .done(keep) : .failed(Self.text(error)))
         }
     }

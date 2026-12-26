@@ -95,10 +95,10 @@ final class TranscriptBridge {
                     DispatchQueue.main.async { self.model.transcript = .working(step) }
                 }
                 let file = try Transcriber.write(text, for: audio)
-                log("Transkript geschrieben: \(file.lastPathComponent) (\(text.count) Zeichen)")
+                log("Transkript geschrieben (\(text.count) Zeichen)")
                 await MainActor.run { self.model.transcript = .ready(file) }
             } catch {
-                log("Transkript fehlgeschlagen – \(error)")
+                log("Transkript fehlgeschlagen (\((error as NSError).domain) \((error as NSError).code))")
                 let why = error.localizedDescription
                 await MainActor.run { self.model.transcript = .failed(why.count > 90 ? String(why.prefix(90)) + "…" : why) }
             }

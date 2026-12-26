@@ -654,7 +654,7 @@ final class IslandModel: ObservableObject {
         // „Termin beginnt gleich" kommt auch beim Bildschirmteilen durch – dann ohne Titel.
         let meetingNow = notice.kind == .calendar && notice.sound
         let urgent = meetingNow || (notice.small && notice.kind == .info) || (notice.sessionID != nil && asks.contains { $0.sessionID == notice.sessionID })
-        if notice.kind == .calendar { log("Termin-Erinnerung: \(discreet ? "(Titel verborgen)" : notice.title) – \(notice.body)\(silent && !urgent ? " · stumm (Bildschirm wird geteilt)" : mode == .expanded ? " · Insel offen, folgt beim Zuklappen" : "")") }
+        if notice.kind == .calendar { log("Termin-Erinnerung\(silent && !urgent ? " · stumm (Bildschirm wird geteilt)" : mode == .expanded ? " · Insel offen, folgt beim Zuklappen" : "")") }
         if notice.sound, UserDefaults.standard.object(forKey: "calendarSound") as? Bool ?? true, !inCall { Self.playMeetingSound() }
         if silent, !urgent {
             if notice.kind != .system, mode != .expanded { unread += 1 }
@@ -890,7 +890,7 @@ final class IslandModel: ObservableObject {
 
     func open(_ notice: Notice) {
         if let sid = notice.sessionID, let s = sessions.first(where: { $0.id == sid }) { openSession?(s) }
-        else if let url = notice.url { log("Öffne \(url.scheme ?? "")://\(url.host ?? "")\(url.path.prefix(24))…"); NSWorkspace.shared.open(url) }
+        else if let url = notice.url { log("Öffne \(url.scheme ?? "")://\(url.host ?? "")"); NSWorkspace.shared.open(url) }
         // Eine Termin-Erinnerung ohne Beitritts-Link wird nur weggeklickt – die Kalender-App bleibt zu.
         else if notice.kind == .calendar {}
         else if let id = notice.appID { log("Öffne App \(id) (Mitteilung ohne Ziel)"); Apps.activate(id) }
@@ -1030,15 +1030,5 @@ enum Fmt {
     static func clock(_ seconds: TimeInterval) -> String {
         let s = Int(seconds.rounded(.up))
         return String(format: "%02d:%02d", s / 60, s % 60)
-    }
-}
-
-func log(_ s: String) {
-    let line = "\(Date()) \(s)\n"
-    let url = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Logs/Lotse.log")
-    if let h = try? FileHandle(forWritingTo: url) {
-        h.seekToEndOfFile(); h.write(line.data(using: .utf8)!); try? h.close()
-    } else {
-        try? line.write(to: url, atomically: true, encoding: .utf8)
     }
 }
