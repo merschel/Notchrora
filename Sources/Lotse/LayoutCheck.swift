@@ -23,7 +23,7 @@ import SwiftUI
         // Wo nicht gezeichnet werden kann (Systemglas, Musik-Menü): die Radien müssen konzentrisch sein.
         if Raster.islandRadius != Raster.cardRadius + Raster.edge { out.append("Abstände: Inselecken nicht konzentrisch zu den Karten") }
         if LipSpot.menuRadius != LipSpot.itemRadius + LipSpot.menuPad { out.append("Abstände: Musik-Menü nicht konzentrisch") }
-        if DockSpot.radius(height: 70) - DockShelfLayout.padding != DockShelfLayout.tileRadius {
+        if DockSpot.radius(height: 70) - DockShelfLayout.padding(70) != DockShelfLayout.tileRadius(70) {
             out.append("Abstände: Ablage-Kacheln nicht konzentrisch zum Dock-Glas")
         }
         return out
@@ -329,7 +329,8 @@ import SwiftUI
         ("setup", ["oben", "unten", "links", "rechts", "Ecke unten rechts"]), ("setup-one", ["oben", "unten", "links", "rechts", "Ecke unten rechts"]),
         ("hint-calendar", ["oben", "unten", "links", "rechts"]),
         ("leave-ask", ["oben", "unten", "links", "rechts", "Ecke unten rechts"]), ("drop", ["oben", "unten", "links", "rechts", "Ecke unten rechts"]),
-        ("drop-session", ["oben", "unten", "links", "rechts", "Ecke unten links"]), ("to-claude", ["oben", "unten", "links", "rechts", "Ecke unten links", "Ecke unten rechts"]),
+        ("drop-session", ["oben", "unten", "links", "rechts", "Ecke unten links"]),
+        ("drop-session-three", ["oben", "unten", "links", "rechts", "Ecke unten rechts"]), ("to-claude", ["oben", "unten", "links", "rechts", "Ecke unten links", "Ecke unten rechts"]),
         ("multi", ["oben", "unten", "links", "rechts"]), ("work", ["oben", "unten", "links", "rechts"]),
         ("week", ["oben", "unten", "links", "rechts"]), ("mix", ["oben", "unten", "links", "rechts"]),
         ("stow", ["oben", "unten", "links", "rechts"]), ("home-ask", ["oben", "unten", "links", "rechts"]),

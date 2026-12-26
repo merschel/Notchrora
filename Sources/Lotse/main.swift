@@ -583,7 +583,7 @@ enum Demo {
             if mode == "dock-shelf" { m.shelf = ["/Applications/Safari.app", "/System/Library/Desktop Pictures/Solid Colors/Teal.png", "/etc/hosts",
                        "/Library/Fonts/Arial Unicode.ttf", "/System/Applications/Calendar.app", "/System/Applications/Notes.app",
                        "/System/Applications/Maps.app"].map { ShelfItem(url: URL(fileURLWithPath: $0), added: Date()) } } else { m.shelf = [] }
-            let r = ImageRenderer(content: DockShelfView(model: m).frame(width: DockShelfLayout.width(count: m.shelf.count), height: Demo.dockHeight).padding(24)
+            let r = ImageRenderer(content: DockShelfView(model: m).frame(width: DockShelfLayout.width(count: m.shelf.count, height: Demo.dockHeight), height: Demo.dockHeight).padding(24)
                 .background(dockBackdrop))
             r.scale = dockScale
             if let img = r.nsImage, let tiff = img.tiffRepresentation,
@@ -963,8 +963,9 @@ enum Demo {
             m.peekNotice = Notice(kind: .info, appID: nil, appName: "", title: "AirPods Pro", body: "Verbunden", card: "headphones")
             m.mode = .peek
         case "drop": m.mode = .drop
-        case "drop-session":
+        case "drop-session", "drop-session-three":
             for i in m.sessions.indices { m.sessions[i].host = "local_x" }
+            if mode == "drop-session-three" { m.sessions[1].status = .waiting }     // sonst fertig: so stehen drei Zeilen da
             var e = ClaudeSession(id: "e", project: "Angebot", status: .waiting, message: "", updated: now.addingTimeInterval(-95))
             e.host = "local_y"
             m.sessions.insert(e, at: 1)

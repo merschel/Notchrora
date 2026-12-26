@@ -7,17 +7,30 @@ import SwiftUI
 /// Glasfeld links neben dem Dock mit den zuletzt geparkten Dateien. Nur sichtbar, wenn etwas in der Ablage liegt
 /// oder gerade eine Datei gezogen wird. Es ist dieselbe Ablage wie im Reiter oben.
 enum DockShelfLayout {
-    static let tile: CGFloat = 44
     static let spacing: CGFloat = 6
-    static let padding: CGFloat = 13      // = (70 − tile) / 2: seitlich wie oben und unten
-    static let tileRadius: CGFloat = 9    // = Glasradius 22 − padding: Kachelecken konzentrisch zum Glas
+    /// Maße zur Dock-Höhe `h`, bei 70 pt: Rand 13, Kachel 44, Radius 9.
+    /// Rand seitlich wie oben und unten.
+    static func padding(_ h: CGFloat) -> CGFloat { (h * 13 / 70).rounded() }
+    static func tile(_ h: CGFloat) -> CGFloat { max(0, h - 2 * padding(h)) }
+    /// Glasradius − Rand: Kachelecken konzentrisch zum Glas.
+    static func tileRadius(_ h: CGFloat) -> CGFloat { max(0, DockSpot.radius(height: h) - padding(h)) }
     static let shown = 5
     static let moreWidth: CGFloat = 24     // „+N“ (bis „+99“ bei 12 pt)
 
-    static func selfTest() -> [String] {
+    @MainActor static func selfTest() -> [String] {
+        var out: [String] = []
+        if padding(70) != 13 || tile(70) != 44 || tileRadius(70) != 9 {
+            out.append("Ablage am Dock: bei 70 pt Rand \(padding(70)), Kachel \(tile(70)), Radius \(tileRadius(70)) statt 13, 44, 9")
+        }
+        for h in DockCheck.heights {
+            if 2 * padding(h) + tile(h) != h { out.append("Ablage am Dock (\(Int(h)) pt): Rand und Kachel ergeben nicht die Höhe") }
+            if tile(h) < 20 { out.append("Ablage am Dock (\(Int(h)) pt): Kachel nur \(tile(h)) pt") }
+            if tileRadius(h) < 3 { out.append("Ablage am Dock (\(Int(h)) pt): Kachelradius nur \(tileRadius(h)) pt") }
+            if width(count: 3, height: h) != 2 * padding(h) + 3 * tile(h) + 2 * spacing { out.append("Ablage am Dock (\(Int(h)) pt): Breite für 3 Kacheln stimmt nicht") }
+        }
         let url = URL(fileURLWithPath: "/System/Library/Desktop Pictures/Solid Colors/Teal.png")
-        guard FileManager.default.fileExists(atPath: url.path) else { return [] }
-        return picture(url) === picture(url) ? [] : ["Ablage am Dock: Vorschau wird jedes Mal neu gelesen"]
+        if FileManager.default.fileExists(atPath: url.path), picture(url) !== picture(url) { out.append("Ablage am Dock: Vorschau wird jedes Mal neu gelesen") }
+        return out
     }
 
     /// Vorschau oder Symbol, einmal gelesen und gemerkt: Das Feld steht oft stundenlang da und wird ständig neu gezeichnet.
@@ -29,11 +42,11 @@ enum DockShelfLayout {
         return img
     }
 
-    static func width(count: Int) -> CGFloat {
+    static func width(count: Int, height h: CGFloat) -> CGFloat {
         guard count > 0 else { return 170 }
         let n = CGFloat(min(count, shown))
         let more: CGFloat = count > shown ? spacing + moreWidth : 0
-        return padding * 2 + n * tile + (n - 1) * spacing + more
+        return padding(h) * 2 + n * tile(h) + (n - 1) * spacing + more
     }
 }
 
@@ -42,8 +55,12 @@ struct DockShelfView: View {
     @State private var hovered: String?
 
     var body: some View {
+        GeometryReader { g in content(height: g.size.height) }
+    }
+
+    private func content(height h: CGFloat) -> some View {
         let items = Array(model.shelf.prefix(DockShelfLayout.shown))
-        HStack(spacing: DockShelfLayout.spacing) {
+        return HStack(spacing: DockShelfLayout.spacing) {
             if items.isEmpty {
                 HStack(spacing: 8) {
                     Image(systemName: "tray.and.arrow.down.fill").font(.system(size: 13, weight: .semibold)).foregroundStyle(Theme.accent)
@@ -51,14 +68,14 @@ struct DockShelfView: View {
                 }
                 .frame(maxWidth: .infinity)
             } else {
-                ForEach(items) { tile($0) }
+                ForEach(items) { tile($0, size: DockShelfLayout.tile(h), radius: DockShelfLayout.tileRadius(h)) }
                 if model.shelf.count > DockShelfLayout.shown {
                     Text("+\(model.shelf.count - DockShelfLayout.shown)").font(Theme.font(TypeScale.small, .medium)).monospacedDigit()
                         .foregroundStyle(DockInk.secondary).frame(width: DockShelfLayout.moreWidth, alignment: .trailing)   // bündig am Rand
                 }
             }
         }
-        .padding(.horizontal, DockShelfLayout.padding)
+        .padding(.horizontal, DockShelfLayout.padding(h))
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .modifier(LandedOverlay(model: model, place: .shelf, dock: true))
         .modifier(DockGlass())
@@ -69,33 +86,33 @@ struct DockShelfView: View {
         .animation(.easeOut(duration: 0.2), value: model.filesDragging)
     }
 
-    private func tile(_ item: ShelfItem) -> some View {
+    private func tile(_ item: ShelfItem, size: CGFloat, radius: CGFloat) -> some View {
         let on = hovered == item.id
         return ZStack {
             Group {
                 if Stow.isImage(item.url) {
                     Image(nsImage: DockShelfLayout.picture(item.url)).resizable().aspectRatio(contentMode: .fill)
-                        .frame(width: DockShelfLayout.tile, height: DockShelfLayout.tile)
-                        .clipShape(RoundedRectangle(cornerRadius: DockShelfLayout.tileRadius, style: .continuous))
+                        .frame(width: size, height: size)
+                        .clipShape(RoundedRectangle(cornerRadius: radius, style: .continuous))
                 } else {
                     Image(nsImage: DockShelfLayout.picture(item.url)).resizable()
-                        .frame(width: DockShelfLayout.tile - 4, height: DockShelfLayout.tile - 4)
+                        .frame(width: size - 4, height: size - 4)
                 }
             }
-            .frame(width: DockShelfLayout.tile, height: DockShelfLayout.tile)
+            .frame(width: size, height: size)
             .scaleEffect(on ? 1.06 : 1)
             if on {
                 badge("xmark", "\(item.url.lastPathComponent) aus der Ablage nehmen") {
                     withAnimation(Motion.content) { model.shelf.removeAll { $0.id == item.id } }
                 }
-                .offset(x: DockShelfLayout.tile / 2 - 3, y: -DockShelfLayout.tile / 2 + 3)
+                .offset(x: size / 2 - 3, y: -size / 2 + 3)
                 badge("sparkle", "\(item.url.lastPathComponent) an Claude geben") {
                     withAnimation(Motion.size(IslandModel.spring)) { model.claudeFiles = [item.url]; model.tab = .stow; model.mode = .expanded }
                 }
-                .offset(x: DockShelfLayout.tile / 2 - 3, y: DockShelfLayout.tile / 2 - 3)
+                .offset(x: size / 2 - 3, y: size / 2 - 3)
             }
         }
-        .frame(width: DockShelfLayout.tile, height: DockShelfLayout.tile)
+        .frame(width: size, height: size)
         .contentShape(Rectangle())
         .onHover { h in withAnimation(.easeOut(duration: 0.15)) { hovered = h ? item.id : (hovered == item.id ? nil : hovered) } }
         // Herausziehen in jede App; ein Doppelklick öffnet die Datei.
@@ -196,7 +213,7 @@ final class DockShelfWindow {
         var covers = false
         let at = active ? DockSpot.current() : nil
         if let (d, screen, drop) = at {
-            let w = DockShelfLayout.width(count: model.shelf.count)
+            let w = DockShelfLayout.width(count: model.shelf.count, height: d.height)
             // Steht links schon der Termin, setzt sich die Ablage außen daneben. Reicht der Platz nicht,
             // liegt sie solange an seiner Stelle.
             if let ev = DockEventWindow.current,

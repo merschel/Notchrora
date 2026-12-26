@@ -352,6 +352,7 @@ struct GlassFill<S: InsettableShape>: View {
 }
 
 struct CapsuleStyle: ButtonStyle {
+    static let compactHeight: CGFloat = 26
     var primary = false
     var compact = false
     var fill = false
@@ -363,7 +364,7 @@ struct CapsuleStyle: ButtonStyle {
             .font(Theme.font(TypeScale.small, primary ? .medium : .regular))
             .foregroundStyle(primary ? (gold ? Theme.onGold : Theme.onIce) : Color.white)
             .padding(.horizontal, compact ? 14 : 17)
-            .frame(height: compact ? 26 : 30)
+            .frame(height: compact ? Self.compactHeight : 30)
             .frame(maxWidth: fill ? .infinity : nil)
             .background(GlassFill(shape: Capsule(), primary: primary, gold: gold))
             .modifier(HoverGlow())
@@ -563,7 +564,7 @@ struct IslandView: View {
     private var radius: CGFloat {
         switch model.mode {
         case .compact: return 11
-        case .peek: return model.peekNotice?.small == true ? 13 : 10 + Raster.edge   // Knöpfe (Kapsel, Radius 10) in den Ecken: konzentrisch
+        case .peek: return model.peekNotice?.small == true ? 13 : CapsuleStyle.compactHeight / 2 + Raster.edge   // Knöpfe (Kapsel, Radius 13) in den Ecken: konzentrisch
         case .drop, .expanded: return Raster.islandRadius      // Karten in den Ecken: konzentrisch
 
         }
@@ -1839,7 +1840,7 @@ struct DropTargets: View {
             }
         }
         .padding(.horizontal, 12).frame(height: 38)
-        .background(RoundedRectangle(cornerRadius: 11, style: .continuous).fill(on ? Theme.ice : Theme.raised))
+        .background(RoundedRectangle(cornerRadius: Raster.cardRadius, style: .continuous).fill(on ? Theme.ice : Theme.raised))
         .background(GeometryReader { g in
             Color.clear.onAppear { model.dropFrames[s.id] = g.frame(in: .global) }
                 .onChange(of: g.frame(in: .global)) { _, f in model.dropFrames[s.id] = f }
