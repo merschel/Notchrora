@@ -949,21 +949,27 @@ struct TopRow: View {
                     }
                     .frame(maxWidth: .infinity, alignment: .trailing).clipped()
                 } else {
-                if model.mode == .expanded { tabs } else { lead }
-                if alone {
-                    EmptyView()
-                } else if model.mode == .compact {
-                    // Nur wenn rechts etwas steht: Auch ein leerer Platzhalter hielte 8 pt Abstand, die dem Text fehlen.
-                    // Zugeklappt ohne Notch: Die Laufzeit rückt bis auf denselben Abstand an den Text heran,
-                    // den auch das Leuchtfeuer zum Text hat. Der Text darf sich zuerst ausbreiten.
-                    if Self.hasTrail(model) { trail.fixedSize()
-                        .background(GeometryReader { g in Color.clear.preference(key: TrailWidthKey.self, value: g.size.width) })
-                        .onPreferenceChange(TrailWidthKey.self) { w in
-                            if w > 0, abs(w - model.trailWidth) > 0.5 { DispatchQueue.main.async { model.trailWidth = w } }
+                if model.mode == .compact {
+                    // Ring, Text und Laufzeit wandern als ein Stück: Neues kommt gleich im richtigen Abstand herein, statt an seinem Ziel zu
+                    // warten, wo der Ring noch darüberliefe.
+                    HStack(spacing: 8) {
+                        lead
+                        // Nur wenn rechts etwas steht: Auch ein leerer Platzhalter hielte 8 pt Abstand, die dem Text fehlen.
+                        if !alone, Self.hasTrail(model) {
+                            // Zugeklappt ohne Notch: Die Laufzeit rückt bis auf denselben Abstand an den Text heran,
+                            // den auch das Leuchtfeuer zum Text hat. Der Text darf sich zuerst ausbreiten.
+                            trail.fixedSize()
+                                .background(GeometryReader { g in Color.clear.preference(key: TrailWidthKey.self, value: g.size.width) })
+                                .onPreferenceChange(TrailWidthKey.self) { w in
+                                    if w > 0, abs(w - model.trailWidth) > 0.5 { DispatchQueue.main.async { model.trailWidth = w } }
+                                }
+                                .frame(maxWidth: .infinity, alignment: .trailing)
+                                .transition(Motion.follow)
                         }
-                        .frame(maxWidth: .infinity, alignment: .trailing)
-                        .transition(Motion.follow) }
+                    }
+                    .geometryGroup()
                 } else {
+                    if model.mode == .expanded { tabs } else { lead }
                     Spacer(minLength: 10)
                     trail
                 }
