@@ -1162,6 +1162,24 @@ struct TextFit: View {
     }
 }
 
+/// Eine Zeile, die nie gekürzt werden darf. Im Selbsttest meldet sie, wie viel Platz sie bekommt und wie viel sie braucht;
+/// die Schrift kommt von außen (`.font`), damit beide Maße dieselbe nehmen.
+struct FitLine: View {
+    var text: String
+    init(_ text: String) { self.text = text }
+    @MainActor static var probe: ((_ text: String, _ got: CGFloat, _ need: CGFloat) -> Void)?
+    var body: some View {
+        Text(text).lineLimit(1).background {
+            if let probe = Self.probe {
+                GeometryReader { got in
+                    Text(text).fixedSize().hidden()
+                        .background(GeometryReader { need in let _ = probe(text, got.size.width, need.size.width); Color.clear })
+                }
+            }
+        }
+    }
+}
+
 /// Laufschrift in einem Flügel neben der Aussparung: Ändert sich der Text, läuft er einmal durch
 /// (Anfang kurz stehen lassen, dann bis zum Ende schieben), danach steht wieder der Ruhe-Inhalt (`rest`):
 /// links das Kurzwort, rechts Laufzeit oder Zähler. Zwischen zwei Läufen liegen mindestens 12 Sekunden Ruhe –
@@ -2137,14 +2155,14 @@ struct StripDate: View {
                                 // 3 pt Abstand: So passt die Kachel mit Knopf genau in die 92 pt der Reihe (mit 4 ragte sie 1 pt heraus).
                                 .buttonStyle(CapsuleStyle(primary: e.start.timeIntervalSince(model.now) < 5 * 60, compact: true)).padding(.top, 3)
                         }
-                    } else if let gap = model.calendarGap {
+                    } else if let gap = model.calendarGap, !model.gapsDone.contains(gap) {
                         HStack(spacing: 8) {
-                            Text("Kalender fehlt").font(Theme.font(TypeScale.body, .semibold)).foregroundStyle(Theme.text)
+                            FitLine("Kalender fehlt").font(Theme.font(TypeScale.body, .semibold)).foregroundStyle(Theme.text)
                             Dot()
                         }
-                        Text(gap.short).font(Theme.font(TypeScale.small)).foregroundStyle(Theme.muted).lineLimit(1)
+                        FitLine(gap.short).font(Theme.font(TypeScale.small)).foregroundStyle(Theme.muted)
                     } else {
-                        Text(model.calendarDenied ? "Kein Kalenderzugriff" : "Nichts geplant").font(Theme.font(TypeScale.small)).foregroundStyle(Theme.muted)
+                        Text(model.calendarDenied && model.calendarGap == nil ? "Kein Kalenderzugriff" : "Nichts geplant").font(Theme.font(TypeScale.small)).foregroundStyle(Theme.muted)
                     }
                 }
                 Spacer(minLength: 0)

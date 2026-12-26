@@ -17,6 +17,7 @@ import SwiftUI
         }
         out += probeTest()
         out += textTest()
+        out += setupTest()
         // Wo nicht gezeichnet werden kann (Systemglas, Musik-Menü): die Radien müssen konzentrisch sein.
         if Raster.islandRadius != Raster.cardRadius + Raster.edge { out.append("Abstände: Inselecken nicht konzentrisch zu den Karten") }
         if LipSpot.menuRadius != LipSpot.itemRadius + LipSpot.menuPad { out.append("Abstände: Musik-Menü nicht konzentrisch") }
@@ -92,6 +93,63 @@ import SwiftUI
             out.append("Text \(notch ? "mit" : "ohne") Notch: nur \(measured[notch, default: 0]) Texte gemessen")
         }
         if CommandLine.arguments.contains("--text-report") { print("Texte gemessen: ohne Notch \(measured[false]!), mit Notch \(measured[true]!)") }
+        return out
+    }
+
+    /// Karte und Sprechblase der Einrichtung: keine Zeile gekürzt, und das Claude-Limit färbt den Ring der Karte nicht.
+    static func setupTest() -> [String] {
+        var out: [String] = [], lines = 0, seen = Set<String>()
+        func fits(_ name: String, _ draw: () -> Void) -> Bool {
+            var short: [String: (CGFloat, CGFloat)] = [:]
+            seen = []
+            FitLine.probe = { lines += 1; seen.insert($0); if $1 < $2 - 0.5 { short[$0] = ($1, $2) } }
+            draw()
+            FitLine.probe = nil
+            for (text, w) in short where !name.isEmpty { out.append("Text \(name) gekürzt: „\(text)“ hat \(Int(w.0)) statt \(Int(ceil(w.1))) pt") }
+            return short.isEmpty
+        }
+        // Gegenprobe: Eine zu lange Zeile muss auffallen, sonst misst der Test nichts.
+        if fits("", { _ = ImageRenderer(content: FitLine("Diese Zeile ist zu lang").frame(width: 40)).cgImage }) { out.append("Text Einrichtung: Gegenprobe schlägt nicht an") }
+        for notch in [false, true] {
+            for relearn in [false, true] {
+                for g in SetupGap.allCases {
+                    for done in [false, true] {
+                        let (m, _) = Demo.build(mode: "hint-\(g.rawValue)", notch: notch)
+                        m.setupRelearn = relearn; m.gapsDone = done ? [g] : []
+                        _ = fits("Sprechblase \(g.rawValue)\(done ? ", erledigt" : "")\(relearn ? ", neue Signatur" : "") \(notch ? "mit" : "ohne") Notch") { _ = render(m) }
+                        // Datums-Kachel und Sprechblase dürfen sich nicht widersprechen: „fehlt“ steht da genau so lange, wie etwas fehlt.
+                        if g.isCalendar, seen.contains("Kalender fehlt") == done { out.append("Datums-Kachel \(g.rawValue)\(done ? ", erledigt" : ""): „Kalender fehlt“ steht \(done ? "noch" : "nicht") da") }
+                    }
+                }
+            }
+            for g in SetupGap.allCases {
+                for done in [false, true] {
+                    let (m, _) = Demo.build(mode: "setup", notch: notch)
+                    m.gaps = [g]; m.gapsDone = done ? [g] : []
+                    _ = fits("Karte mit \(g.rawValue)\(done ? ", erledigt" : "") \(notch ? "mit" : "ohne") Notch") { _ = render(m) }
+                    if seen.contains(g.solved) != done { out.append("Karte \(g.rawValue): „\(g.solved)“ \(done ? "fehlt neben dem Haken" : "steht da, obwohl der Punkt offen ist")") }
+                }
+            }
+            for kind in SetupGap.allCases where kind.isCalendar {
+                let (m, _) = Demo.build(mode: "setup", notch: notch)
+                m.gaps = [.accessibility, kind, .notices, .hooks]
+                _ = fits("Karte mit \(kind.rawValue) \(notch ? "mit" : "ohne") Notch") { _ = render(m) }
+                m.gaps = [kind, .hooks]
+                _ = fits("Karte mit \(kind.rawValue) und Claude \(notch ? "mit" : "ohne") Notch") { _ = render(m) }
+            }
+        }
+        if lines < 200 { out.append("Text Einrichtung: nur \(lines) Zeilen gemessen") }
+
+        // Unter der Kopfzeile (dort darf der kleine Ring warnen) sieht die Karte bei 10 und bei 97 % gleich aus.
+        let cards = [10.0, 97.0].map { p -> Pixels? in
+            let (m, _) = Demo.build(mode: "setup", notch: true)
+            for i in m.limits.indices where m.limits[i].label == "5 Stunden" { m.limits[i].percent = p }
+            return render(m).flatMap(Pixels.init)
+        }
+        if let a = cards[0], let b = cards[1], a.w == b.w {
+            let from = 60 * a.w * 4
+            if a.data[from...] != b.data[from...] { out.append("Karte der Einrichtung: Das Claude-Limit färbt den Ring") }
+        } else { out.append("Karte der Einrichtung: kein Bild") }
         return out
     }
 

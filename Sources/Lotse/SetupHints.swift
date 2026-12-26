@@ -75,7 +75,7 @@ enum SetupGap: String, CaseIterable, Identifiable {
         }
     }
     func todo(relearn: Bool) -> String {
-        if relearn, isGrant { return "macOS erkennt Lotse nach dem Update nicht. Schalter bei Lotse einmal aus und wieder an." }
+        if relearn, isGrant { return "Nach dem Update nötig: Schalter bei Lotse aus und wieder an." }
         switch self {
         case .accessibility: return "Ohne sie erscheint nichts am Dock, und Fenster rasten nicht ein."
         case .calendar: return "macOS fragt gleich nach: „Vollzugriff“ wählen."
@@ -289,9 +289,10 @@ struct SetupCardView: View {
     var body: some View {
         let list = Array(model.cardGaps.prefix(Self.limit)), more = model.cardGaps.count - list.count
         HStack(alignment: .top, spacing: 23) {
-            LensRing(state: .idle).padding(.top, 3.5)
+            // Ohne Korona: Gelb am Ring hieße hier „Claude braucht dich“, und die Karte hat mit dem Limit nichts zu tun.
+            LensRing(state: .idle).environment(\.sea, 0).padding(.top, 3.5)
             VStack(alignment: .leading, spacing: 8) {
-                Text(heading).font(Theme.font(TypeScale.body, .semibold)).foregroundStyle(Theme.text)
+                FitLine(heading).font(Theme.font(TypeScale.body, .semibold)).foregroundStyle(Theme.text).contentTransition(.opacity)
                 VStack(spacing: 0) {
                     ForEach(Array(list.enumerated()), id: \.element) { i, g in
                         if i > 0 { Rectangle().fill(Theme.line).frame(height: 1).padding(.leading, 28).padding(.vertical, 8) }
@@ -299,7 +300,7 @@ struct SetupCardView: View {
                     }
                 }
                 HStack(spacing: 8) {
-                    Text(more > 0 ? "\(more) weiterer Punkt in den Einstellungen" : "Jederzeit in den Einstellungen")
+                    FitLine(more > 0 ? "\(more) weiterer Punkt in den Einstellungen" : "Jederzeit in den Einstellungen")
                         .font(Theme.font(TypeScale.small)).foregroundStyle(Theme.muted)
                     Spacer(minLength: 8)
                     Button("Später") { model.dismissPeek() }.buttonStyle(CapsuleStyle(compact: true, fill: true)).frame(width: Self.buttonWidth)
@@ -312,20 +313,25 @@ struct SetupCardView: View {
     }
 
     private func row(_ g: SetupGap, primary: Bool) -> some View {
-        HStack(spacing: 12) {
+        let done = model.gapsDone.contains(g)
+        return HStack(spacing: 12) {
             Image(systemName: g.symbol).font(.system(size: 13, weight: .medium)).foregroundStyle(Theme.soft).frame(width: 16)
             VStack(alignment: .leading, spacing: 4) {
-                Text(g.what).font(Theme.font(TypeScale.body, .medium)).foregroundStyle(Theme.text)
-                Text(g.why).font(Theme.font(TypeScale.small)).foregroundStyle(Theme.muted)
+                FitLine(g.what).font(Theme.font(TypeScale.body, .medium)).foregroundStyle(Theme.text)
+                // Neben dem Haken steht nie mehr, was fehlte.
+                ZStack(alignment: .leading) {
+                    FitLine(g.why).opacity(done ? 0 : 1).accessibilityHidden(done)
+                    if done { FitLine(g.solved).transition(.opacity) }
+                }
+                .font(Theme.font(TypeScale.small)).foregroundStyle(Theme.muted)
             }
-            .lineLimit(1)
             Spacer(minLength: 8)
             SetupAction(model: model, gap: g, primary: primary, width: Self.buttonWidth)
         }
     }
 }
 
-/// Der Knopf eines Punkts; ist er erledigt, steht an derselben Stelle der Haken.
+/// Der Knopf eines Punkts; ist er erledigt, steht dort der Haken, bündig mit der rechten Kante der Knöpfe.
 struct SetupAction: View {
     @ObservedObject var model: IslandModel
     let gap: SetupGap
@@ -333,8 +339,8 @@ struct SetupAction: View {
     var width: CGFloat
     var body: some View {
         let done = model.gapsDone.contains(gap)
-        ZStack {
-            Button(gap.button) { model.fixGap?(gap) }.buttonStyle(CapsuleStyle(primary: primary, compact: true, fill: true))
+        ZStack(alignment: .trailing) {
+            Button { model.fixGap?(gap) } label: { FitLine(gap.button) }.buttonStyle(CapsuleStyle(primary: primary, compact: true, fill: true))
                 .opacity(done ? 0 : 1).disabled(done).accessibilityHidden(done)
             if done {
                 Circle().fill(Theme.accent).frame(width: 24, height: 24)
@@ -390,17 +396,23 @@ struct SetupHint: View {
     var body: some View {
         let done = model.gapsDone.contains(gap)
         HStack(spacing: 8) {
-            VStack(alignment: .leading, spacing: 4) {
-                Text(done ? gap.solved : gap.title).font(Theme.font(TypeScale.body, .semibold)).foregroundStyle(Theme.text)
-                Text(gap.todo(relearn: model.setupRelearn)).font(Theme.font(TypeScale.small)).foregroundStyle(Theme.soft).opacity(done ? 0 : 1)
+            // Erledigt: Der alte Text hält unsichtbar die Höhe, die Bestätigung blendet auf der Mittellinie des Hakens ein.
+            ZStack(alignment: .leading) {
+                VStack(alignment: .leading, spacing: 4) {
+                    FitLine(gap.title).font(Theme.font(TypeScale.body, .semibold)).foregroundStyle(Theme.text)
+                    FitLine(gap.todo(relearn: model.setupRelearn)).font(Theme.font(TypeScale.small)).foregroundStyle(Theme.soft)
+                }
+                .opacity(done ? 0 : 1).accessibilityHidden(done)
+                if done {
+                    FitLine(gap.solved).font(Theme.font(TypeScale.body, .semibold)).foregroundStyle(Theme.text).transition(.opacity)
+                }
             }
-            .lineLimit(1)
             Spacer(minLength: 8)
             Group {
                 Button("Nicht mehr zeigen") { model.hintNever(gap) }
                 Button("Später") { model.hintLater(gap) }
             }
-            .buttonStyle(CapsuleStyle(compact: true)).fixedSize().opacity(done ? 0 : 1).disabled(done)
+            .buttonStyle(CapsuleStyle(compact: true)).fixedSize().opacity(done ? 0 : 1).disabled(done).accessibilityHidden(done)
             SetupAction(model: model, gap: gap, width: Self.buttonWidth)
         }
         .padding(Raster.cardPad)
@@ -419,6 +431,8 @@ extension View {
                     SetupHint(model: model, gap: gap, tip: gap.isCalendar ? spots[.date].map { g[$0].midX - slot.minX } : nil)
                         .frame(width: slot.width, height: slot.height)
                         .offset(x: slot.minX, y: slot.minY)
+                        // Rückt nach „Später“ der nächste Punkt nach, blendet eine Sprechblase in die andere; sonst sprängen Text und Pfeil.
+                        .id(gap)
                         .transition(.opacity.animation(Motion.fade))
                 }
             }

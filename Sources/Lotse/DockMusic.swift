@@ -573,8 +573,8 @@ extension IslandModel {
         }
     }
 
-    /// Schickt Spotify „play“ und prüft, ob es spielt. Frisch gestartet ist Spotify oft noch nicht bereit – dann nochmal.
     static let spotifyLocked = "Lotse darf Spotify nicht steuern. Hier klicken und Spotify einschalten."
+    /// Schickt Spotify „play“ und prüft, ob es spielt. Frisch gestartet ist Spotify oft noch nicht bereit – dann nochmal.
     /// Fehlt die Freigabe unter Automation, sagt das Menü es, statt still nichts zu tun.
     private func spotifyPlay(tries: Int) {
         // Läuft die Musik auf dem Mac, gehört sie nicht mehr dem gemerkten Sonos-Raum.

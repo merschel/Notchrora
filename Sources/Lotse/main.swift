@@ -861,8 +861,9 @@ enum Demo {
         case "leave-ask":
             m.peekNotice = Notice(kind: .info, appName: "Losgehen", title: "Standort für „Losgehen“", body: "", card: "leave-ask", hold: 60)
             m.mode = .peek; tall = true
-        case "setup", "setup-one":
-            m.gaps = mode == "setup" ? [.accessibility, .calendar, .notices] : [.calendar]
+        case "setup", "setup-one", "setup-done":
+            m.gaps = mode == "setup-one" ? [.calendar] : [.accessibility, .calendar, .notices]
+            if mode == "setup-done" { m.gapsDone = [.calendar] }
             m.peekNotice = IslandModel.setupNotice()
             m.mode = .peek; tall = true
         case let h where h.hasPrefix("hint-"):
