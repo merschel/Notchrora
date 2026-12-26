@@ -6,7 +6,9 @@ import SwiftUI
 /// lässt sie wie in der App aufgehen (nach 1 s) und nimmt nur dieses Fenster in der vollen Bildrate des Bildschirms auf.
 /// Ergebnis: `bilder.raw` (BGRA, nur der Ausschnitt), `bilder.csv` (Zeit je Bild) und `masse.txt` (Breite, Höhe, Bildrate, Zeitpunkt des Öffnens).
 /// `LOTSE_FILM_NOTCH=0` zeigt die Insel ohne Notch.
-/// `LOTSE_FILM_BACK=1` legt ein Muster dahinter und nimmt beides zusammen auf: Nur so ist zu sehen, was das Systemglas durchlässt.
+/// Modus `lippe-tausch`: dieselbe Bewegung mit den echten Fenstern der App (`DockMusicWindow`) samt allem, was nach dem Schließen geschieht;
+/// braucht `LOTSE_FILM_BACK` und zählt mit, welches Fenster einen Klick auf die Lippe und ins leere Menüfeld bekäme.
+/// `LOTSE_FILM_BACK=1` (oder `ruhig` für eine einfarbige, `bewegt` für eine laufende Fläche) legt ein Muster dahinter und nimmt beides zusammen auf: Nur so ist zu sehen, was das Systemglas durchlässt.
 /// Modus `lippe`: statt der Insel die Musik-Lippe, geht alle 1,5 s auf oder zu. `LOTSE_FILM_STEPS=ruht,working,waiting,…` schaltet die
 /// Sessions der kleinen Insel alle 1,5 s weiter (`LOTSE_FILM_PACE` in Sekunden, für den Abbruch mitten in der Bewegung).
 /// `LOTSE_FILM_SWITCH=<status>` wechselt nach 3 s den Zustand der ersten Session (working, waiting, done).
@@ -17,16 +19,17 @@ import SwiftUI
     nonisolated(unsafe) private var out: FileHandle?
     nonisolated(unsafe) private var rows: [String] = []
     private let lip: LipMorphView?
+    private var swap: DockMusicWindow?, clicks: [String: Int] = [:], watch: Timer?
     private var extra: NSWindow?, back: NSWindow?
 
     init(mode: String, dir: URL, crop: CGRect?) {
         self.dir = dir; self.crop = crop
-        model = Demo.build(mode: mode == "lippe" ? "compact" : mode, notch: ProcessInfo.processInfo.environment["LOTSE_FILM_NOTCH"] != "0").0
+        model = Demo.build(mode: mode.hasPrefix("lippe") ? "compact" : mode, notch: ProcessInfo.processInfo.environment["LOTSE_FILM_NOTCH"] != "0").0
         StagedMascot.instant = false
         target = model.mode
         model.mode = .compact
         window = RingLoad.window(IslandView(model: model))
-        lip = mode == "lippe" ? LipMorphView(model: model) : nil
+        lip = mode.hasPrefix("lippe") ? LipMorphView(model: model) : nil
         if let lip {
             // Wie in der App: durchsichtiges Fenster, darin nur Lippe und Menü.
             model.track = LipRun.track("Lied A", at: 40)
@@ -35,27 +38,39 @@ import SwiftUI
             window.setFrame(CGRect(x: window.frame.minX, y: window.frame.maxY - size.height, width: size.width, height: size.height), display: false)
             window.backgroundColor = .clear; window.isOpaque = false; window.hasShadow = false
             window.contentView = lip
+            if mode == "lippe-tausch" { swap = DockMusicWindow(model: model, probe: window.frame) }
         }
     }
 
     func run(_ seconds: Double) {
         if let first = steps.first { model.track = nil; model.events = []; model.notices = []; model.unread = 0; set(first) }
         let env = ProcessInfo.processInfo.environment
-        if env["LOTSE_FILM_BACK"] != nil {
+        if let look = env["LOTSE_FILM_BACK"] {
             let b = NSWindow(contentRect: window.frame, styleMask: .borderless, backing: .buffered, defer: false)
             b.isReleasedWhenClosed = false; b.level = window.level; b.ignoresMouseEvents = true
-            b.contentView = NSHostingView(rootView: Canvas { c, size in
+            b.contentView = look == "ruhig" ? NSHostingView(rootView: Canvas { c, size in c.fill(Path(CGRect(origin: .zero, size: size)), with: .color(Color(white: 0.5))) })
+                : look == "bewegt" ? NSHostingView(rootView: TimelineView(.animation) { t in
+                    LinearGradient(colors: [.blue, .orange, .white], startPoint: .leading, endPoint: .trailing)
+                        .hueRotation(.degrees(t.date.timeIntervalSinceReferenceDate * 40))
+                })
+                : NSHostingView(rootView: Canvas { c, size in
                 c.fill(Path(CGRect(origin: .zero, size: size)), with: .linearGradient(Gradient(colors: [.blue, .orange, .white]), startPoint: .zero, endPoint: CGPoint(x: size.width, y: size.height)))
                 for x in stride(from: 0, to: size.width, by: 24) { c.fill(Path(CGRect(x: x, y: 0, width: 6, height: size.height)), with: .color(.black.opacity(0.6))) }
             })
             b.orderFrontRegardless(); back = b
         }
-        window.orderFrontRegardless()
+        if swap == nil { window.orderFrontRegardless() }
         Task { @MainActor in
             do {
+                if let swap {     // einmal auf und zu: Gemessen wird ab dem Zustand, in dem die App die meiste Zeit steht
+                    swap.update()
+                    for on in [true, false] { try await Task.sleep(for: .seconds(0.5)); swap.film(on) }
+                }
                 try await Task.sleep(for: .seconds(1))
-                let content = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true)
-                guard let own = content.windows.first(where: { $0.windowID == CGWindowID(window.windowNumber) }) else { throw CocoaError(.fileNoSuchFile) }
+                let content = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: swap == nil)
+                let ids = (swap?.filmWindows ?? [window]).map { CGWindowID($0.windowNumber) }
+                let ours = content.windows.filter { ids.contains($0.windowID) }
+                guard ours.count == ids.count, let own = ours.first else { throw CocoaError(.fileNoSuchFile) }
                 let scale = window.backingScaleFactor, rate = window.screen?.maximumFramesPerSecond ?? 60
                 let area = crop ?? CGRect(origin: .zero, size: window.frame.size)
                 let cfg = SCStreamConfiguration()
@@ -69,9 +84,9 @@ import SwiftUI
                 out = try FileHandle(forWritingTo: raw)
                 var filter = SCContentFilter(desktopIndependentWindow: own)
                 if let back, let under = content.windows.first(where: { $0.windowID == CGWindowID(back.windowNumber) }),
-                   let shown = content.displays.first(where: { $0.frame.intersects(own.frame) }) {
-                    filter = SCContentFilter(display: shown, including: [under, own])
-                    cfg.sourceRect = area.offsetBy(dx: own.frame.minX - shown.frame.minX, dy: own.frame.minY - shown.frame.minY)
+                   let shown = content.displays.first(where: { $0.frame.intersects(under.frame) }) {
+                    filter = SCContentFilter(display: shown, including: [under] + ours)
+                    cfg.sourceRect = area.offsetBy(dx: under.frame.minX - shown.frame.minX, dy: under.frame.minY - shown.frame.minY)
                 }
                 let st = SCStream(filter: filter, configuration: cfg, delegate: nil)
                 try st.addStreamOutput(self, type: .screen, sampleHandlerQueue: queue)
@@ -81,6 +96,7 @@ import SwiftUI
                 let open = CACurrentMediaTime()
                 if ProcessInfo.processInfo.environment["LOTSE_FILM_BUSY"] != nil { Self.busy(since: open) }
                 show()
+                if swap != nil { countClicks() }
                 if let lip {
                     // `LOTSE_FILM_APP=sofort|danach`: dazu die kleine Insel am selben Modell und die Meldungen der App beim Umschalten
                     // (Menü sichtbar, frische Lautstärke), gleich oder erst nach der Bewegung.
@@ -96,10 +112,10 @@ import SwiftUI
                     }
                     let pace = Double(env["LOTSE_FILM_PACE"] ?? "") ?? 1.5
                     for k in 0..<Int(seconds / pace) {
-                        DispatchQueue.main.asyncAfter(deadline: .now() + pace * Double(k)) { [model] in
+                        DispatchQueue.main.asyncAfter(deadline: .now() + pace * Double(k)) { [model, swap] in
                             let on = k % 2 == 0
                             if app == "sofort" { model.dockMusicShown = on }
-                            DispatchQueue.main.async { lip.setOpen(on) }
+                            if let swap { swap.film(on) } else { DispatchQueue.main.async { lip.setOpen(on) } }
                             guard app != nil else { return }
                             let wait = app == "danach" ? LipSpot.motionDuration + 0.05 : 0
                             if app == "danach" { DispatchQueue.main.asyncAfter(deadline: .now() + wait) { model.dockMusicShown = on } }
@@ -128,10 +144,26 @@ import SwiftUI
                 try rows.joined(separator: "\n").write(to: dir.appendingPathComponent("bilder.csv"), atomically: true, encoding: .utf8)
                 try "\(cfg.width) \(cfg.height) \(rate) \(open)".write(to: dir.appendingPathComponent("masse.txt"), atomically: true, encoding: .utf8)
                 print("\(rows.count) neue Bilder, Bildschirm \(rate) Hz, Maßstab \(scale)")
-                print("Klicks landen bei:", hits().sorted().joined(separator: ", "))
+                print("Klicks landen bei:", swap == nil ? hits().sorted().joined(separator: ", ") : clicks.sorted { $0.key < $1.key }.map { "\($0.key) \($0.value)" }.joined(separator: ", "))
                 exit(0)
             } catch { print("FEHLER:", error); exit(1) }
         }
+    }
+
+    /// Fragt alle 30 ms, welches Fenster einen Klick auf die Mitte der Lippe und links ins Menüfeld bekäme (ohne zu klicken).
+    private func countClicks() {
+        guard let swap else { return }
+        let f = window.frame, spots = [("Lippe", CGPoint(x: f.maxX - 4, y: f.midY)), ("Feld", CGPoint(x: f.minX + 60, y: f.midY))]
+        let t = Timer(timeInterval: 0.03, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated {
+                for (name, p) in spots {
+                    let n = NSWindow.windowNumber(at: p, belowWindowWithWindowNumber: 0)
+                    let who = n == swap.filmWindows[0].windowNumber ? "Lippenfenster" : n == swap.filmWindows[1].windowNumber ? "Menüfenster" : "darunter"
+                    self?.clicks["\(name)→\(who)", default: 0] += 1
+                }
+            }
+        }
+        RunLoop.main.add(t, forMode: .common); watch = t
     }
 
     /// Welche Ansichten einen Klick irgendwo im Fenster bekämen: Die Lagen des Lichts dürfen nicht darunter sein.

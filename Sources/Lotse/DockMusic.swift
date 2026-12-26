@@ -726,7 +726,7 @@ final class LipMorphView: NSView {
         super.init(frame: CGRect(x: 0, y: 0, width: LipSpot.menuSize.width, height: LipSpot.menuSize.height + 2 * LipSpot.ear))
         wantsLayer = true; stage.wantsLayer = true; edges.wantsLayer = true
         addSubview(stage)
-        for v in [glass, lip, edges, glyph, card] as [NSView] { v.wantsLayer = true; stage.addSubview(v) }
+        for v in [lip, glass, edges, glyph, card] as [NSView] { v.wantsLayer = true; stage.addSubview(v) }
         glass.sizingOptions = []; card.sizingOptions = []; lip.sizingOptions = []; glyph.sizingOptions = []
         glass.safeAreaRegions = []; card.safeAreaRegions = []; lip.safeAreaRegions = []; glyph.safeAreaRegions = []
         for (l, a) in [(rim, DockGlass.rim), (rimInner, DockGlass.rimInner)] {
@@ -776,7 +776,8 @@ final class LipMorphView: NSView {
     }
     private func paths() {
         CATransaction.begin(); CATransaction.setDisableActions(true)
-        shape.path = path(0); rim.path = path(0.5); rimInner.path = path(1.5)
+        shape.path = path(open ? 0 : -1);      // zu 1 pt weiter: Die Lippe beschneidet sich selbst, doppelt würden ihre Ecken dünner
+        rim.path = path(0.5); rimInner.path = path(1.5)
         CATransaction.commit()
     }
     /// Deckkräfte in Ruhe. Zu: nur die echte Lippe, offen: Glas in Endgröße mit eigener Kante; die wandernde Kante gibt es nur unterwegs.
@@ -800,7 +801,7 @@ final class LipMorphView: NSView {
         }
         let k = CAKeyframeAnimation(keyPath: "opacity")
         // Aus der Lippe heraus steht die Kante sofort, zu ihr zurück bis zuletzt; am offenen Menü geht sie in die Kante des Glases über.
-        k.values = open ? [1, 1, 0] : [edges.layer?.presentation()?.opacity ?? 0, 1, 1]; k.keyTimes = open ? [0, 0.85, 1] : [0, 0.15, 1]; k.duration = seconds
+        k.values = open ? [1, 1, 0] : [edges.layer?.presentation()?.opacity ?? 0, 1, 1]; k.keyTimes = open ? [0, 0.85, 1] : [0, 0.15, 1]; k.duration = open ? seconds : seconds - Self.early
         edges.layer?.add(k, forKey: "move")
     }
     private func fade(_ v: NSView, _ to: CGFloat, _ seconds: Double, after: Double = 0) {
@@ -821,6 +822,10 @@ final class LipMorphView: NSView {
         v.layer?.add(a, forKey: "fade")
     }
 
+    /// Beim Schließen übernimmt die stehende Lippe so kurz vor dem Ende: Die Form ist dann noch 1 bis 2 pt breiter, der Tonwechsel fällt in
+    /// ihren letzten Schritt. Überblenden hilft nicht, Glas auf Glas zeichnet die Lippe in der größeren Fläche ab.
+    private static let early = 0.025
+
     func setOpen(_ on: Bool, animated: Bool = true) {
         guard on != open else { return }
         open = on; turn += 1
@@ -840,7 +845,7 @@ final class LipMorphView: NSView {
         let t = LipSpot.motionDuration
         move(t)
         if on { hold(glass, 1, t, then: 1); hold(lip, 0, t, then: 0); fade(glyph, 0, 0.06); fade(card, 1, 0.22, after: 0.16) }
-        else { hold(glass, 1, t, then: 0); hold(lip, 0, t, then: 1); fade(glyph, 1, 0.15, after: 0.2); fade(card, 0, 0.09) }
+        else { hold(glass, 1, t - Self.early, then: 0); hold(lip, 0, t - Self.early, then: 1); fade(glyph, 1, 0.15, after: 0.2); fade(card, 0, 0.09) }
         CATransaction.flush()        // erst die Bewegung losschicken, dann das Menü aufbauen
         if on { DispatchQueue.main.async { [weak self] in if self?.open == true { self?.mount.on = true } } }
         else { DispatchQueue.main.asyncAfter(deadline: .now() + t) { [weak self] in if self?.turn == mine { self?.mount.on = false } } }
@@ -1186,9 +1191,17 @@ fileprivate final class LipHost<V: View>: NSHostingView<V> {
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 }
 
+/// Die Klickfläche der stehenden Lippe: zeichnet nichts, sagt VoiceOver aber, was dort ist.
+private struct LipTouch: View {
+    @ObservedObject var model: IslandModel
+    var body: some View {
+        Color.clear.contentShape(Rectangle()).accessibilityElement().accessibilityLabel(model.track?.isPlaying == true ? "Musik läuft" : "Musik")
+    }
+}
+
 /// Lippe und Menü am rechten Rand. Die Lippe steht immer (Schalter in Einstellungen → Dock), nur nicht in Vollbild-Spaces:
-/// Wie die Insel tritt sie allen Spaces bei, aber nicht den Vollbild-Spaces. Das Menü ist nur im Fenster, solange es offen ist,
-/// und nimmt sonst keinen Klick weg; die Lippe selbst ist genau 9 pt breit.
+/// Wie die Insel tritt sie allen Spaces bei, aber nicht den Vollbild-Spaces. Das Menü nimmt nur offen Klicks
+/// an; die Lippe selbst ist genau 9 pt breit.
 final class DockMusicWindow {
     private let model: IslandModel
     private let lipPanel: LipPanel
@@ -1205,8 +1218,13 @@ final class DockMusicWindow {
     private var menuTracking = false
     private let morph: LipMorphView
 
-    init(model: IslandModel) {
-        self.model = model
+    /// Nur für den Prüfstand (`--ring-film lippe-tausch`): dieses Rechteck gilt als Bildschirm, umgeschaltet wird mit `film`.
+    private let probe: CGRect?
+    var filmWindows: [NSWindow] { [lipPanel, menuPanel] }
+    func film(_ on: Bool) { setOpen(on) }
+
+    init(model: IslandModel, probe: CGRect? = nil) {
+        self.model = model; self.probe = probe
         func panel() -> LipPanel {
             let p = LipPanel(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: true)
             p.level = .statusBar
@@ -1220,12 +1238,14 @@ final class DockMusicWindow {
         }
         lipPanel = panel()
         menuPanel = panel()
-        lipPanel.contentView = LipHost(rootView: MusicLipView(model: model))
+        lipPanel.contentView = LipHost(rootView: LipTouch(model: model))
+        lipPanel.ignoresMouseEvents = false      // ausdrücklich: Das Fenster ist durchsichtig und bekäme sonst keinen Klick
+        menuPanel.ignoresMouseEvents = true
         morph = LipMorphView(model: model)
         menuPanel.contentView = morph
         Stage.windows.append { [weak self] m in
             guard let self else { return }
-            (self.lipPanel.contentView as? LipHost<MusicLipView>)?.rootView = MusicLipView(model: m ?? model)
+            (self.lipPanel.contentView as? LipHost<LipTouch>)?.rootView = LipTouch(model: m ?? model)
             self.morph.show(m ?? model)
             self.lipPanel.ignoresMouseEvents = m != nil
         }
@@ -1255,20 +1275,20 @@ final class DockMusicWindow {
         let screens = NSScreen.screens
         guard on, !screens.isEmpty else {
             timer?.invalidate(); timer = nil; hover?.invalidate(); hover = nil
-            setOpen(false); lipPanel.orderOut(nil); lipFrame = nil
+            setOpen(false); lipPanel.orderOut(nil); menuPanel.orderOut(nil); lipFrame = nil
             report(on ? "kein Bildschirm" : "abgeschaltet")
             return
         }
-        if timer == nil { timer = Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] _ in self?.update() } }
-        if hover == nil { hover = Timer.scheduledTimer(withTimeInterval: 1 / LipSpot.pollRate, repeats: true) { [weak self] _ in self?.trackMouse() } }
-        let list = screens.map { (frame: $0.frame, visible: $0.visibleFrame) }
-        let dock = DockReader.frame()
+        if probe == nil, timer == nil { timer = Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] _ in self?.update() } }
+        if probe == nil, hover == nil { hover = Timer.scheduledTimer(withTimeInterval: 1 / LipSpot.pollRate, repeats: true) { [weak self] _ in self?.trackMouse() } }
+        let list = probe.map { [(frame: $0, visible: $0)] } ?? screens.map { (frame: $0.frame, visible: $0.visibleFrame) }
+        let dock = probe == nil ? DockReader.frame() : nil
         let i = LipSpot.screenIndex(dock: dock, screens: list) ?? 0
         let l = LipSpot.lip(screen: list[i].frame), m = LipSpot.menu(screen: list[i].frame)
-        if lipFrame != l { lipPanel.setFrame(l, display: true) }
+        if lipFrame != l { lipPanel.setFrame(l.insetBy(dx: 0, dy: LipSpot.ear), display: true) }      // ohne die leeren Streifen neben den Ohren
+        if menuPanel.frame != m { menuPanel.setFrame(m, display: true) }
         lipFrame = l; menuFrame = m
-        if !lipPanel.isVisible, !menuPanel.isVisible { lipPanel.orderFrontRegardless() }
-        if open, menuPanel.frame != m { menuPanel.setFrame(m, display: true) }
+        if !lipPanel.isVisible || !menuPanel.isVisible { lipPanel.orderFrontRegardless(); menuPanel.orderFrontRegardless() }
         report(lipPanel.isOnActiveSpace ? "Lippe am rechten Rand (Bildschirm \(i + 1))" : "ausgeblendet (Vollbild)")
     }
 
@@ -1302,33 +1322,18 @@ final class DockMusicWindow {
         if next != open { since = nil; setOpen(next) }
     }
 
-    /// Öffnen: Das Menü-Fenster legt sich mit der Lippe darin genau über die Lippe, dann wächst sie zum Menü auf.
-    /// Schließen: Das Menü schrumpft zurück zur Lippe; erst danach geht das Fenster weg und die echte Lippe ist wieder da.
+    /// Lippe und Menü zeichnet dasselbe Fenster, es bleibt immer stehen: Neu eingeblendet baut sich Systemglas sichtbar neu auf.
+    /// Klicks nimmt es nur offen; sonst fängt sie `lipPanel` darunter, das genau so groß ist wie die Lippe und nichts zeichnet.
     private func setOpen(_ on: Bool) {
         guard on != open else { return }
         open = on
         if model.dockMusicShown != on { model.dockMusicShown = on }
-        guard let m = menuFrame else { menuPanel.orderOut(nil); morph.setOpen(false, animated: false); return }
+        menuPanel.ignoresMouseEvents = !on     // beim Schrumpfen nimmt die leere Fläche keine Klicks mehr weg
         if on {
             log("Musik-Lippe: Menü auf")
-            menuPanel.ignoresMouseEvents = false
-            if !menuPanel.isVisible {
-                morph.setOpen(false, animated: false)
-                menuPanel.setFrame(m, display: true)
-                menuPanel.alphaValue = 1
-                menuPanel.ignoresMouseEvents = false
-                menuPanel.orderFrontRegardless()
-                lipPanel.orderOut(nil)
-            }
             DispatchQueue.main.async { [weak self] in if self?.open == true { self?.morph.setOpen(true) } }
         } else {
             morph.setOpen(false)
-            menuPanel.ignoresMouseEvents = true   // beim Schrumpfen nimmt die leere Fläche keine Klicks mehr weg
-            DispatchQueue.main.asyncAfter(deadline: .now() + LipSpot.motionDuration + 0.05) { [weak self] in
-                guard let self, !self.open else { return }
-                if self.lipFrame != nil, self.model.dockMusicOn { self.lipPanel.orderFrontRegardless() }
-                self.menuPanel.orderOut(nil)
-            }
         }
     }
 
