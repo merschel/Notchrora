@@ -660,7 +660,7 @@ struct LipShape: InsettableShape {
 }
 
 /// Das ▶ in der Lippe: gedämpft grau ohne Musik, blau, wenn Musik läuft.
-private struct LipGlyph: View {
+fileprivate struct LipGlyph: View {
     @ObservedObject var model: IslandModel
     var body: some View {
         let playing = model.track?.isPlaying == true
@@ -676,51 +676,177 @@ private struct LipGlyph: View {
 /// Die eingeklappte Lippe.
 struct MusicLipView: View {
     @ObservedObject var model: IslandModel
+    var glyph = true
     var body: some View {
-        LipGlyph(model: model).padding(.vertical, LipSpot.lipEar)
+        LipGlyph(model: model).opacity(glyph ? 1 : 0).accessibilityHidden(!glyph).padding(.vertical, LipSpot.lipEar)
             .modifier(LipSkin(radius: LipSpot.depth / 2, ear: LipSpot.lipEar))
             .frame(height: LipSpot.length + 2 * LipSpot.ear)
     }
 }
 
-/// Offen oder zu – wird animiert umgeschaltet.
-final class LipState: ObservableObject {
-    @Published var open: Bool
-    init(open: Bool = false) { self.open = open }
-}
-
-/// Lippe und Menü als eine Fläche: Beim Öffnen wächst die schwarze Lippe gleichmäßig wie das Dock (`LipSpot.motion`)
-/// zum Menü auf, der Inhalt taucht kurz danach weich auf; beim Schließen umgekehrt.
-struct MusicLipMorph: View {
-    @ObservedObject var model: IslandModel
-    @ObservedObject var state: LipState
-    var body: some View {
-        let open = state.open
-        ZStack(alignment: .trailing) {
-            Color.clear
-            ZStack(alignment: .trailing) {
-                if open {
-                    MusicLipMenu(model: model)
-                        .transition(.asymmetric(insertion: .opacity.animation(.easeOut(duration: 0.22).delay(0.16)),
-                                                removal: .opacity.animation(.easeOut(duration: 0.09))))
-                } else {
-                    LipGlyph(model: model)
-                        .transition(.asymmetric(insertion: .opacity.animation(.easeOut(duration: 0.15).delay(0.2)),
-                                                removal: .opacity.animation(.easeOut(duration: 0.06))))
-                }
-            }
-            .modifier(LipForm(progress: open ? 1 : 0, height: LipSpot.menuHeight(music: model.track != nil)))
+/// Lippe und Menü als eine Fläche: Beim Öffnen wächst die Lippe gleichmäßig wie das Dock (Kurve wie `LipSpot.motion`) zum Menü auf,
+/// der Inhalt taucht kurz danach weich auf; beim Schließen umgekehrt. Glas und Menü stehen dabei schon in Endgröße, nur der Ausschnitt
+/// wandert, und den bewegt der Fensterserver: Die App rechnet im Hintergrund auf den Sparkernen und schaffte nicht jedes Bild,
+/// solange sie Glas, Zuschnitt und Inhalt je Bild neu auslegte.
+final class LipMorphView: NSView {
+    /// Das Menü gibt es nur, solange es zu sehen ist: Sonst liefe sein Fortschritt weiter.
+    final class Mount: ObservableObject { @Published var on = false }
+    struct Surface: View {
+        @ObservedObject var model: IslandModel
+        var body: some View {
+            DockGlass.surface(LipShape(radius: LipSpot.menuRadius, ear: LipSpot.ear, overhang: LipSkin.overhang))
+                .padding(.trailing, -LipSkin.overhang)
+                .frame(height: LipSpot.menuHeight(music: model.track != nil) + 2 * LipSpot.ear)
+                .clipShape(LipShape(radius: LipSpot.menuRadius, ear: LipSpot.ear, overhang: 0))
+                .animation(Motion.content, value: model.track != nil)
         }
-        .frame(width: LipSpot.menuSize.width, height: LipSpot.menuSize.height + 2 * LipSpot.ear)
-        .animation(Motion.size(LipSpot.motion), value: open)
-        .animation(Motion.content, value: model.track != nil)
-        // „Bewegung reduzieren“: Lippe und Menü wechseln ohne Wachsen, die Fläche blendet nur ein.
-        .modifier(ReducedFade(value: open))
+    }
+    struct Content: View {
+        @ObservedObject var model: IslandModel
+        @ObservedObject var mount: Mount
+        var body: some View {
+            ZStack { Color.clear; if mount.on { MusicLipMenu(model: model) } }
+                .animation(Motion.content, value: model.track != nil)
+        }
+    }
+
+    private(set) var open = false
+    private let stage = NSView(), shape = CAShapeLayer(), rim = CAShapeLayer(), rimInner = CAShapeLayer(), edges = NSView()
+    private let glass: NSHostingView<Surface>, card: LipHost<Content>, lip: NSHostingView<MusicLipView>, glyph: NSHostingView<AnyView>
+    private let mount = Mount()
+    private var music: Bool, turn = 0, watch: AnyCancellable?
+
+    init(model: IslandModel) {
+        glass = NSHostingView(rootView: Surface(model: model))
+        card = LipHost(rootView: Content(model: model, mount: mount))
+        lip = NSHostingView(rootView: MusicLipView(model: model, glyph: false))
+        glyph = NSHostingView(rootView: Self.mark(model))
+        music = model.track != nil
+        super.init(frame: CGRect(x: 0, y: 0, width: LipSpot.menuSize.width, height: LipSpot.menuSize.height + 2 * LipSpot.ear))
+        wantsLayer = true; stage.wantsLayer = true; edges.wantsLayer = true
+        addSubview(stage)
+        for v in [glass, lip, edges, glyph, card] as [NSView] { v.wantsLayer = true; stage.addSubview(v) }
+        glass.sizingOptions = []; card.sizingOptions = []; lip.sizingOptions = []; glyph.sizingOptions = []
+        glass.safeAreaRegions = []; card.safeAreaRegions = []; lip.safeAreaRegions = []; glyph.safeAreaRegions = []
+        for (l, a) in [(rim, DockGlass.rim), (rimInner, DockGlass.rimInner)] {
+            l.fillColor = nil; l.lineWidth = 1; l.strokeColor = CGColor(gray: 1, alpha: a); edges.layer?.addSublayer(l)
+        }
+        frames(); rest(); follow(model)
+    }
+    required init?(coder: NSCoder) { fatalError() }
+
+    /// Das ▶ in der Bewegung. VoiceOver liest nur das der stehenden Lippe.
+    private static func mark(_ m: IslandModel) -> AnyView { AnyView(LipGlyph(model: m).accessibilityHidden(true)) }
+
+    /// Anderes Modell zeigen (Testbühne).
+    func show(_ m: IslandModel) {
+        glass.rootView = Surface(model: m); card.rootView = Content(model: m, mount: mount); lip.rootView = MusicLipView(model: m, glyph: false); glyph.rootView = Self.mark(m)
+        follow(m)
+    }
+
+    private func follow(_ m: IslandModel) {
+        watch = m.$track.map { $0 != nil }.removeDuplicates().sink { [weak self] on in
+            guard let self, on != self.music else { return }
+            self.music = on
+            self.paths()     // Menü mit und ohne Regler: andere Höhe; die Fläche selbst wandert in `Surface`
+        }
+    }
+
+    override func layout() { super.layout(); frames() }
+    override func viewDidChangeBackingProperties() {
+        super.viewDidChangeBackingProperties()
+        for l in [shape, rim, rimInner] { l.contentsScale = window?.backingScaleFactor ?? 2 }
+    }
+    private func frames() {
+        stage.frame = bounds; glass.frame = bounds; card.frame = bounds; edges.frame = bounds
+        lip.frame = CGRect(x: bounds.maxX - LipSpot.depth, y: bounds.midY - LipSpot.length / 2 - LipSpot.ear, width: LipSpot.depth, height: LipSpot.length + 2 * LipSpot.ear)
+        glyph.frame = lip.frame.insetBy(dx: 0, dy: LipSpot.ear)
+        CATransaction.begin(); CATransaction.setDisableActions(true)
+        for l in [shape, rim, rimInner] { l.frame = bounds }
+        CATransaction.commit()
+        if shape.animation(forKey: "move") == nil { paths() }
+    }
+
+    private func path(_ inset: CGFloat) -> CGPath {
+        let ear = open ? LipSpot.ear : LipSpot.lipEar
+        let size = open ? CGSize(width: LipSpot.menuSize.width, height: LipSpot.menuHeight(music: music)) : CGSize(width: LipSpot.depth, height: LipSpot.length)
+        let r = CGRect(x: bounds.maxX - size.width, y: bounds.midY - size.height / 2 - ear, width: size.width + LipSkin.overhang, height: size.height + 2 * ear)
+        return LipShape(radius: open ? LipSpot.menuRadius : LipSpot.depth / 2, ear: ear, overhang: LipSkin.overhang, inset: inset).path(in: r).cgPath
+    }
+    private func paths() {
+        CATransaction.begin(); CATransaction.setDisableActions(true)
+        shape.path = path(0); rim.path = path(0.5); rimInner.path = path(1.5)
+        CATransaction.commit()
+    }
+    /// Deckkräfte in Ruhe. Zu: nur die echte Lippe, offen: Glas in Endgröße mit eigener Kante; die wandernde Kante gibt es nur unterwegs.
+    private func rest() {
+        glass.alphaValue = open ? 1 : 0; card.alphaValue = open ? 1 : 0; lip.alphaValue = open ? 0 : 1; glyph.alphaValue = open ? 0 : 1; edges.alphaValue = 0
+    }
+
+    /// Form von da, wo sie gerade steht, zum neuen Ziel.
+    private func move(_ seconds: Double) {
+        // Der Ausschnitt gilt nur unterwegs: In Ruhe beschneidet sich jede Fläche selbst, zweimal beschnitten würden die Rundungen dünner.
+        let mine = turn
+        stage.layer?.mask = seconds > 0 ? shape : nil
+        if seconds > 0 { DispatchQueue.main.asyncAfter(deadline: .now() + seconds) { [weak self] in if self?.turn == mine { self?.stage.layer?.mask = nil } } }
+        let layers = [shape, rim, rimInner], from = layers.map { $0.presentation()?.path ?? $0.path }
+        paths()
+        guard seconds > 0 else { layers.forEach { $0.removeAnimation(forKey: "move") }; return }
+        for (l, f) in zip(layers, from) {
+            let a = CABasicAnimation(keyPath: "path")
+            a.fromValue = f; a.toValue = l.path; a.duration = seconds; a.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+            l.add(a, forKey: "move")
+        }
+        let k = CAKeyframeAnimation(keyPath: "opacity")
+        // Aus der Lippe heraus steht die Kante sofort, zu ihr zurück bis zuletzt; am offenen Menü geht sie in die Kante des Glases über.
+        k.values = open ? [1, 1, 0] : [edges.layer?.presentation()?.opacity ?? 0, 1, 1]; k.keyTimes = open ? [0, 0.85, 1] : [0, 0.15, 1]; k.duration = seconds
+        edges.layer?.add(k, forKey: "move")
+    }
+    private func fade(_ v: NSView, _ to: CGFloat, _ seconds: Double, after: Double = 0) {
+        guard let l = v.layer else { return }
+        let a = CABasicAnimation(keyPath: "opacity")
+        a.fromValue = l.presentation()?.opacity ?? Float(v.alphaValue); a.toValue = to
+        a.duration = seconds; a.timingFunction = CAMediaTimingFunction(name: .easeOut); a.beginTime = CACurrentMediaTime() + after; a.fillMode = .backwards
+        v.alphaValue = to
+        l.add(a, forKey: "fade")
+    }
+
+    /// Bleibt für die Dauer der Bewegung bei `value` und nimmt danach ohne Blende den Ruhewert `to` an: Die Fläche ist nie durchscheinend.
+    private func hold(_ v: NSView, _ value: CGFloat, _ seconds: Double, then to: CGFloat) {
+        v.alphaValue = to; v.layer?.removeAnimation(forKey: "fade")
+        guard value != to else { return }
+        let a = CABasicAnimation(keyPath: "opacity")
+        a.fromValue = value; a.toValue = value; a.duration = seconds
+        v.layer?.add(a, forKey: "fade")
+    }
+
+    func setOpen(_ on: Bool, animated: Bool = true) {
+        guard on != open else { return }
+        open = on; turn += 1
+        let mine = turn
+        if !animated || Motion.reduced {
+            // „Bewegung reduzieren“: Lippe und Menü wechseln ohne Wachsen, die Fläche blendet nur ein.
+            mount.on = on; move(0)
+            for v in [glass, card, lip, glyph, edges] as [NSView] { v.layer?.removeAllAnimations() }
+            rest()
+            if animated {
+                let a = CABasicAnimation(keyPath: "opacity")
+                a.fromValue = 0; a.toValue = 1; a.duration = Motion.duration; a.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+                stage.layer?.add(a, forKey: "fade")
+            }
+            return
+        }
+        let t = LipSpot.motionDuration
+        move(t)
+        if on { hold(glass, 1, t, then: 1); hold(lip, 0, t, then: 0); fade(glyph, 0, 0.06); fade(card, 1, 0.22, after: 0.16) }
+        else { hold(glass, 1, t, then: 0); hold(lip, 0, t, then: 1); fade(glyph, 1, 0.15, after: 0.2); fade(card, 0, 0.09) }
+        CATransaction.flush()        // erst die Bewegung losschicken, dann das Menü aufbauen
+        if on { DispatchQueue.main.async { [weak self] in if self?.open == true { self?.mount.on = true } } }
+        else { DispatchQueue.main.asyncAfter(deadline: .now() + t) { [weak self] in if self?.turn == mine { self?.mount.on = false } } }
     }
 }
 
-/// Die Form zwischen Lippe (0) und Menü (1): Breite, Höhe und Ecken wandern gemeinsam. Animierbar, damit die Bewegung
-/// alles in einem Zug verformt.
+/// Die Form zwischen Lippe (0) und Menü (1): Breite, Höhe und Ecken wandern gemeinsam (für Probebilder; am Bildschirm: `LipMorphView`).
 private struct LipForm: ViewModifier, Animatable {
     var progress: CGFloat
     /// Höhe des offenen Menüs: mit Musik um den Regler höher.
@@ -753,7 +879,7 @@ struct MusicLipShape: View {
                 MusicLipMenu(model: model).opacity(menuOpacity)
                 LipGlyph(model: model).opacity(glyphOpacity)
             }
-            .modifier(LipForm(progress: progress))
+            .modifier(LipForm(progress: progress, height: LipSpot.menuHeight(music: model.track != nil)))
         }
         .frame(width: LipSpot.menuSize.width, height: LipSpot.menuSize.height + 2 * LipSpot.ear)
     }
@@ -1051,7 +1177,7 @@ private final class LipPanel: NSPanel {
 }
 
 /// Der erste Klick zählt sofort, auch wenn Lotse nicht vorne ist.
-private final class LipHost<V: View>: NSHostingView<V> {
+fileprivate final class LipHost<V: View>: NSHostingView<V> {
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 }
 
@@ -1072,7 +1198,7 @@ final class DockMusicWindow {
     private var since: Date?
     /// Ein Aufklappmenü (Raumwahl) ist offen: Es reicht oft über den Rand des Menüs hinaus, also nicht einfahren.
     private var menuTracking = false
-    private let lipState = LipState()
+    private let morph: LipMorphView
 
     init(model: IslandModel) {
         self.model = model
@@ -1090,11 +1216,12 @@ final class DockMusicWindow {
         lipPanel = panel()
         menuPanel = panel()
         lipPanel.contentView = LipHost(rootView: MusicLipView(model: model))
-        menuPanel.contentView = LipHost(rootView: MusicLipMorph(model: model, state: lipState))
+        morph = LipMorphView(model: model)
+        menuPanel.contentView = morph
         Stage.windows.append { [weak self] m in
             guard let self else { return }
             (self.lipPanel.contentView as? LipHost<MusicLipView>)?.rootView = MusicLipView(model: m ?? model)
-            (self.menuPanel.contentView as? LipHost<MusicLipMorph>)?.rootView = MusicLipMorph(model: m ?? model, state: self.lipState)
+            self.morph.show(m ?? model)
             self.lipPanel.ignoresMouseEvents = m != nil
         }
     }
@@ -1176,21 +1303,21 @@ final class DockMusicWindow {
         guard on != open else { return }
         open = on
         if model.dockMusicShown != on { model.dockMusicShown = on }
-        guard let m = menuFrame else { menuPanel.orderOut(nil); lipState.open = false; return }
+        guard let m = menuFrame else { menuPanel.orderOut(nil); morph.setOpen(false, animated: false); return }
         if on {
             log("Musik-Lippe: Menü auf")
             menuPanel.ignoresMouseEvents = false
             if !menuPanel.isVisible {
-                lipState.open = false
+                morph.setOpen(false, animated: false)
                 menuPanel.setFrame(m, display: true)
                 menuPanel.alphaValue = 1
                 menuPanel.ignoresMouseEvents = false
                 menuPanel.orderFrontRegardless()
                 lipPanel.orderOut(nil)
             }
-            DispatchQueue.main.async { [weak self] in if self?.open == true { self?.lipState.open = true } }
+            DispatchQueue.main.async { [weak self] in if self?.open == true { self?.morph.setOpen(true) } }
         } else {
-            lipState.open = false
+            morph.setOpen(false)
             menuPanel.ignoresMouseEvents = true   // beim Schrumpfen nimmt die leere Fläche keine Klicks mehr weg
             DispatchQueue.main.asyncAfter(deadline: .now() + LipSpot.motionDuration + 0.05) { [weak self] in
                 guard let self, !self.open else { return }

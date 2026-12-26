@@ -6,6 +6,7 @@ import SwiftUI
 /// lässt sie wie in der App aufgehen (nach 1 s) und nimmt nur dieses Fenster in der vollen Bildrate des Bildschirms auf.
 /// Ergebnis: `bilder.raw` (BGRA, nur der Ausschnitt), `bilder.csv` (Zeit je Bild) und `masse.txt` (Breite, Höhe, Bildrate, Zeitpunkt des Öffnens).
 /// `LOTSE_FILM_NOTCH=0` zeigt die Insel ohne Notch.
+/// `LOTSE_FILM_BACK=1` legt ein Muster dahinter und nimmt beides zusammen auf: Nur so ist zu sehen, was das Systemglas durchlässt.
 /// Modus `lippe`: statt der Insel die Musik-Lippe, geht alle 1,5 s auf oder zu. `LOTSE_FILM_STEPS=ruht,working,waiting,…` schaltet die
 /// Sessions der kleinen Insel alle 1,5 s weiter (`LOTSE_FILM_PACE` in Sekunden, für den Abbruch mitten in der Bewegung).
 /// `LOTSE_FILM_SWITCH=<status>` wechselt nach 3 s den Zustand der ersten Session (working, waiting, done).
@@ -15,17 +16,17 @@ import SwiftUI
     private let queue = DispatchQueue(label: "lotse.ringfilm")
     nonisolated(unsafe) private var out: FileHandle?
     nonisolated(unsafe) private var rows: [String] = []
-    private let lip: LipState?
-    private var extra: NSWindow?
+    private let lip: LipMorphView?
+    private var extra: NSWindow?, back: NSWindow?
 
     init(mode: String, dir: URL, crop: CGRect?) {
         self.dir = dir; self.crop = crop
-        lip = mode == "lippe" ? LipState() : nil
-        model = Demo.build(mode: lip != nil ? "compact" : mode, notch: ProcessInfo.processInfo.environment["LOTSE_FILM_NOTCH"] != "0").0
+        model = Demo.build(mode: mode == "lippe" ? "compact" : mode, notch: ProcessInfo.processInfo.environment["LOTSE_FILM_NOTCH"] != "0").0
         StagedMascot.instant = false
         target = model.mode
         model.mode = .compact
         window = RingLoad.window(IslandView(model: model))
+        lip = mode == "lippe" ? LipMorphView(model: model) : nil
         if let lip {
             // Wie in der App: durchsichtiges Fenster, darin nur Lippe und Menü.
             model.track = LipRun.track("Lied A", at: 40)
@@ -33,12 +34,22 @@ import SwiftUI
             let size = CGSize(width: LipSpot.menuSize.width, height: LipSpot.menuSize.height + 2 * LipSpot.ear)
             window.setFrame(CGRect(x: window.frame.minX, y: window.frame.maxY - size.height, width: size.width, height: size.height), display: false)
             window.backgroundColor = .clear; window.isOpaque = false; window.hasShadow = false
-            window.contentView = NSHostingView(rootView: MusicLipMorph(model: model, state: lip))
+            window.contentView = lip
         }
     }
 
     func run(_ seconds: Double) {
         if let first = steps.first { model.track = nil; model.events = []; model.notices = []; model.unread = 0; set(first) }
+        let env = ProcessInfo.processInfo.environment
+        if env["LOTSE_FILM_BACK"] != nil {
+            let b = NSWindow(contentRect: window.frame, styleMask: .borderless, backing: .buffered, defer: false)
+            b.isReleasedWhenClosed = false; b.level = window.level; b.ignoresMouseEvents = true
+            b.contentView = NSHostingView(rootView: Canvas { c, size in
+                c.fill(Path(CGRect(origin: .zero, size: size)), with: .linearGradient(Gradient(colors: [.blue, .orange, .white]), startPoint: .zero, endPoint: CGPoint(x: size.width, y: size.height)))
+                for x in stride(from: 0, to: size.width, by: 24) { c.fill(Path(CGRect(x: x, y: 0, width: 6, height: size.height)), with: .color(.black.opacity(0.6))) }
+            })
+            b.orderFrontRegardless(); back = b
+        }
         window.orderFrontRegardless()
         Task { @MainActor in
             do {
@@ -56,7 +67,13 @@ import SwiftUI
                 let raw = dir.appendingPathComponent("bilder.raw")
                 FileManager.default.createFile(atPath: raw.path, contents: nil)
                 out = try FileHandle(forWritingTo: raw)
-                let st = SCStream(filter: SCContentFilter(desktopIndependentWindow: own), configuration: cfg, delegate: nil)
+                var filter = SCContentFilter(desktopIndependentWindow: own)
+                if let back, let under = content.windows.first(where: { $0.windowID == CGWindowID(back.windowNumber) }),
+                   let shown = content.displays.first(where: { $0.frame.intersects(own.frame) }) {
+                    filter = SCContentFilter(display: shown, including: [under, own])
+                    cfg.sourceRect = area.offsetBy(dx: own.frame.minX - shown.frame.minX, dy: own.frame.minY - shown.frame.minY)
+                }
+                let st = SCStream(filter: filter, configuration: cfg, delegate: nil)
                 try st.addStreamOutput(self, type: .screen, sampleHandlerQueue: queue)
                 try await st.startCapture()
                 stream = st
@@ -72,11 +89,17 @@ import SwiftUI
                         let w = RingLoad.window(IslandView(model: model)); w.setFrameOrigin(CGPoint(x: w.frame.minX, y: w.frame.minY - 300))
                         w.orderFrontRegardless(); extra = w
                     }
-                    for k in 0..<Int(seconds / 1.5) {
-                        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5 * Double(k)) { [model] in
+                    // `LOTSE_FILM_TRACK=<s>`: Dann endet die Musik, eine Sekunde später läuft sie wieder.
+                    if let at = Double(env["LOTSE_FILM_TRACK"] ?? "") {
+                        let t = model.track
+                        for (d, v) in [(at, nil), (at + 1, t)] { DispatchQueue.main.asyncAfter(deadline: .now() + d) { [model] in model.track = v } }
+                    }
+                    let pace = Double(env["LOTSE_FILM_PACE"] ?? "") ?? 1.5
+                    for k in 0..<Int(seconds / pace) {
+                        DispatchQueue.main.asyncAfter(deadline: .now() + pace * Double(k)) { [model] in
                             let on = k % 2 == 0
                             if app == "sofort" { model.dockMusicShown = on }
-                            DispatchQueue.main.async { lip.open = on }
+                            DispatchQueue.main.async { lip.setOpen(on) }
                             guard app != nil else { return }
                             let wait = app == "danach" ? LipSpot.motionDuration + 0.05 : 0
                             if app == "danach" { DispatchQueue.main.asyncAfter(deadline: .now() + wait) { model.dockMusicShown = on } }
