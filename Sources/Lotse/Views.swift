@@ -1892,7 +1892,8 @@ struct HomeView: View {
                 WeekRow(model: model).transition(Motion.reveal)
             }
             if !model.sessions.isEmpty || !model.asks.isEmpty || !model.limits.isEmpty || !model.usageHint.isEmpty {
-                ClaudeTile(model: model).modifier(Rise(index: 4))
+                // Als ein Stück: Springt die Sekunde um, während die Karte wandert, stünde die neue Laufzeit sonst schon blass am Ziel.
+                ClaudeTile(model: model).geometryGroup().modifier(Rise(index: 4))
             }
             // Leere Mitteilungen bekommen keine Kachel.
             if model.shows("home.notices"), !model.notices.isEmpty || !model.cleared.isEmpty || model.notificationsDenied {

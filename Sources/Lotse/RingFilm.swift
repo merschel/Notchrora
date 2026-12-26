@@ -29,6 +29,9 @@ import SwiftUI
         target = model.mode
         model.mode = .compact
         window = RingLoad.window(IslandView(model: model))
+        if ProcessInfo.processInfo.environment["LOTSE_FILM_ROW"] != nil {      // so hoch wie in der App, sonst rutscht die volle Insel im Fenster
+            window.setFrame(CGRect(x: window.frame.minX, y: window.frame.maxY - 800, width: window.frame.width, height: 800), display: false)
+        }
         lip = mode.hasPrefix("lippe") ? LipMorphView(model: model) : nil
         if let lip {
             // Wie in der App: durchsichtiges Fenster, darin nur Lippe und Menü.
@@ -132,6 +135,10 @@ import SwiftUI
                 // `LOTSE_FILM_ACTS=hint-later,solve`: Knöpfe der Freigabe-Hinweise, der erste nach 1,5 s, dann im selben Abstand (`LOTSE_FILM_PACE`).
                 for (k, a) in (env["LOTSE_FILM_ACTS"] ?? "").split(separator: ",").map(String.init).enumerated() {
                     DispatchQueue.main.asyncAfter(deadline: .now() + pace * Double(k + 1)) { [weak self] in self?.act(a) }
+                }
+                // `LOTSE_FILM_ROW=<s>`: Vorhersage in der großen Insel in diesem Takt auf- und zuklappen; die Karten darunter wandern dabei.
+                if let row = Double(env["LOTSE_FILM_ROW"] ?? "") {
+                    for k in 1...max(1, Int(seconds / row)) { DispatchQueue.main.asyncAfter(deadline: .now() + 1 + row * Double(k)) { [model] in model.toggleForecast() } }
                 }
                 if let next = ProcessInfo.processInfo.environment["LOTSE_FILM_SWITCH"] {
                     DispatchQueue.main.asyncAfter(deadline: .now() + 3) { [model] in
