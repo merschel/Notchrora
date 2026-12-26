@@ -340,9 +340,9 @@ struct RoomVolumeRow: View {
             HStack(spacing: 8) {
                 Text(model.volumeName).lineLimit(1).truncationMode(.tail)
                 Spacer(minLength: 0)
-                Text(value(level)).monospacedDigit().foregroundStyle(lit ? DockInk.primary : DockInk.secondary).fixedSize()
+                Text(value(level)).monospacedDigit().foregroundStyle(lit ? LipInk.title : LipInk.second).fixedSize()
             }
-            .font(Theme.font(TypeScale.caption, .medium)).foregroundStyle(DockInk.secondary)
+            .font(Theme.font(TypeScale.caption, .medium)).foregroundStyle(LipInk.second)
             .frame(height: LipSpot.roomHeight)
             GeometryReader { g in
                 let w = g.size.width, k = LipSpot.knobSize

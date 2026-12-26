@@ -317,6 +317,18 @@ enum DockInk {
     static let raised = Color.primary.opacity(0.14)
 }
 
+/// Tönung und Schriftfarben der offenen Musik-Lippe. Auf dem Glas allein ging die Schrift vor hellen Fenstern unter, deshalb liegt
+/// darüber eine ruhige dunkle Tönung: so wenig wie möglich, aber jede Schrift mindestens `LipContrast.least` : 1 vor reinem Weiß.
+/// Die geschlossene Lippe bleibt reines Glas. Farbige Schrift (Akzent) erreicht den Wert nicht, darum gibt es hier keine.
+enum LipInk {
+    static let tint = 0.58, rim = 0.16
+    static let title = Color.primary
+    static let second = DockInk.second
+    /// Auf der helleren Knopffläche (`DockInk.raised`) reicht `primary` nicht.
+    static let button = Color.white
+    static let lit = Color.white.opacity(0.92)
+}
+
 // MARK: - Musik-Lippe am rechten Bildschirmrand
 
 /// Lage und Verhalten der Musik-Lippe: eine schmale schwarze Lippe senkrecht in der Mitte des rechten Bildschirmrands.
@@ -618,6 +630,21 @@ private struct LipSkin: ViewModifier {
     }
 }
 
+/// Die Tönung der offenen Lippe, über dem Glas und unter dem Inhalt (`LipInk`).
+private struct LipShade: View {
+    var radius: CGFloat
+    var ear: CGFloat
+    var body: some View {
+        let shape = LipShape(radius: radius, ear: ear, overhang: LipSkin.overhang)
+        if !LayoutProbe.active {
+            shape.fill(Color.black.opacity(LipInk.tint))
+                .overlay(shape.strokeBorder(Color.white.opacity(LipInk.rim), lineWidth: 1))
+                .padding(.trailing, -LipSkin.overhang)
+                .allowsHitTesting(false).accessibilityHidden(true)
+        }
+    }
+}
+
 /// Form von Lippe und Menü: links gerundet, rechts am Bildschirmrand oben und unten mit nach innen gerundeten Ohren,
 /// damit die Fläche aus dem Rand wächst statt davor zu schweben. `overhang`: so viel liegt rechts hinter dem Rand.
 struct LipShape: InsettableShape {
@@ -702,6 +729,16 @@ final class LipMorphView: NSView {
                 .animation(Motion.content, value: model.track != nil)
         }
     }
+    /// Tönung in Endgröße wie das Glas darunter; ihre Deckkraft läuft mit der Form (`move`).
+    struct Shade: View {
+        @ObservedObject var model: IslandModel
+        var body: some View {
+            ZStack { LipShade(radius: LipSpot.menuRadius, ear: LipSpot.ear) }
+                .frame(width: LipSpot.menuSize.width, height: LipSpot.menuHeight(music: model.track != nil) + 2 * LipSpot.ear)
+                .clipShape(LipShape(radius: LipSpot.menuRadius, ear: LipSpot.ear, overhang: 0))
+                .animation(Motion.content, value: model.track != nil)
+        }
+    }
     struct Content: View {
         @ObservedObject var model: IslandModel
         @ObservedObject var mount: Mount
@@ -713,7 +750,7 @@ final class LipMorphView: NSView {
 
     private(set) var open = false
     private let stage = NSView(), shape = CAShapeLayer(), rim = CAShapeLayer(), rimInner = CAShapeLayer(), edges = NSView()
-    private let glass: NSHostingView<Surface>, card: LipHost<Content>, glyph: NSHostingView<AnyView>
+    private let glass: NSHostingView<Surface>, shade: NSHostingView<Shade>, card: LipHost<Content>, glyph: NSHostingView<AnyView>
     /// Die stehende Lippe. Mit `apart` gehört sie in ein eigenes Fenster: Ihr Glas nimmt den Ton seiner Umgebung im Fenster an und wäre
     /// im großen des Menüs heller.
     let lip: NSHostingView<MusicLipView>
@@ -724,6 +761,7 @@ final class LipMorphView: NSView {
     init(model: IslandModel, apart: Bool = false) {
         self.apart = apart
         glass = NSHostingView(rootView: Surface(model: model))
+        shade = NSHostingView(rootView: Shade(model: model))
         card = LipHost(rootView: Content(model: model, mount: mount))
         lip = NSHostingView(rootView: MusicLipView(model: model, glyph: false))
         glyph = NSHostingView(rootView: Self.mark(model))
@@ -733,9 +771,9 @@ final class LipMorphView: NSView {
         addSubview(stage)
         lip.wantsLayer = true
         if !apart { stage.addSubview(lip) }
-        for v in [glass, edges, glyph, card] as [NSView] { v.wantsLayer = true; stage.addSubview(v) }
-        glass.sizingOptions = []; card.sizingOptions = []; lip.sizingOptions = []; glyph.sizingOptions = []
-        glass.safeAreaRegions = []; card.safeAreaRegions = []; lip.safeAreaRegions = []; glyph.safeAreaRegions = []
+        for v in [glass, shade, edges, glyph, card] as [NSView] { v.wantsLayer = true; stage.addSubview(v) }
+        glass.sizingOptions = []; shade.sizingOptions = []; card.sizingOptions = []; lip.sizingOptions = []; glyph.sizingOptions = []
+        glass.safeAreaRegions = []; shade.safeAreaRegions = []; card.safeAreaRegions = []; lip.safeAreaRegions = []; glyph.safeAreaRegions = []
         for (l, a) in [(rim, DockGlass.rim), (rimInner, DockGlass.rimInner)] {
             l.fillColor = nil; l.lineWidth = 1; l.strokeColor = CGColor(gray: 1, alpha: a); edges.layer?.addSublayer(l)
         }
@@ -748,7 +786,7 @@ final class LipMorphView: NSView {
 
     /// Anderes Modell zeigen (Testbühne).
     func show(_ m: IslandModel) {
-        glass.rootView = Surface(model: m); card.rootView = Content(model: m, mount: mount); lip.rootView = MusicLipView(model: m, glyph: false); glyph.rootView = Self.mark(m)
+        glass.rootView = Surface(model: m); shade.rootView = Shade(model: m); card.rootView = Content(model: m, mount: mount); lip.rootView = MusicLipView(model: m, glyph: false); glyph.rootView = Self.mark(m)
         follow(m)
     }
 
@@ -766,7 +804,7 @@ final class LipMorphView: NSView {
         for l in [shape, rim, rimInner] { l.contentsScale = window?.backingScaleFactor ?? 2 }
     }
     private func frames() {
-        stage.frame = bounds; glass.frame = bounds; card.frame = bounds; edges.frame = bounds
+        stage.frame = bounds; glass.frame = bounds; shade.frame = bounds; card.frame = bounds; edges.frame = bounds
         let small = CGRect(x: bounds.maxX - LipSpot.depth, y: bounds.midY - LipSpot.length / 2 - LipSpot.ear, width: LipSpot.depth, height: LipSpot.length + 2 * LipSpot.ear)
         if !apart { lip.frame = small }
         glyph.frame = small.insetBy(dx: 0, dy: LipSpot.ear)
@@ -793,7 +831,7 @@ final class LipMorphView: NSView {
     private static let hush = CGFloat(0.004)
     /// Deckkräfte in Ruhe. Zu: nur die echte Lippe, offen: Glas in Endgröße mit eigener Kante; die wandernde Kante gibt es nur unterwegs.
     private func rest() {
-        glass.alphaValue = open ? 1 : asleep; card.alphaValue = open ? 1 : 0; lip.alphaValue = open ? asleep : 1; glyph.alphaValue = open ? 0 : 1; edges.alphaValue = 0
+        glass.alphaValue = open ? 1 : asleep; shade.alphaValue = open ? 1 : 0; card.alphaValue = open ? 1 : 0; lip.alphaValue = open ? asleep : 1; glyph.alphaValue = open ? 0 : 1; edges.alphaValue = 0
     }
 
     /// Form von da, wo sie gerade steht, zum neuen Ziel.
@@ -814,6 +852,12 @@ final class LipMorphView: NSView {
         // Aus der Lippe heraus steht die Kante sofort, zu ihr zurück bis zuletzt; am offenen Menü geht sie in die Kante des Glases über.
         k.values = open ? [1, 1, 0] : [edges.layer?.presentation()?.opacity ?? 0, 1, 1]; k.keyTimes = open ? [0, 0.85, 1] : [0, 0.15, 1]; k.duration = open ? seconds : seconds - Self.early
         edges.layer?.add(k, forKey: "move")
+        // Die Tönung läuft mit der Form: gleiche Kurve, gleiche Dauer, beim Abbruch vom aktuellen Stand aus. Zu ist sie ganz weg.
+        let s = CABasicAnimation(keyPath: "opacity")
+        s.fromValue = shade.layer?.presentation()?.opacity ?? Float(shade.alphaValue); s.toValue = open ? 1 : 0
+        s.duration = seconds; s.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+        shade.alphaValue = open ? 1 : 0
+        shade.layer?.add(s, forKey: "move")
     }
     private func fade(_ v: NSView, _ to: CGFloat, _ seconds: Double, after: Double = 0) {
         guard let l = v.layer else { return }
@@ -845,7 +889,7 @@ final class LipMorphView: NSView {
         if !animated || Motion.reduced {
             // „Bewegung reduzieren“: Lippe und Menü wechseln ohne Wachsen, die Fläche blendet nur ein.
             mount.on = on; move(0)
-            for v in [glass, card, lip, glyph, edges] as [NSView] { v.layer?.removeAllAnimations() }
+            for v in [glass, shade, card, lip, glyph, edges] as [NSView] { v.layer?.removeAllAnimations() }
             rest()
             if animated {
                 let a = CABasicAnimation(keyPath: "opacity")
@@ -881,6 +925,7 @@ private struct LipForm: ViewModifier, Animatable {
             .frame(width: LipSpot.depth + (LipSpot.menuSize.width - LipSpot.depth) * p,
                    height: LipSpot.length + (height - LipSpot.length) * p, alignment: .trailing)
             .padding(.vertical, e)
+            .background(LipShade(radius: LipSpot.depth / 2 + (LipSpot.menuRadius - LipSpot.depth / 2) * p, ear: e).opacity(p))
             .modifier(LipSkin(radius: LipSpot.depth / 2 + (LipSpot.menuRadius - LipSpot.depth / 2) * p, ear: e))
     }
 }
@@ -994,7 +1039,7 @@ private struct LipTimes: View {
             Spacer(minLength: 0)
             Text(MusicLipMenu.clock(played.flatMap { p in total.map { Double(max(0, $0 - p)) } }, minus: true))
         }
-        .font(Theme.font(TypeScale.caption, .medium)).monospacedDigit().foregroundStyle(DockInk.secondary)
+        .font(Theme.font(TypeScale.caption, .medium)).monospacedDigit().foregroundStyle(LipInk.second)
         .frame(height: LipSpot.timesHeight)
     }
 }
@@ -1058,6 +1103,7 @@ struct MusicLipMenu: View {
         .modifier(LandedOverlay(model: model, place: .lip, dock: true))
         .padding(LipSpot.menuPad)
         .frame(width: LipSpot.menuSize.width, height: LipSpot.menuHeight(music: model.track != nil))
+        .environment(\.colorScheme, .dark)      // die Tönung ist in beiden Modi dunkel, also immer helle Schrift
     }
 
     /// Wie „Jetzt läuft“ im Kontrollzentrum: oben Cover, Titel und Raumwahl, darunter der Fortschritt mit Zeiten,
@@ -1070,8 +1116,8 @@ struct MusicLipMenu: View {
                         Cover(image: t.artwork, size: LipSpot.coverSize, radius: LipSpot.itemRadius)
                         VStack(alignment: .leading, spacing: 4) {
                             Text(model.discreet ? (t.isPlaying ? "Musik läuft" : "Pausiert") : t.title)
-                                .font(Theme.font(TypeScale.body, .semibold)).foregroundStyle(DockInk.primary)
-                            if !model.discreet { Text(t.artist).font(Theme.font(TypeScale.small)).foregroundStyle(DockInk.secondary) }
+                                .font(Theme.font(TypeScale.body, .semibold)).foregroundStyle(LipInk.title)
+                            if !model.discreet { Text(t.artist).font(Theme.font(TypeScale.small)).foregroundStyle(LipInk.second) }
                         }
                         .lineLimit(1)
                         Spacer(minLength: 0)
@@ -1109,10 +1155,10 @@ struct MusicLipMenu: View {
             HStack(spacing: 8) {
                 Cover(image: nil, size: LipSpot.coverSize, radius: LipSpot.itemRadius).opacity(0.5)
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("Nichts läuft").font(Theme.font(TypeScale.body, .medium)).foregroundStyle(DockInk.primary)
-                    Text("Spotify ist gerade still").font(Theme.font(TypeScale.small)).foregroundStyle(DockInk.secondary)
+                    Text("Nichts läuft").font(Theme.font(TypeScale.body, .medium)).foregroundStyle(LipInk.title)
+                    Text("Spotify ist gerade still").font(Theme.font(TypeScale.small)).foregroundStyle(LipInk.second)
                     if let h = model.musicHint {
-                        let line = Text(h).font(Theme.font(TypeScale.caption)).foregroundStyle(Theme.accent).lineLimit(2).fixedSize(horizontal: false, vertical: true)
+                        let line = Text(h).font(Theme.font(TypeScale.caption)).foregroundStyle(LipInk.title).lineLimit(2).fixedSize(horizontal: false, vertical: true)
                         if h == IslandModel.spotifyLocked {
                             Button { NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Automation")!) } label: { line }
                                 .buttonStyle(.press).help("Systemeinstellungen → Automation öffnen")
@@ -1128,10 +1174,10 @@ struct MusicLipMenu: View {
                     Image(systemName: model.musicStarting ? "pause.fill" : "play.fill").font(.system(size: 11, weight: .bold))
                     Text(model.musicStarting ? "Spielt gleich …" : "Spotify fortsetzen").font(Theme.font(TypeScale.body, .medium))
                 }
-                .foregroundStyle(hovered == "resume" ? Theme.onIce : DockInk.primary)
+                .foregroundStyle(hovered == "resume" ? Theme.onIce : LipInk.button)
                 .frame(maxWidth: .infinity).frame(height: 32)
                 .background(RoundedRectangle(cornerRadius: LipSpot.itemRadius, style: .continuous)
-                    .fill(hovered == "resume" ? Color.white.opacity(0.92) : DockInk.raised))
+                    .fill(hovered == "resume" ? LipInk.lit : DockInk.raised))
                 .contentShape(Rectangle())
             }
             .buttonStyle(.press).disabled(model.musicStarting)

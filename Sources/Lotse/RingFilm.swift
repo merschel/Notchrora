@@ -9,6 +9,8 @@ import SwiftUI
 /// Modus `lippe-tausch`: dieselbe Bewegung mit den echten Fenstern der App (`DockMusicWindow`) samt allem, was nach dem Schließen geschieht;
 /// braucht `LOTSE_FILM_BACK` und zählt mit, welches Fenster einen Klick auf die Lippe und ins leere Menüfeld bekäme.
 /// `LOTSE_FILM_BACK=1` (oder `ruhig` für eine einfarbige, `bewegt` für eine laufende Fläche) legt ein Muster dahinter und nimmt beides zusammen auf: Nur so ist zu sehen, was das Systemglas durchlässt.
+/// `weiss`, `schwarz` und `bunt` sind die Hintergründe für den Kontrast der offenen Lippe, `LOTSE_FILM_LIGHT=1` zeigt alles im hellen Modus.
+/// `LOTSE_FILM_RAW=1` nimmt den Ausschnitt so auf, wie er auf dem Bildschirm steht: Eine Aufnahme nur einzelner Fenster zeigt schwarze Bilder, die es dort nie gab.
 /// Modus `lippe`: statt der Insel die Musik-Lippe, geht alle 1,5 s auf oder zu. `LOTSE_FILM_STEPS=ruht,working,waiting,…` schaltet die
 /// Sessions der kleinen Insel alle 1,5 s weiter (`LOTSE_FILM_PACE` in Sekunden, für den Abbruch mitten in der Bewegung).
 /// `LOTSE_FILM_SWITCH=<status>` wechselt nach 3 s den Zustand der ersten Session (working, waiting, done).
@@ -35,7 +37,7 @@ import SwiftUI
         lip = mode.hasPrefix("lippe") ? LipMorphView(model: model) : nil
         if let lip {
             // Wie in der App: durchsichtiges Fenster, darin nur Lippe und Menü.
-            model.track = LipRun.track("Lied A", at: 40)
+            var t = LipRun.track("Beispieltitel", at: 40); t.artist = "Beispielinterpret"; model.track = t
             model.room.demo(.init(level: 0.35, muted: false))
             let size = CGSize(width: LipSpot.menuSize.width, height: LipSpot.menuSize.height + 2 * LipSpot.ear)
             window.setFrame(CGRect(x: window.frame.minX, y: window.frame.maxY - size.height, width: size.width, height: size.height), display: false)
@@ -48,10 +50,13 @@ import SwiftUI
     func run(_ seconds: Double) {
         if let first = steps.first { model.track = nil; model.events = []; model.notices = []; model.unread = 0; set(first) }
         let env = ProcessInfo.processInfo.environment
+        if env["LOTSE_FILM_LIGHT"] == "1" { NSApp.appearance = NSAppearance(named: .aqua) }
         if let look = env["LOTSE_FILM_BACK"] {
             let b = NSWindow(contentRect: window.frame, styleMask: .borderless, backing: .buffered, defer: false)
             b.isReleasedWhenClosed = false; b.level = window.level; b.ignoresMouseEvents = true
-            b.contentView = look == "ruhig" ? NSHostingView(rootView: Canvas { c, size in c.fill(Path(CGRect(origin: .zero, size: size)), with: .color(Color(white: 0.5))) })
+            let plain = ["ruhig": 0.5, "weiss": 1, "schwarz": 0][look]
+            b.contentView = plain != nil ? NSHostingView(rootView: Canvas { c, size in c.fill(Path(CGRect(origin: .zero, size: size)), with: .color(Color(white: plain!))) })
+                : look == "bunt" ? NSHostingView(rootView: LinearGradient(colors: [.blue, .orange, .white], startPoint: .topLeading, endPoint: .bottomTrailing))
                 : look == "bewegt" ? NSHostingView(rootView: TimelineView(.animation) { t in
                     LinearGradient(colors: [.blue, .orange, .white], startPoint: .leading, endPoint: .trailing)
                         .hueRotation(.degrees(t.date.timeIntervalSinceReferenceDate * 40))
@@ -88,7 +93,7 @@ import SwiftUI
                 var filter = SCContentFilter(desktopIndependentWindow: own)
                 if let back, let under = content.windows.first(where: { $0.windowID == CGWindowID(back.windowNumber) }),
                    let shown = content.displays.first(where: { $0.frame.intersects(under.frame) }) {
-                    filter = SCContentFilter(display: shown, including: [under] + ours)
+                    filter = env["LOTSE_FILM_RAW"] == "1" ? SCContentFilter(display: shown, excludingWindows: []) : SCContentFilter(display: shown, including: [under] + ours)
                     cfg.sourceRect = area.offsetBy(dx: under.frame.minX - shown.frame.minX, dy: under.frame.minY - shown.frame.minY)
                 }
                 let st = SCStream(filter: filter, configuration: cfg, delegate: nil)

@@ -48,6 +48,8 @@ struct LandedBadge: View {
     var target: String
     /// Schrift auf dem Dock-Glas (`DockInk`) oder in der Insel (`Theme`).
     var dock = false
+    /// Auf der getönten Lippe hat die Akzentfarbe zu wenig Kontrast (`LipInk`).
+    var ink = Theme.accent
     var body: some View {
         HStack(spacing: 10) {
             ZStack {
@@ -58,7 +60,7 @@ struct LandedBadge: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(title).font(Theme.font(TypeScale.body, .semibold)).foregroundStyle(dock ? DockInk.primary : Theme.text)
                 if !target.isEmpty {
-                    Text(target).font(Theme.font(TypeScale.small, .medium)).foregroundStyle(Theme.accent)
+                    Text(target).font(Theme.font(TypeScale.small, .medium)).foregroundStyle(ink)
                 }
             }
             .lineLimit(1)
@@ -78,7 +80,7 @@ struct LandedOverlay: ViewModifier {
             .opacity(shown == nil ? 1 : 0)
             .overlay {
                 if let l = shown {
-                    LandedBadge(title: l.title, target: l.target, dock: dock)
+                    LandedBadge(title: l.title, target: l.target, dock: dock, ink: place == .lip ? LipInk.second : Theme.accent)
                         .transition(.opacity)
                         .allowsHitTesting(false)
                 }
