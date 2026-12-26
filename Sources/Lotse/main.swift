@@ -324,18 +324,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             RingLayerView.compare(dir); WaveLayerView.compare(dir); exit(0)
         }
         if args.contains("--selftest") {
-            let problems = IslandFlow.selfTest() + Risk.selfTest() + WindowSnap.selfTest() + ClaudeHooks.selfTest() + Leave.selfTest() + DockSpot.selfTest() + LipSpot.selfTest() + ResumePlan.selfTest() + UsageText.selfTest() + DockShelfLayout.selfTest() + DockEvent.selfTest() + SpotifyConnect.selfTest() + Sonos.selfTest() + RoomVolume.selfTest() + KnobTrack.selfTest() + LayoutCheck.selfTest() + DockCheck.selfTest() + RingLayerView.selfTest() + HookScripts.selfTest() + LogFile.selfTest()
-            print(problems.isEmpty ? "Selbsttest: Insel-Abläufe, Risiko-Regeln, Einrast-Zonen, Claude-Hooks, Losgehen und Dock-Musik in Ordnung" : problems.joined(separator: "\n"))
+            let problems = IslandFlow.selfTest() + Risk.selfTest() + WindowSnap.selfTest() + ClaudeHooks.selfTest() + Agent.selfTest() + Leave.selfTest() + DockSpot.selfTest() + LipSpot.selfTest() + ResumePlan.selfTest() + UsageText.selfTest() + DockShelfLayout.selfTest() + DockEvent.selfTest() + SpotifyConnect.selfTest() + Sonos.selfTest() + RoomVolume.selfTest() + KnobTrack.selfTest() + LayoutCheck.selfTest() + DockCheck.selfTest() + RingLayerView.selfTest() + HookScripts.selfTest() + LogFile.selfTest()
+            print(problems.isEmpty ? "Selbsttest: Insel-Abläufe, Risiko-Regeln, Einrast-Zonen, Hooks aller Coding-KIs, Losgehen und Dock-Musik in Ordnung" : problems.joined(separator: "\n"))
             exit(problems.isEmpty ? 0 : 1)
         }
-        // Für die Installation durch Claude: Hooks eintragen bzw. den Stand der Einrichtung als Text ausgeben.
-        if args.contains("--connect-claude") {
-            do { try ClaudeHooks.install(); print("Claude Code verbunden: Hooks stehen in ~/.claude/settings.json") ; exit(0) }
-            catch { print("FEHLER: \(error.localizedDescription)"); exit(1) }
-        }
-        if args.contains("--disconnect-claude") {
-            do { try ClaudeHooks.remove(); print("Lotses Hooks sind aus ~/.claude/settings.json entfernt"); exit(0) }
-            catch { print("FEHLER: \(error.localizedDescription)"); exit(1) }
+        // Für die Installation durch Claude: Hooks eintragen und wieder entfernen.
+        // `--connect-claude`, `--disconnect-claude`, ebenso mit codex, copilot, grok und antigravity; mehrere auf einmal gehen auch.
+        let on = Agent.allCases.filter { args.contains("--connect-\($0.rawValue)") }
+        let off = Agent.allCases.filter { args.contains("--disconnect-\($0.rawValue)") }
+        if !on.isEmpty || !off.isEmpty {
+            var failed = false
+            func run(_ work: () throws -> Void) { do { try work() } catch { print("FEHLER: \(error.localizedDescription)"); failed = true } }
+            for a in on { run { try ClaudeHooks.install(a); print("\(a.title) verbunden: Hooks stehen in ~/\(a.settingsPath)") } }
+            for a in off { run { try ClaudeHooks.remove(a); print("Lotses Hooks sind aus ~/\(a.settingsPath) entfernt") } }
+            exit(failed ? 1 : 0)
         }
         // Film-Aufnahme: spielt eine Vorführung am Notch ab und schneidet dabei nur das eigene Insel-Fenster mit.
         if let i = args.firstIndex(of: "--film"), args.count > i + 1 {
@@ -973,6 +975,13 @@ enum Demo {
                        "/Library/Fonts/Arial Unicode.ttf", "/System/Applications/Calendar.app"]
                 .map { ShelfItem(url: URL(fileURLWithPath: $0), added: now) }
         default: m.mode = .expanded; tall = true
+        }
+        // LOTSE_AGENT=codex|copilot|grok|antigravity: die erste Session (mit Rückfrage und Hinweis) gehört dieser KI.
+        if let a = Agent(rawValue: ProcessInfo.processInfo.environment["LOTSE_AGENT"] ?? ""), !m.sessions.isEmpty {
+            m.sessions[0].agent = a
+            for i in m.asks.indices { m.asks[i].agent = a }
+            m.peekNotice?.agent = a
+            if let t = m.peekNotice?.title { m.peekNotice?.title = t.replacingOccurrences(of: "Claude", with: a.name) }
         }
 
         return (m, tall)

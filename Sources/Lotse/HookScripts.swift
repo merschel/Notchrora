@@ -1,18 +1,32 @@
 import Foundation
 
-/// Die beiden Skripte, die Lotse in Claude Code als Hooks einträgt. Sie legen nur ab, was die Insel zeigt.
+/// Die beiden Skripte, die Lotse in Claude Code als Hooks einträgt, mit Namen als Argument auch in die anderen Coding-KIs (`Agent`). Sie legen nur ab, was die Insel zeigt.
 enum HookScripts {
     /// Legt Ereignisse für die Insel ab. Blockiert nie.
     static let event = """
     #!/bin/sh
-    # Lotse: legt Claude-Code-Hook-Ereignisse fuer die Insel ab. Blockiert nie.
+    # Lotse: legt Hook-Ereignisse von Claude Code und, mit Namen als Argument, von anderen Coding-KIs fuer die Insel ab. Blockiert nie.
     umask 077
-    d="$HOME/Library/Application Support/Lotse/events"
+    a="$1"
+    b="$HOME/Library/Application Support/Lotse"
+    d="$b/events"
+    # Antigravity erwartet auf jeden Hook eine Antwort. Leer heisst: nichts einzuwenden.
+    [ "$a" = antigravity ] && printf '{}'
     [ -d "$d" ] || exit 0
     pgrep -xq Lotse || exit 0
     f="$d/$(date +%s)-$$-$RANDOM"
+    in=$(cat)
+    # Grok Build (frueher Cursor) ruft auch die Hooks von Claude Code auf. Ist es selbst verbunden, kaeme alles doppelt.
+    case "$a:$in" in
+        :*'"cursor_version"'*) grep -q Lotse/claude-hook.sh "$HOME/.cursor/hooks.json" 2>/dev/null && exit 0; a=grok ;;
+    esac
+    if [ -n "$a" ]; then
+        printf '%s' "$in" | /usr/bin/jq -c --arg agent "$a" --arg b "$__CFBundleIdentifier" -f "$b/agents.jq" > "$f.tmp" 2>/dev/null
+        if [ -s "$f.tmp" ]; then mv "$f.tmp" "$f.json" 2>/dev/null; else rm -f "$f.tmp"; fi
+        exit 0
+    fi
     # Nur das Nötige behalten (keine Dateiinhalte/Tool-Ausgaben) und merken, wo die Session läuft.
-    /usr/bin/jq -c --arg h "$CLAUDE_CODE_HOST_SESSION_ID" --arg e "$CLAUDE_CODE_ENTRYPOINT" --arg b "$__CFBundleIdentifier" \
+    printf '%s' "$in" | /usr/bin/jq -c --arg h "$CLAUDE_CODE_HOST_SESSION_ID" --arg e "$CLAUDE_CODE_ENTRYPOINT" --arg b "$__CFBundleIdentifier" \
         'del(.tool_response, .tool_input.content, .tool_input.new_string, .tool_input.old_string, .tool_input.edits, .tool_input.new_source, .tool_input.prompt, .prompt) | (if (.last_assistant_message | type) == "string" then .last_assistant_message |= .[0:600] else . end) + {lotse_host:$h, lotse_entry:$e, lotse_bundle:$b}' \
         > "$f.tmp" 2>/dev/null || { rm -f "$f.tmp"; exit 0; }
     mv "$f.tmp" "$f.json" 2>/dev/null
@@ -20,7 +34,7 @@ enum HookScripts {
     """
 
     /// Meldet eine Freigabe-Anfrage und wartet kurz auf die Antwort aus der Insel.
-    /// Ohne Antwort endet das Skript ohne Entscheidung, dann fragt Claude ganz normal selbst.
+    /// Ohne Antwort endet das Skript ohne Entscheidung, dann fragt Claude (oder Codex) ganz normal selbst.
     static let ask = """
     #!/bin/sh
     umask 077
@@ -30,9 +44,14 @@ enum HookScripts {
     id="ask-$(date +%s)-$$"
     in=$(cat)
     tool=$(printf '%s' "$in" | /usr/bin/jq -r '.tool_name // ""' 2>/dev/null)
-    printf '%s' "$in" | /usr/bin/jq -c --arg h "$CLAUDE_CODE_HOST_SESSION_ID" --arg e "$CLAUDE_CODE_ENTRYPOINT" --arg b "$__CFBundleIdentifier" \
-        '(if ((.tool_name // "") | test("^(Edit|Write|MultiEdit|NotebookEdit)$")) then del(.tool_input.content, .tool_input.new_string, .tool_input.old_string, .tool_input.edits, .tool_input.new_source) elif ((.tool_name // "") | test("^(Task|Agent)$")) then del(.tool_input.prompt) else . end) + {lotse_host:$h, lotse_entry:$e, lotse_bundle:$b}' \
-        > "$b/events/$id.tmp" 2>/dev/null || { rm -f "$b/events/$id.tmp"; exit 0; }
+    if [ -n "$1" ]; then
+        printf '%s' "$in" | /usr/bin/jq -c --arg agent "$1" --arg b "$__CFBundleIdentifier" -f "$b/agents.jq" > "$b/events/$id.tmp" 2>/dev/null
+        [ -s "$b/events/$id.tmp" ] || { rm -f "$b/events/$id.tmp"; exit 0; }
+    else
+        printf '%s' "$in" | /usr/bin/jq -c --arg h "$CLAUDE_CODE_HOST_SESSION_ID" --arg e "$CLAUDE_CODE_ENTRYPOINT" --arg b "$__CFBundleIdentifier" \
+            '(if ((.tool_name // "") | test("^(Edit|Write|MultiEdit|NotebookEdit)$")) then del(.tool_input.content, .tool_input.new_string, .tool_input.old_string, .tool_input.edits, .tool_input.new_source) elif ((.tool_name // "") | test("^(Task|Agent)$")) then del(.tool_input.prompt) else . end) + {lotse_host:$h, lotse_entry:$e, lotse_bundle:$b}' \
+            > "$b/events/$id.tmp" 2>/dev/null || { rm -f "$b/events/$id.tmp"; exit 0; }
+    fi
     mv "$b/events/$id.tmp" "$b/events/$id.json" 2>/dev/null || exit 0
     # Eine Frage an dich ist keine Freigabe: nur melden, beantwortet wird sie in Claude.
     [ "$tool" = "AskUserQuestion" ] && exit 0

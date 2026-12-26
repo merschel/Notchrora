@@ -33,3 +33,4 @@ jobs:
         with:
           persist-credentials: false
       - run: shellcheck ./*.sh scripts/*.sh
+      - run: scripts/hooktest.sh

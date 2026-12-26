@@ -21,11 +21,12 @@ struct Notice: Identifiable {
     var date: Date = Date()
     var url: URL? = nil
     var sessionID: String? = nil
+    var agent = Agent.claude       // welche Coding-KI sich meldet (bei `kind == .claude`)
     var brief = false              // kurze Bestätigung ohne Knöpfe
     var symbol: String? = nil      // Symbol für kleine Meldungen (Laden, Kopfhörer …)
     var card: String? = nil        // gestaltete Geräte-Karte, z. B. "headphones"
     /// Claude wartet auf dich (Freigabe, Frage, Eingabe): Punkt, Ring und Hauptknopf sind dann golden.
-    var needsYou: Bool { kind == .claude && ["Claude braucht dich", "Claude wartet auf dein OK", "Claude hat eine Frage"].contains(title) }
+    var needsYou: Bool { kind == .claude && [agent.needsYou, agent.waits, agent.asks].contains(title) }
     /// Nummer des Eintrags in der Mitteilungszentrale – verschwindet er dort (gelesen, weggeklickt), geht er auch hier.
     var recordID: Int64? = nil
     /// Wie lange der Hinweis stehen bleibt (Sekunden); nil = übliche Dauer. Termin-Erinnerungen bleiben länger.
@@ -178,6 +179,7 @@ struct ClaudeSession: Identifiable {
     var host = ""                  // Kennung der Session in der Claude-App (local_…)
     var bundle = ""
     var titled = false
+    var agent = Agent.claude
 }
 
 /// Eine Freigabe, die Claude gerade erfragt und die aus der Insel beantwortet werden kann.
@@ -191,6 +193,7 @@ struct PermissionAsk: Identifiable {
     var risk = ""                  // warum der Befehl heikel ist – leer = unauffällig
     /// Stellt Claude eine Frage (statt um eine Freigabe zu bitten), stehen hier Frage und Antwortmöglichkeiten.
     var questions: [Question] = []
+    var agent = Agent.claude
     var isQuestion: Bool { !questions.isEmpty }
 
     struct Question: Identifiable {
@@ -352,9 +355,9 @@ final class IslandModel: ObservableObject {
     func resurfaceAsk() {
         guard let ask = asks.first else { return }
         if mode == .expanded { withAnimation(Motion.content) { tab = .home }; return }
-        post(Notice(kind: .claude, appID: Apps.claude, appName: "Claude · \(ask.project)",
-                    title: "Claude wartet auf dein OK", body: ask.summary.isEmpty ? ask.detail : ask.summary,
-                    sessionID: ask.sessionID))
+        post(Notice(kind: .claude, appID: ask.agent.bundle, appName: "\(ask.agent.name) · \(ask.project)",
+                    title: ask.agent.waits, body: ask.summary.isEmpty ? ask.detail : ask.summary,
+                    sessionID: ask.sessionID, agent: ask.agent))
     }
     @Published var hasNotch = false
     @Published var notchWidth: CGFloat = 0
@@ -438,9 +441,10 @@ final class IslandModel: ObservableObject {
     @Published var dropTarget: String?
     /// Wo die Session-Ziele in der Insel liegen (Fensterkoordinaten, oben links = 0).
     var dropFrames: [String: CGRect] = [:]
-    /// Sessions, an die man eine Datei geben kann: die drei zuletzt aktiven.
+    /// Sessions, an die man eine Datei geben kann: die drei zuletzt aktiven. Nur Claude: Bei den anderen lässt sich nicht
+    /// sicherstellen, dass das Eingabefeld vorn ist – der Pfad landete sonst womöglich mitten im Code.
     var dropSessions: [ClaudeSession] {
-        Array(sessions.filter { $0.status != .done && (!$0.host.isEmpty || !$0.bundle.isEmpty || !$0.cwd.isEmpty) }
+        Array(sessions.filter { $0.agent == .claude && $0.status != .done && (!$0.host.isEmpty || !$0.bundle.isEmpty || !$0.cwd.isEmpty) }
             .sorted { $0.updated > $1.updated }.prefix(3))
     }
     @Published var stowBusy = false
@@ -674,7 +678,7 @@ final class IslandModel: ObservableObject {
             switch notice.kind {
             case .system: shown.title = "Neue Mitteilung"
             case .calendar: shown.title = "Termin"
-            case .claude: shown.appName = "Claude"
+            case .claude: shown.appName = notice.agent.name
             case .info: break
             }
             // Wann ein Termin beginnt, verrät nichts – nur der Titel bleibt verborgen.

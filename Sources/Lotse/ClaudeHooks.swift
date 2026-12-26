@@ -1,43 +1,28 @@
 import Foundation
 
-/// Trägt Lotses Hooks in die Einstellungen von Claude Code ein (`~/.claude/settings.json`).
+/// Trägt Lotses Hooks in die Einstellungen von Claude Code ein (`~/.claude/settings.json`) – und auf Wunsch in die der
+/// anderen Coding-KIs. Welche Datei und welche Ereignisse das je Werkzeug sind, steht in `Agent.swift`.
 ///
-/// Über diese Hooks erfährt die Insel, woran Claude arbeitet, wann eine Session fertig ist und wann
+/// Über diese Hooks erfährt die Insel, woran die KI arbeitet, wann eine Session fertig ist und wann
 /// eine Freigabe wartet. Fremde Einträge bleiben unberührt; vor der ersten Änderung entsteht eine Sicherung.
 enum ClaudeHooks {
     enum State: Equatable {
         case connected            // alle Einträge vorhanden
         case partial              // einige fehlen (z. B. nach einem Update von Lotse)
         case missing              // nichts eingetragen
-        case unreadable           // settings.json ist kein gültiges JSON – Lotse fasst sie nicht an
+        case unreadable           // die Datei ist kein gültiges JSON – Lotse fasst sie nicht an
     }
 
     enum Problem: LocalizedError {
-        case unreadable
+        case unreadable(Agent)
         var errorDescription: String? {
-            "Die Datei ~/.claude/settings.json lässt sich nicht lesen. Lotse hat sie nicht verändert – bitte Claude bitten, sie zu reparieren."
+            switch self {
+            case .unreadable(let agent): return "Die Datei ~/\(agent.settingsPath) lässt sich nicht lesen. Lotse hat sie nicht verändert – bitte Claude bitten, sie zu reparieren."
+            }
         }
     }
 
-    static var settingsURL: URL {
-        FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".claude/settings.json")
-    }
-
-    /// Ereignis → (Skript, Wartezeit in Sekunden, im Hintergrund).
-    private static let wanted: [(event: String, ask: Bool, timeout: Int, async: Bool)] = [
-        ("SessionStart", false, 5, false), ("SessionEnd", false, 5, false), ("UserPromptSubmit", false, 5, false),
-        ("Stop", false, 5, false), ("Notification", false, 5, false),
-        ("PreToolUse", false, 5, true), ("PostToolUse", false, 5, true), ("PostToolUseFailure", false, 5, true),
-        ("PermissionRequest", true, 60, false),
-    ]
-
-    /// Der Befehl prüft erst, ob das Skript noch da ist – so stört ein gelöschtes Lotse Claude nie.
-    private static func command(ask: Bool) -> String {
-        let path = (ask ? ClaudeSource.askHook : ClaudeSource.hook).path
-        return "[ ! -x '\(path)' ] || '\(path)'"
-    }
-
-    private static func marker(ask: Bool) -> String { ask ? "Lotse/claude-ask.sh" : "Lotse/claude-hook.sh" }
+    private static let markers = ["Lotse/claude-hook.sh", "Lotse/claude-ask.sh"]
 
     private static func read(_ url: URL) -> [String: Any]?? {
         guard FileManager.default.fileExists(atPath: url.path) else { return .some(nil) }
@@ -47,66 +32,73 @@ enum ClaudeHooks {
         return .some(json)
     }
 
-    private static func has(_ hooks: [String: Any], _ event: String, ask: Bool) -> Bool {
-        for group in hooks[event] as? [[String: Any]] ?? [] {
-            for h in group["hooks"] as? [[String: Any]] ?? [] where (h["command"] as? String ?? "").contains(marker(ask: ask)) {
-                return true
-            }
-        }
-        return false
+    /// Der Eintrag ohne Lotses Befehle; nil, wenn dann nichts übrig ist.
+    private static func strip(_ group: [String: Any], _ marks: [String] = markers) -> [String: Any]? {
+        func ours(_ h: [String: Any]) -> Bool { marks.contains { (h["command"] as? String ?? "").contains($0) } }
+        guard let inner = group["hooks"] as? [[String: Any]] else { return ours(group) ? nil : group }
+        let rest = inner.filter { !ours($0) }
+        if rest.count == inner.count { return group }
+        if rest.isEmpty { return nil }
+        var g = group
+        g["hooks"] = rest
+        return g
     }
 
-    static func state(at url: URL = settingsURL) -> State {
-        guard let file = read(url) else { return .unreadable }
-        let hooks = file?["hooks"] as? [String: Any] ?? [:]
-        let found = wanted.filter { has(hooks, $0.event, ask: $0.ask) }.count
-        return found == wanted.count ? .connected : found == 0 ? .missing : .partial
+    private static func has(_ hooks: [String: Any], _ h: Agent.Hook) -> Bool {
+        (hooks[h.event] as? [[String: Any]] ?? []).contains { g in
+            let rest = strip(g, [markers[h.ask ? 1 : 0]])
+            return rest.map { !NSDictionary(dictionary: $0).isEqual(to: g) } ?? true
+        }
+    }
+
+    static func state(_ agent: Agent = .claude, at url: URL? = nil) -> State {
+        guard let file = read(url ?? agent.settingsURL) else { return .unreadable }
+        let hooks = file?[agent.hooksKey] as? [String: Any] ?? [:]
+        let found = agent.hooks.filter { has(hooks, $0) }.count
+        return found == agent.hooks.count ? .connected : found == 0 ? .missing : .partial
     }
 
     /// Ergänzt fehlende Einträge. Vorhandenes – auch von anderen Werkzeugen – bleibt stehen.
-    static func install(at url: URL = settingsURL) throws {
-        guard let file = read(url) else { throw Problem.unreadable }
-        var root = file ?? [:]
-        var hooks = root["hooks"] as? [String: Any] ?? [:]
+    static func install(_ agent: Agent = .claude, at place: URL? = nil) throws {
+        let url = place ?? agent.settingsURL
+        guard let file = read(url) else { throw Problem.unreadable(agent) }
+        var root = file ?? (agent == .copilot || agent == .grok ? ["version": 1] : [:])
+        // Steht an der Stelle etwas anderes als erwartet, nicht überschreiben.
+        if let there = root[agent.hooksKey], !(there is [String: Any]) { throw Problem.unreadable(agent) }
+        var hooks = root[agent.hooksKey] as? [String: Any] ?? [:]
         var changed = false
-        for w in wanted where !has(hooks, w.event, ask: w.ask) {
-            var entry: [String: Any] = ["type": "command", "command": command(ask: w.ask), "timeout": w.timeout]
-            if w.async { entry["async"] = true }
-            var groups = hooks[w.event] as? [[String: Any]] ?? []
-            groups.append(["hooks": [entry]])
-            hooks[w.event] = groups
+        for h in agent.hooks where !has(hooks, h) {
+            if let there = hooks[h.event], !(there is [[String: Any]]) { throw Problem.unreadable(agent) }
+            hooks[h.event] = (hooks[h.event] as? [[String: Any]] ?? []) + [agent.entry(h)]
             changed = true
         }
         guard changed else { return }
-        root["hooks"] = hooks
+        root[agent.hooksKey] = hooks
         let fm = FileManager.default
         try fm.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
         // Einmalige Sicherung des Standes vor Lotse.
-        let backup = url.deletingLastPathComponent().appendingPathComponent("settings.json.vor-lotse")
+        let backup = url.appendingPathExtension("vor-lotse")
         if fm.fileExists(atPath: url.path), !fm.fileExists(atPath: backup.path) { try? fm.copyItem(at: url, to: backup) }
-        let data = try JSONSerialization.data(withJSONObject: root, options: [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes])
-        try data.write(to: url, options: .atomic)
+        try write(root, to: url)
     }
 
     /// Nimmt Lotses Einträge wieder heraus (für die Deinstallation).
-    static func remove(at url: URL = settingsURL) throws {
-        guard let file = read(url) else { throw Problem.unreadable }
-        guard var root = file, var hooks = root["hooks"] as? [String: Any] else { return }
+    static func remove(_ agent: Agent = .claude, at place: URL? = nil) throws {
+        let url = place ?? agent.settingsURL
+        guard let file = read(url) else { throw Problem.unreadable(agent) }
+        guard var root = file, var hooks = root[agent.hooksKey] as? [String: Any] else { return }
         for (event, value) in hooks {
-            guard var groups = value as? [[String: Any]] else { continue }
-            groups = groups.compactMap { group in
-                var g = group
-                let rest = (g["hooks"] as? [[String: Any]] ?? []).filter {
-                    let c = $0["command"] as? String ?? ""
-                    return !c.contains(marker(ask: false)) && !c.contains(marker(ask: true))
-                }
-                if rest.isEmpty { return nil }
-                g["hooks"] = rest
-                return g
-            }
-            if groups.isEmpty { hooks[event] = nil } else { hooks[event] = groups }
+            guard let groups = value as? [[String: Any]] else { continue }
+            let rest = groups.compactMap { strip($0) }
+            hooks[event] = rest.isEmpty ? nil : rest
         }
-        if hooks.isEmpty { root["hooks"] = nil } else { root["hooks"] = hooks }
+        root[agent.hooksKey] = hooks.isEmpty ? nil : hooks
+        // Bleibt nichts Fremdes übrig, war es nur Lotses Datei. Die Einstellungen von Claude Code bleiben immer liegen.
+        if agent != .claude, root.keys.allSatisfy({ $0 == "version" }) { try FileManager.default.removeItem(at: url); return }
+        try write(root, to: url)
+    }
+
+    private static func write(_ root: [String: Any], to url: URL) throws {
         let data = try JSONSerialization.data(withJSONObject: root, options: [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes])
         try data.write(to: url, options: .atomic)
     }
@@ -136,6 +128,27 @@ enum ClaudeHooks {
         try? "{ kaputt".write(to: url, atomically: true, encoding: .utf8)
         if state(at: url) != .unreadable { out.append("HOOKS: kaputte Datei nicht erkannt") }
         if (try? install(at: url)) != nil { out.append("HOOKS: kaputte Datei wurde überschrieben") }
+        // Die anderen Werkzeuge: neben Fremdem eintragen, zweimal ohne Verdopplung, wieder heraus. Allein bleibt keine Datei zurück.
+        for a in Agent.others {
+            let event = a.hooks[0].event
+            let theirs: [String: Any] = a == .codex ? ["hooks": [["type": "command", "command": "echo fremd"]]] : ["command": "echo fremd"]
+            let before: NSDictionary = [(a == .antigravity ? "fremd" : "hooks"): [event: [theirs]]]
+            do {
+                try? FileManager.default.removeItem(at: url)
+                try JSONSerialization.data(withJSONObject: before).write(to: url)
+                try install(a, at: url)
+                let once = try Data(contentsOf: url)
+                try install(a, at: url)
+                if try Data(contentsOf: url) != once { out.append("HOOKS \(a.name): zweimal eintragen ändert die Datei") }
+                if state(a, at: url) != .connected { out.append("HOOKS \(a.name): nach dem Eintragen nicht verbunden") }
+                try remove(a, at: url)
+                let after = try JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any] ?? [:]
+                if !before.isEqual(to: after) { out.append("HOOKS \(a.name): nach dem Entfernen steht nicht mehr genau das Fremde da") }
+                try FileManager.default.removeItem(at: url)
+                try install(a, at: url); try remove(a, at: url)
+                if FileManager.default.fileExists(atPath: url.path) { out.append("HOOKS \(a.name): leere Datei bleibt liegen") }
+            } catch { out.append("HOOKS \(a.name): \(error.localizedDescription)") }
+        }
         return out
     }
 }

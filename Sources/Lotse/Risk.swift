@@ -54,12 +54,17 @@ enum Risk {
             return detail.isEmpty ? "lässt sich hier nicht vollständig anzeigen" : ""
         }
         if ["Edit", "Write", "MultiEdit", "NotebookEdit"].contains(tool) {
-            let path = (input["file_path"] ?? input["notebook_path"]) as? String ?? ""
-            let home = NSHomeDirectory()
+            if input["deletes"] as? Bool == true { return "löscht Dateien" }
+            let home = NSHomeDirectory(), project = (cwd as NSString).standardizingPath
             let sensitive = ["/.claude/", "/.ssh/", "/Library/LaunchAgents/", "/.config/", "/.aws/", "/.gnupg/"]
-            let dotInHome = path.hasPrefix(home + "/.") && !path.dropFirst(home.count + 1).contains("/")
-            if dotInHome || sensitive.contains(where: path.contains) { return "ändert eine Einstellungsdatei" }
-            if !cwd.isEmpty, !path.hasPrefix(cwd + "/") { return "ändert eine Datei außerhalb des Projekts" }
+            // Codex ändert mit einem Patch mehrere Dateien auf einmal: ein Pfad je Zeile. „..“ wird vorher aufgelöst.
+            let paths = ((input["file_path"] ?? input["notebook_path"]) as? String ?? "").components(separatedBy: "\n")
+                .map { ($0 as NSString).standardizingPath }
+            for path in paths {
+                let dotInHome = path.hasPrefix(home + "/.") && !path.dropFirst(home.count + 1).contains("/")
+                if dotInHome || sensitive.contains(where: path.contains) { return "ändert eine Einstellungsdatei" }
+            }
+            if !cwd.isEmpty, !paths.allSatisfy({ $0.hasPrefix(project + "/") }) { return "ändert eine Datei außerhalb des Projekts" }
             return ""
         }
         // Unbekanntes Werkzeug ohne anzeigbaren Inhalt: nie blind per Kürzel erlauben.
@@ -83,6 +88,13 @@ enum Risk {
                         "git push origin main", "cat a > /dev/null", "rm notiz.txt", "git status", "chmod +x build.sh"]
         var out: [String] = []
         for c in risky where bash(c).isEmpty { out.append("NICHT ERKANNT: \(c)") }
+        func edit(_ files: String, deletes: Bool = false) -> String {
+            assess(tool: "Edit", input: ["file_path": files, "deletes": deletes], cwd: "/Users/x/p", detail: files)
+        }
+        if !edit("/Users/x/p/a.swift\n/Users/x/p/b.swift").isEmpty { out.append("FALSCH ERKANNT: zwei Dateien im Projekt") }
+        if edit("/Users/x/p/a.swift\n/Users/x/q/b.swift").isEmpty { out.append("NICHT ERKANNT: zweite Datei außerhalb des Projekts") }
+        if edit("/Users/x/p/../q/b.swift").isEmpty { out.append("NICHT ERKANNT: Pfad mit ..") }
+        if edit("/Users/x/p/a.swift", deletes: true).isEmpty { out.append("NICHT ERKANNT: Patch löscht eine Datei") }
         for c in harmless where !bash(c).isEmpty { out.append("FALSCH ERKANNT (\(bash(c))): \(c)") }
         // Externe Werkzeuge: Was lang ist, steht ganz da und lässt sich nicht mit dem Kürzel durchwinken.
         let long = ["query": String(repeating: "a", count: 5000) + "ENDE"]

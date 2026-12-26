@@ -12,6 +12,7 @@ Lotse sitzt oben in der Mitte des Bildschirms, am Notch des MacBooks oder als Pi
 
 - **Claude Code im Blick:** laufende Sessions mit Status, Fortschritt und Dauer, dazu die Nutzung der letzten fünf Stunden und der Woche.
 - **Freigaben aus der Insel:** erlauben oder ablehnen, ohne das Fenster zu wechseln. Bei riskanten Befehlen nennt Lotse den Grund und sperrt das Tastenkürzel zum Erlauben.
+- **Andere Coding-KIs:** Codex, GitHub Copilot in VS Code, Grok Build (früher Cursor) und Antigravity erscheinen auf Wunsch genauso. Was dabei geht, steht [weiter unten](#andere-coding-kis).
 - **Kalender:** nächster Termin, Wochenübersicht, Erinnerungen, „Beitreten“ für Zoom, Teams und Meet. Auf Wunsch sagt Lotse, wann du losgehen musst.
 - **Mitteilungen:** spiegelt, was andere Apps melden (Mail, Slack, Chrome und andere). Ein Filter legt fest, was die Insel aufklappen darf.
 - **Musik:** steuert Spotify von einer schmalen Lippe am rechten Bildschirmrand, auf Wunsch auch auf anderen Geräten im Haus.
@@ -49,11 +50,28 @@ Alles ist freiwillig und lässt sich später nachholen: Rechtsklick auf die Inse
 | Schritt | Wozu | Was du tust |
 |---|---|---|
 | Claude verbinden | Sessions, Status und Freigaben in der Insel | ein Klick, danach Claude-Sessions neu starten |
+| Weitere KIs | Codex, Copilot, Grok Build, Antigravity in der Insel | „Verbinden“ klicken, bei Codex danach die Hooks bestätigen |
 | Kalender | Termine und Erinnerungen | „Vollzugriff erlauben“ im Dialog von macOS |
 | Mitteilungen | Mitteilungen anderer Apps | Festplattenvollzugriff für Lotse einschalten, Lotse neu starten |
 | Extras | Fenster einrasten, Wetter-Ort, Farben | nach Geschmack |
 
 Weitere Freigaben (Standort, Mikrofon, Systemaudio, Steuerung von Spotify) fragt macOS erst ab, wenn du die Funktion benutzt.
+
+## Andere Coding-KIs
+
+Lotse hört überall auf die Hooks, die das Werkzeug selbst anbietet. Deshalb geht nicht bei jedem gleich viel:
+
+| | arbeitet / fertig | braucht dich | Freigabe aus der Insel | Nutzungsstände |
+|---|---|---|---|---|
+| Claude Code | ja | ja | ja | ja |
+| Codex (ChatGPT-App, Terminal, VS Code) | ja | bei Freigaben | ja | nein |
+| GitHub Copilot (VS Code, Terminal) | ja | bei Fragen; bei Freigaben sicher nur im Terminal | nein | nein |
+| Grok Build, früher Cursor | ja | nur bei Fehlern | nein | nein |
+| Antigravity | ja | bei Fragen und Fehlern | nein | nein |
+
+Codex fragt nach dem Verbinden einmal, ob es Lotses Hooks vertrauen soll: in der ChatGPT-App unter Einstellungen → Hooks, im Terminal mit `/hooks`. Wartet dort eine Freigabe, erscheint sie zuerst in der Insel; nach 45 Sekunden ohne Antwort oder mit „In Codex ansehen“ fragt Codex selbst. Aufgaben in der Cloud laufen nicht auf deinem Mac und erscheinen deshalb nicht.
+
+Die vier Anbindungen sind neu und folgen der Dokumentation der Hersteller (Stand Dezember 2026).
 
 ## Datenschutz
 
@@ -74,6 +92,7 @@ Lotse hat keinen eigenen Server, kein Konto und keine Nutzungsstatistik. Diese F
 Das liegt auf deinem Mac:
 
 - `~/.claude/settings.json`: Beim Verbinden mit Claude kommen Hook-Einträge dazu. Vorher entsteht einmalig die Sicherung `settings.json.vor-lotse`, fremde Einträge bleiben stehen.
+- Ebenso, nur wenn du sie verbindest: `~/.codex/hooks.json`, `~/.copilot/hooks/lotse.json`, `~/.cursor/hooks.json` und `~/.gemini/config/hooks.json`.
 - `~/Library/Application Support/Lotse/`: Hook-Skripte, kurzlebige Ereignisse, Filterregeln und die Spotify-Anmeldung (nur für dein Benutzerkonto lesbar). Prompts, Dateiinhalte und Ausgaben von Werkzeugen lassen die Hooks weg. Bei einer Freigabe steht dort kurz, was du erlauben sollst, also der Befehl oder die Angaben des Werkzeugs.
 - `~/Library/Logs/Lotse.log`: Protokoll ohne Termin-, Projekt- und Dateinamen, höchstens zweimal 1 MB.
 - `~/Documents/Lotse Mitschnitte/`: Aufnahmen und Transkripte, nur wenn du selbst aufnimmst.
@@ -95,7 +114,7 @@ cd ~/Lotse && git pull && ./install.sh
 ~/Lotse/uninstall.sh
 ```
 
-Das zweite Skript nimmt die Hooks aus Claude Code, löscht die App und nennt dir, was liegen bleibt.
+Das zweite Skript nimmt die Hooks aus Claude Code und den anderen Coding-KIs, löscht die App und nennt dir, was liegen bleibt.
 
 ## Mitmachen
 
@@ -105,4 +124,4 @@ Lotse ist ein Swift Package mit AppKit und SwiftUI und wird ohne Xcode-Projekt g
 
 Lotse steht unter der [MIT-Lizenz](LICENSE). Die Schrift Geist steht unter der [SIL Open Font License](Resources/Geist-OFL.txt).
 
-Lotse ist ein unabhängiges Projekt und steht in keiner Verbindung zu Anthropic, Apple, Spotify, Sonos oder Google. Alle Marken gehören ihren Inhabern.
+Lotse ist ein unabhängiges Projekt und steht in keiner Verbindung zu Anthropic, Apple, Spotify, Sonos, Google, OpenAI, Microsoft, GitHub oder xAI. Alle Marken gehören ihren Inhabern.

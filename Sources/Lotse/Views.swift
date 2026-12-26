@@ -867,13 +867,13 @@ struct TopRow: View {
         // Im Besprechungsmodus nennt die Pille keine Projekt- oder Terminnamen.
         let hide = model.discreet
         if let a = model.asks.first, a.isQuestion {
-            return Status(text: hide ? "Claude hat eine Frage" : "Claude hat eine Frage · \(a.project)", short: "Frage", color: Theme.gold, pulsing: true)
+            return Status(text: hide ? a.agent.asks : "\(a.agent.asks) · \(a.project)", short: "Frage", color: Theme.gold, pulsing: true)
         }
         if let a = model.asks.first {
-            return Status(text: hide ? "Claude wartet auf dein OK" : "Claude wartet auf dein OK · \(a.project)", short: "OK?", color: Theme.gold, pulsing: true)
+            return Status(text: hide ? a.agent.waits : "\(a.agent.waits) · \(a.project)", short: "OK?", color: Theme.gold, pulsing: true)
         }
         if let s = model.sessions.first(where: { $0.status == .waiting }) {
-            return Status(text: hide ? "Claude braucht dich" : "Claude braucht dich · \(s.project)", short: "Claude", color: Theme.gold, pulsing: true)
+            return Status(text: hide ? s.agent.needsYou : "\(s.agent.needsYou) · \(s.project)", short: s.agent.name, color: Theme.gold, pulsing: true)
         }
         let busy = model.sessions.contains { $0.status == .working }
         // Arbeitet Claude, zeigt die Pille, woran – der nächste Termin drängt sich erst fünf Minuten vorher vor.
@@ -899,8 +899,8 @@ struct TopRow: View {
         }
         if let s = model.sessions.first(where: { $0.status == .working }) {
             let what = s.planStep.isEmpty ? s.detail : s.planStep
-            let text = what.isEmpty ? "Claude arbeitet · \(s.project)" : "\(s.project) · \(what)"
-            return Status(text: hide ? "Claude arbeitet" : text, short: "Claude", color: Theme.accent, pulsing: true)
+            let text = what.isEmpty ? "\(s.agent.name) arbeitet · \(s.project)" : "\(s.project) · \(what)"
+            return Status(text: hide ? "\(s.agent.name) arbeitet" : text, short: s.agent.name, color: Theme.accent, pulsing: true)
         }
         // Ist die Musik-Lippe am rechten Rand an, bleibt oben nur das Cover: die Flügel gehören dann Claude, Terminen und Mitteilungen.
         if let t = model.track, t.isPlaying { return Status(text: model.dockMusicHint ? "" : "\(t.title) · \(t.artist)") }
@@ -978,7 +978,8 @@ struct TopRow: View {
             Cover(image: t.artwork, size: 16, radius: 4)
         } else if model.mode == .compact {
             // Das Leuchtfeuer ist die Statusanzeige der Ruhe-Pille: Punkt läuft um = Claude arbeitet, goldene Wellen = braucht dich.
-            Mascot(size: 25, state: mood, plan: Mascot.plan(mood == .working ? workingForTrail : nil), spoken: alone || !claudeSaid)
+            Mascot(size: 25, state: mood, plan: Mascot.plan(mood == .working ? workingForTrail : nil), spoken: alone || !agentSaid)
+                .environment(\.agent, speaker)
                 .geometryGroup()       // sein Platz folgt der Insel, nur Farbe und Form seiner eigenen, langsameren Bewegung
         } else {
             Dot(color: s.color, pulsing: s.pulsing).id("\(s.pulsing)-\(model.mode == .peek)")
@@ -1004,9 +1005,14 @@ struct TopRow: View {
         return .idle
     }
 
-    /// VoiceOver erfährt Claudes Zustand schon aus dem Statustext oder rechts aus Schrittzahl und Laufzeit: Dann schweigt das Leuchtfeuer.
-    private var claudeSaid: Bool {
-        if status.text.hasPrefix("Claude") || status.text.contains("Sessions arbeiten") { return true }
+    /// Wen das Leuchtfeuer der Pille meint: dieselbe Session, die auch `mood` bestimmt.
+    private var speaker: Agent {
+        model.asks.first?.agent ?? (model.sessions.first { $0.status == .waiting } ?? model.sessions.first { $0.status == .working })?.agent ?? .claude
+    }
+
+    /// VoiceOver erfährt den Zustand der KI schon aus dem Statustext oder rechts aus Schrittzahl und Laufzeit: Dann schweigt das Leuchtfeuer.
+    private var agentSaid: Bool {
+        if status.text.hasPrefix(speaker.name) || status.text.contains("Sessions arbeiten") { return true }
         if case .recording = model.recState { return false }
         guard mood == .working, !model.discreet, model.unread == 0, !model.focusRunning, let s = workingForTrail else { return false }
         return s.planTotal > 0 || s.startedAt != nil
@@ -1124,14 +1130,14 @@ struct TopRow: View {
                 if s.planTotal > 0 {
                     PlanTrack(done: s.planDone, total: s.planTotal).frame(width: 40)
                         .help("Schritt \(min(s.planDone + 1, s.planTotal)) von \(s.planTotal)")
-                        .accessibilityLabel("Claude hat \(s.planDone) von \(s.planTotal) Schritten erledigt")
+                        .accessibilityLabel("\(s.agent.name) hat \(s.planDone) von \(s.planTotal) Schritten erledigt")
                 }
                 // Statt der Uhr (die steht schon in der Menüleiste): wie lange Claude am laufenden Auftrag arbeitet.
                 if let since = s.startedAt {
                     TimelineView(.periodic(from: .now, by: 1)) { ctx in
                         Text(Fmt.elapsed(ctx.date.timeIntervalSince(since)))
                             .font(Theme.bar).monospacedDigit().foregroundStyle(Theme.muted)
-                            .accessibilityLabel("Claude arbeitet seit \(Int(ctx.date.timeIntervalSince(since)) / 60) Minuten")
+                            .accessibilityLabel("\(s.agent.name) arbeitet seit \(Int(ctx.date.timeIntervalSince(since)) / 60) Minuten")
                     }
                 }
             }
@@ -1226,7 +1232,7 @@ struct PeekView: View {
 
     /// Fertig ohne Ergebnissatz: dieselbe Gestalt wie mit Satz, nur ohne den Satz.
     private var finishedSession: ClaudeSession? {
-        guard notice.kind == .claude, notice.title == "Claude ist fertig", !model.discreet, let sid = notice.sessionID else { return nil }
+        guard notice.kind == .claude, notice.title == notice.agent.finished, !model.discreet, let sid = notice.sessionID else { return nil }
         return model.sessions.first { $0.id == sid && $0.status == .done }
     }
 
@@ -1300,8 +1306,8 @@ struct PeekView: View {
         HStack(alignment: .top, spacing: FinishedText.symbolGap) {
             Group {
                 if notice.kind == .claude {
-                    // „Claude braucht dich" / „hat eine Frage": das Leuchtfeuer mit goldenen Wellen.
-                    StagedMascot(size: 42) { _ in notice.needsYou ? .waiting : .idle }
+                    // „Claude braucht dich" (oder Codex …) / „hat eine Frage": das Leuchtfeuer mit goldenen Wellen.
+                    StagedMascot(size: 42) { _ in notice.needsYou ? .waiting : .idle }.environment(\.agent, notice.agent)
                 } else {
                     // Die Kachel hat keine Zeilenluft wie der Text daneben: um diese tiefer, dann stehen beide auf `edge`.
                     AppIcon(id: notice.appID, size: 34).padding(.top, Raster.edge - Raster.textTop)
@@ -1310,7 +1316,7 @@ struct PeekView: View {
             .frame(width: FinishedText.symbolWidth, alignment: .leading)
             VStack(alignment: .leading, spacing: 8) {
                 if let s = finishedSession {
-                    FinishedText(title: s.project, line: FinishedText.took(s.tookSeconds), dot: true)
+                    FinishedText(title: s.project, line: FinishedText.took(s.agent, s.tookSeconds), dot: true)
                 } else if model.hasNotch || notice.kind == .system {
                     FinishedText(title: notice.title, line: notice.body)
                 } else {
@@ -1556,9 +1562,9 @@ struct FinishedText: View {
     static var textInset: CGFloat { symbolWidth + symbolGap }
 
     /// „Claude fertig in 20 s“ – oder schlicht „Claude ist fertig“, wenn die Dauer fehlt.
-    static func took(_ seconds: Int?) -> String {
-        guard let t = seconds else { return "Claude ist fertig" }
-        return t < 90 ? "Claude fertig in \(t) s" : "Claude fertig in \(t / 60) Min"
+    static func took(_ agent: Agent, _ seconds: Int?) -> String {
+        guard let t = seconds else { return agent.finished }
+        return t < 90 ? "\(agent.name) fertig in \(t) s" : "\(agent.name) fertig in \(t / 60) Min"
     }
 }
 
@@ -1578,7 +1584,8 @@ struct DoneScene: View {
                 }
             }
             .frame(width: FinishedText.symbolWidth)
-            FinishedText(title: session.project, line: FinishedText.took(session.tookSeconds), sentence: session.summary, dot: true)
+            .environment(\.agent, session.agent)
+            FinishedText(title: session.project, line: FinishedText.took(session.agent, session.tookSeconds), sentence: session.summary, dot: true)
                 .modifier(SlideIn(step: 0, active: staged))
             Spacer(minLength: 0)
         }
@@ -1597,7 +1604,7 @@ struct AskScene: View {
 
     var body: some View {
         HStack(alignment: .top, spacing: 23) {
-            LensRing(state: .waiting, staged: staged).padding(.top, 3.5)
+            LensRing(state: .waiting, staged: staged).padding(.top, 3.5).environment(\.agent, ask.agent)
             VStack(alignment: .leading, spacing: 8) {
                 HStack(spacing: 8) {
                     Text(ask.project).font(Theme.font(TypeScale.body, .semibold)).foregroundStyle(Theme.text).lineLimit(1)
@@ -1607,7 +1614,7 @@ struct AskScene: View {
                 if ask.isQuestion {
                     questions.modifier(SlideIn(step: 1, active: staged))
                     HStack(spacing: 8) {
-                        Button("In Claude beantworten") { openInClaude() }
+                        Button("In \(ask.agent.name) beantworten") { openSession() }
                             .buttonStyle(CapsuleStyle(primary: true, compact: true, gold: true))
                         Text("⌃⌥J").font(Theme.font(TypeScale.small)).foregroundStyle(Theme.faint)
                     }
@@ -1634,10 +1641,7 @@ struct AskScene: View {
                     // Bei riskanten Befehlen gibt es kein Kürzel und keine hervorgehobene Voreinstellung.
                     Button { model.answer?(ask, "allow") } label: { keyed("Erlauben", risky ? "" : "⌃⌥Y", dim: 0.72) }
                         .buttonStyle(CapsuleStyle(primary: !risky, compact: true, gold: true))
-                    Button("In Claude ansehen") {
-                        model.answer?(ask, "pass")
-                        if let s = model.sessions.first(where: { $0.id == ask.sessionID }) { model.openSession?(s) }
-                    }
+                    Button("In \(ask.agent.name) ansehen") { openSession() }
                     .buttonStyle(.plain).font(Theme.font(TypeScale.small)).foregroundStyle(Theme.muted).padding(.leading, 4)
                 }
                 .modifier(SlideIn(step: 3, active: staged))
@@ -1648,7 +1652,7 @@ struct AskScene: View {
         }
     }
 
-    private func openInClaude() {
+    private func openSession() {
         model.answer?(ask, "pass")
         if let s = model.sessions.first(where: { $0.id == ask.sessionID }) { model.openSession?(s) }
     }
@@ -1718,15 +1722,16 @@ struct AskScene: View {
     }
 
     private var sentence: String {
-        if ask.isQuestion { return ask.questions.count == 1 ? "Claude hat eine Frage" : "Claude hat \(ask.questions.count) Fragen" }
+        let who = ask.agent.name
+        if ask.isQuestion { return ask.questions.count == 1 ? ask.agent.asks : "\(who) hat \(ask.questions.count) Fragen" }
         switch ask.tool {
-        case "Bash": return "Claude möchte einen Befehl ausführen"
-        case "Edit", "Write", "MultiEdit", "NotebookEdit": return "Claude möchte eine Datei ändern"
-        case "WebFetch", "WebSearch": return "Claude möchte ins Web"
+        case "Bash": return "\(who) möchte einen Befehl ausführen"
+        case "Edit", "Write", "MultiEdit", "NotebookEdit": return "\(who) möchte \(ask.detail.contains("\n") ? "Dateien" : "eine Datei") ändern"
+        case "WebFetch", "WebSearch": return "\(who) möchte ins Web"
         default:
             return ask.tool.hasPrefix("mcp__")
-                ? "Claude möchte \(ClaudeSource.readable(ask.tool)) nutzen (externes Werkzeug)"
-                : "Claude möchte \(ask.tool) nutzen"
+                ? "\(who) möchte \(ClaudeSource.readable(ask.tool)) nutzen (externes Werkzeug)"
+                : "\(who) möchte \(ask.tool) nutzen"
         }
     }
 }
@@ -2166,7 +2171,7 @@ struct ClaudeTile: View {
     }
 
     var body: some View {
-        Tile(icon: "sparkle", title: "Claude", info: info) {
+        Tile(icon: "sparkle", title: title, info: info) {
             VStack(alignment: .leading, spacing: 12) {
                 if let ask = model.asks.first {
                     AskScene(model: model, ask: ask)
@@ -2225,6 +2230,13 @@ struct ClaudeTile: View {
         }
     }
 
+    /// „Claude“, mit anderen KIs zusammen „Claude · Codex“. Claude steht auch ohne Session da, solange seine Nutzung zu sehen ist.
+    private var title: String {
+        let used = Set(model.sessions.map(\.agent) + model.asks.map(\.agent))
+        return Agent.allCases.filter { used.contains($0) || $0 == .claude && (used.isEmpty || !model.limits.isEmpty) }
+            .map(\.name).joined(separator: " · ")
+    }
+
     /// Reihenfolge der Bahnen: erst wer dich braucht, dann wer arbeitet, zuletzt Fertiges.
     private var lanes: [ClaudeSession] {
         func rank(_ s: ClaudeSession) -> Int { s.status == .waiting ? 0 : s.status == .working ? 1 : 2 }
@@ -2237,7 +2249,7 @@ struct ClaudeTile: View {
         let second = waiting ? (s.message.isEmpty ? "Wartet auf deine Eingabe." : s.message)
             : s.status == .working ? s.detail : (s.summary.isEmpty ? "" : s.summary)
         return HStack(alignment: .center, spacing: 12) {
-            Mascot(size: 25, state: s.status == .working ? .working : waiting ? .waiting : .idle, plan: Mascot.plan(s))
+            Mascot(size: 25, state: s.status == .working ? .working : waiting ? .waiting : .idle, plan: Mascot.plan(s)).environment(\.agent, s.agent)
             VStack(alignment: .leading, spacing: 4) {
                 HStack(spacing: 8) {
                     Text(s.project).font(Theme.font(TypeScale.body, .semibold)).foregroundStyle(Theme.text).lineLimit(1)
@@ -2289,9 +2301,9 @@ struct ClaudeTile: View {
 
     private func sentence(_ s: ClaudeSession) -> String {
         switch s.status {
-        case .working: return s.planStep.isEmpty ? "Claude arbeitet" : s.planStep
-        case .waiting: return "Claude braucht dich"
-        case .done: return "Claude ist fertig"
+        case .working: return s.planStep.isEmpty ? "\(s.agent.name) arbeitet" : s.planStep
+        case .waiting: return s.agent.needsYou
+        case .done: return s.agent.finished
         }
     }
 
@@ -2308,7 +2320,7 @@ struct ClaudeTile: View {
         if !now.isEmpty { lines.append(AnyView(Text(now).font(Theme.font(TypeScale.body)).foregroundStyle(Color.white.opacity(0.92)))) }
         lines.append(AnyView(Text("\(Text(step).font(Theme.font(TypeScale.small, .medium)).foregroundStyle(Theme.soft))\(rest)").monospacedDigit()))
         return HStack(alignment: .center, spacing: 22) {
-            LensRing(state: s.status == .working ? .working : s.status == .waiting ? .waiting : .idle, plan: Mascot.plan(s))
+            LensRing(state: s.status == .working ? .working : s.status == .waiting ? .waiting : .idle, plan: Mascot.plan(s)).environment(\.agent, s.agent)
             // Grundlinien im festen Abstand, auch bei verschieden großer Schrift.
             ZStack(alignment: Alignment(horizontal: .leading, vertical: .firstTextBaseline)) {
                 ForEach(lines.indices, id: \.self) { i in
@@ -2336,7 +2348,7 @@ struct ClaudeTile: View {
     private func row(_ s: ClaudeSession) -> some View {
         HStack(spacing: 8) {
             Mascot(size: 25, state: s.status == .working ? .working : s.status == .waiting ? .waiting : .idle, plan: Mascot.plan(s),
-                   spoken: s.status == .working && !s.detail.isEmpty)
+                   spoken: s.status == .working && !s.detail.isEmpty).environment(\.agent, s.agent)
             Text(s.project).font(Theme.font(TypeScale.body, .medium)).foregroundStyle(Theme.text).lineLimit(1)
             Text(s.status == .working && !s.detail.isEmpty ? s.detail : sentence(s))
                 .font(Theme.font(TypeScale.small)).foregroundStyle(s.status == .waiting ? Theme.gold : Theme.muted).lineLimit(1)

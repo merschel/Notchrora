@@ -32,6 +32,7 @@ struct Mascot: View {
     @SwiftUI.State private var coasting = false
     @ObservedObject private var sight = RingSight.shared
     @Environment(\.sea) private var sea
+    @Environment(\.agent) private var agent
 
     /// Dauer des Schlussmoments bei „fertig“.
     static let doneDuration: TimeInterval = 1.9
@@ -122,11 +123,11 @@ struct Mascot: View {
     private var label: String {
         switch state {
         case .working:
-            guard let plan else { return "Claude arbeitet" }
-            return "Claude arbeitet, Schritt \(min(plan.done + 1, plan.total)) von \(plan.total)"
-        case .waiting: return "Claude braucht dich"
-        case .idle: return "Claude ist bereit"
-        case .done: return "Claude ist fertig"
+            guard let plan else { return "\(agent.name) arbeitet" }
+            return "\(agent.name) arbeitet, Schritt \(min(plan.done + 1, plan.total)) von \(plan.total)"
+        case .waiting: return agent.needsYou
+        case .idle: return "\(agent.name) ist bereit"
+        case .done: return agent.finished
         }
     }
 }

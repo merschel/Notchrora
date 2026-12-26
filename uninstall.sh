@@ -1,11 +1,13 @@
 #!/bin/sh
-# Entfernt Lotse: beendet die App, nimmt die Hooks aus Claude Code und löscht die App.
+# Entfernt Lotse: beendet die App, nimmt die Hooks aus Claude Code und den anderen Coding-KIs und löscht die App.
 # Einstellungen, Protokoll und Mitschnitte bleiben liegen – die Pfade stehen am Ende.
 APP=/Applications/Lotse.app
 osascript -e 'quit app "Lotse"' 2>/dev/null || true
 sleep 1
 if [ -x "$APP/Contents/MacOS/Lotse" ]; then
-    "$APP/Contents/MacOS/Lotse" --disconnect-claude || echo "Hinweis: Hooks bitte von Hand aus ~/.claude/settings.json entfernen."
+    # Alles in einem Aufruf: Eine ältere Lotse-Fassung kennt nur den ersten Schalter und übergeht den Rest.
+    "$APP/Contents/MacOS/Lotse" --disconnect-claude --disconnect-codex --disconnect-copilot --disconnect-grok --disconnect-antigravity \
+        || echo "Hinweis: Hooks aus der oben genannten Datei bitte von Hand entfernen."
 fi
 rm -rf "$APP"
 cat <<'TXT'

@@ -51,6 +51,8 @@ final class OnboardingWindow: NSObject, NSWindowDelegate {
 /// Was der Assistent über den Zustand des Macs weiß. Wird im Sekundentakt neu gelesen.
 struct SetupStatus: Equatable {
     var hooks = ClaudeHooks.State.missing
+    /// Die anderen Coding-KIs auf diesem Mac und ob sie verbunden sind.
+    var others: [Agent: ClaudeHooks.State] = [:]
     var claudeApp = false
     var calendar = EKAuthorizationStatus.notDetermined
     var notices = false
@@ -59,6 +61,7 @@ struct SetupStatus: Equatable {
 
     static func read(model: IslandModel, snap: WindowSnap) -> SetupStatus {
         SetupStatus(hooks: ClaudeHooks.state(),
+                    others: Dictionary(uniqueKeysWithValues: Agent.others.filter(\.found).map { ($0, ClaudeHooks.state($0)) }),
                     claudeApp: Apps.url(Apps.claude) != nil,
                     calendar: EKEventStore.authorizationStatus(for: .event),
                     notices: !model.notificationsDenied,
@@ -69,14 +72,18 @@ struct SetupStatus: Equatable {
     /// Kurzfassung als Text. Die laufende App schreibt sie nach „einrichtung.txt“, damit auch Claude den Stand prüfen kann.
     var report: String {
         func line(_ ok: Bool, _ name: String, _ todo: String) -> String { (ok ? "✓ " : "– ") + name + (ok ? "" : " – " + todo) }
-        return [
+        return ([
             line(hooks == .connected, "Claude Code verbunden",
                  hooks == .unreadable ? "~/.claude/settings.json ist kein gültiges JSON" : "im Assistenten „Mit Claude verbinden“ klicken"),
+        ] + Agent.others.compactMap { a in others[a].map {
+            line($0 == .connected, "\(a.name) verbunden (optional)",
+                 $0 == .unreadable ? "~/\(a.settingsPath) ist kein gültiges JSON" : "im Assistenten unter „Weitere KIs“ verbinden")
+        } } + [
             line(claudeApp, "Claude-App gefunden", "Claude für den Mac installieren (für Sprung zur Session und Nutzungsstände)"),
             line(calendar == .fullAccess, "Kalenderzugriff", "im Assistenten erlauben oder Systemeinstellungen → Datenschutz & Sicherheit → Kalender → Lotse: Vollzugriff"),
             line(notices, "Mitteilungen anderer Apps lesbar", "Systemeinstellungen → Datenschutz & Sicherheit → Festplattenvollzugriff → Lotse einschalten, dann Lotse neu starten"),
             line(accessibility, "Fenster einrasten (optional)", "Systemeinstellungen → Datenschutz & Sicherheit → Bedienungshilfen → Lotse einschalten"),
-        ].joined(separator: "\n")
+        ]).joined(separator: "\n")
     }
 }
 
@@ -93,13 +100,13 @@ private struct OnboardingView: View {
     @State private var copied = ""
     private let tick = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
 
-    private static let steps = ["Willkommen", "Claude", "Kalender", "Mitteilungen", "Extras", "Fertig"]
+    private static let steps = ["Willkommen", "Claude", "Weitere KIs", "Kalender", "Mitteilungen", "Extras", "Fertig"]
 
     private func ok(_ i: Int) -> Bool? {
         switch i {
         case 1: return status.hooks == .connected
-        case 2: return status.calendar == .fullAccess
-        case 3: return status.notices
+        case 3: return status.calendar == .fullAccess
+        case 4: return status.notices
         default: return nil
         }
     }
@@ -221,9 +228,10 @@ private struct OnboardingView: View {
         switch step {
         case 0: welcome
         case 1: claude
-        case 2: calendar
-        case 3: notices
-        case 4: extras
+        case 2: others
+        case 3: calendar
+        case 4: notices
+        case 5: extras
         default: finish
         }
     }
@@ -264,6 +272,42 @@ private struct OnboardingView: View {
         } else {
             note("Nutzungsstände (5-Stunden- und Wochenlimit): Dafür muss Claude Code einmal im Terminal angemeldet sein – Terminal öffnen, „claude“ starten, dann „/login“. Fehlt die Anmeldung, bleibt nur diese Anzeige leer.")
         }
+    }
+
+    @ViewBuilder private var others: some View {
+        title("Weitere KIs verbinden", "Arbeitest du auch mit einer anderen Coding-KI, zeigt die Insel sie genauso: woran sie arbeitet und wann sie fertig ist. Alles hier ist freiwillig.")
+        ForEach(Agent.others.filter { status.others[$0] != nil }) { a in
+            let now = status.others[a] ?? .missing
+            HStack(spacing: 8) {
+                Image(systemName: now == .connected ? "checkmark.circle.fill" : "circle")
+                    .foregroundStyle(now == .connected ? Color.green : Color.secondary).frame(width: 16)
+                    .accessibilityLabel(now == .connected ? "verbunden" : "nicht verbunden")
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(a.title).font(.system(size: 13, weight: .medium))
+                    Text(now == .unreadable ? "~/\(a.settingsPath) ist beschädigt. Lotse fasst sie nicht an." : a.offers)
+                        .font(.system(size: 12)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                }
+                Spacer(minLength: 8)
+                if now != .unreadable {
+                    Button(now == .connected ? "Trennen" : "Verbinden") {
+                        do {
+                            if now == .connected { try ClaudeHooks.remove(a) } else { try ClaudeHooks.install(a) }
+                            hookError = ""
+                        } catch { hookError = error.localizedDescription }
+                        status = .read(model: model, snap: snap)
+                    }
+                    .accessibilityLabel("\(a.name) \(now == .connected ? "trennen" : "verbinden")")
+                }
+            }
+        }
+        if status.others.isEmpty { state(false, "", "Auf diesem Mac wurde keine andere Coding-KI gefunden.") }
+        if !hookError.isEmpty { Text(hookError).font(.system(size: 12)).foregroundStyle(.red) }
+        if status.others[.codex] == .connected {
+            note("Codex fragt einmal nach, ob es Lotses Hooks vertrauen soll. Vorher meldet es nichts: in der ChatGPT-App unter Einstellungen → Hooks, im Terminal mit „/hooks“.")
+        }
+        Spacer().frame(height: 2)
+        note("Die Verbindung gilt für Sessions, die danach beginnen. Lotse ergänzt nur eigene Einträge und legt vorher eine Sicherung daneben (Endung .vor-lotse). Prompts und Dateiinhalte gibt es nicht weiter, alles bleibt auf diesem Mac.")
+        note("Claude und Codex melden sich auch dann, wenn du sie in VS Code benutzt. Cloud-Aufgaben laufen nicht auf diesem Mac und erscheinen deshalb nicht.")
     }
 
     private var accounts: [String] {
@@ -389,7 +433,7 @@ private struct OnboardingView: View {
 }
 
 extension Demo {
-    /// Probebild einer Assistenten-Seite: `Lotse --snapshot-setup <png> <schritt 0…5>`.
+    /// Probebild einer Assistenten-Seite: `Lotse --snapshot-setup <png> <schritt 0…6>`.
     @MainActor static func snapshotSetup(to path: String, step: Int) {
         Probe.setupStep = step
         let m = IslandModel(persist: false)

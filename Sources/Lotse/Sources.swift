@@ -214,6 +214,7 @@ final class ClaudeSource {
     static let answers = base.appendingPathComponent("answers")
     static let hook = base.appendingPathComponent("claude-hook.sh")
     static let askHook = base.appendingPathComponent("claude-ask.sh")
+    static let filter = base.appendingPathComponent("agents.jq")
 
     /// Für den Testtreiber: Hook-Ereignisse auf genau dem Weg, den echte Hooks nehmen – ohne Claude, ohne Hook-Skript.
     static weak var shared: ClaudeSource?
@@ -226,6 +227,7 @@ final class ClaudeSource {
         let fm = FileManager.default
         try? fm.createDirectory(at: Self.events, withIntermediateDirectories: true)
         try? fm.createDirectory(at: Self.answers, withIntermediateDirectories: true)
+        write(Self.filter, Agent.filter)
         write(Self.hook, HookScripts.event)
         write(Self.askHook, HookScripts.ask)
 
@@ -310,10 +312,15 @@ final class ClaudeSource {
             model.post(demo)
             return
         }
-        guard let event = j["hook_event_name"] as? String,
+        guard var event = j["hook_event_name"] as? String,
               let sid = j["session_id"] as? String else { return }
+        let agent = Agent(rawValue: j["lotse_agent"] as? String ?? "") ?? .claude
+        // Antigravity meldet jeden Modellaufruf; nur der erste ist der Beginn eines Durchgangs.
+        if event == "PreInvocation" {
+            event = (model.sessions.first { $0.id == sid }?.status ?? .done) == .done ? "UserPromptSubmit" : "PreToolUse"
+        }
         let cwd = j["cwd"] as? String ?? ""
-        let project = cwd.isEmpty ? "Claude" : URL(fileURLWithPath: cwd).lastPathComponent
+        let project = cwd.isEmpty ? agent.name : URL(fileURLWithPath: cwd).lastPathComponent
         let message = j["message"] as? String ?? ""
         let tool = j["tool_name"] as? String ?? ""
         let input = j["tool_input"] as? [String: Any] ?? [:]
@@ -325,6 +332,7 @@ final class ClaudeSource {
                 ?? ClaudeSession(id: sid, project: project, status: status ?? .working, message: "", updated: Date())
             if let status { s.status = status }
             if let msg { s.message = msg }
+            s.agent = agent
             if !cwd.isEmpty { s.cwd = cwd; if !s.titled { s.project = project } }
             if let t = j["transcript_path"] as? String { s.transcript = t }
             if let m = j["model"] as? String, !m.isEmpty { s.model = Self.pretty(model: m) }
@@ -336,7 +344,7 @@ final class ClaudeSource {
                 if let m = info.model { s.model = m }
             } else if s.titled { s.project = model.sessions.first { $0.id == sid }?.project ?? s.project }
             s.titled = s.project != project
-            if refresh { log("Claude-Session \(sid.prefix(8)) · \(s.model.isEmpty ? "Modell unbekannt" : s.model) · \(s.host.isEmpty ? "ohne App-Kennung" : "mit App-Kennung")") }
+            if refresh { log("\(agent.name)-Session \(sid.prefix(8)) · \(s.model.isEmpty ? "Modell unbekannt" : s.model) · \(s.host.isEmpty ? "ohne App-Kennung" : "mit App-Kennung")") }
             s.updated = Date()
             change?(&s)
             if let i = model.sessions.firstIndex(where: { $0.id == sid }), !front {
@@ -383,7 +391,7 @@ final class ClaudeSource {
                model.sessions.first(where: { $0.id == sid })?.status == .waiting { update(.working, message: "") }
         case "PermissionRequest":
             var ask = PermissionAsk(id: file, sessionID: sid, project: project, tool: tool,
-                                    detail: ToolText.argument(tool, input))
+                                    detail: ToolText.argument(tool, input), agent: agent)
             // Nur bei Befehlen und Agenten ist „description" Claudes eigene Erklärung – bei anderen Werkzeugen ein Parameter.
             if ["Bash", "Task", "Agent"].contains(tool) {
                 ask.summary = (input["description"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
@@ -404,10 +412,10 @@ final class ClaudeSource {
             let name = model.sessions.first { $0.id == sid }?.project ?? project
             var named = ask; named.project = name
             model.asks.insert(named, at: 0)
-            model.post(Notice(kind: .claude, appID: Apps.claude, appName: "Claude · \(name)",
-                              title: isQuestion ? "Claude hat eine Frage" : "Claude wartet auf dein OK",
+            model.post(Notice(kind: .claude, appID: agent.bundle, appName: "\(agent.name) · \(name)",
+                              title: isQuestion ? agent.asks : agent.waits,
                               body: isQuestion ? ask.questions[0].text
-                                  : (!ask.summary.isEmpty ? ask.summary : (ask.detail.isEmpty ? Self.readable(tool) : ask.detail)), sessionID: sid))
+                                  : (!ask.summary.isEmpty ? ask.summary : (ask.detail.isEmpty ? Self.readable(tool) : ask.detail)), sessionID: sid, agent: agent))
         case "Notification":
             // Nur echte Rückfragen melden – nicht „idle", Login-Hinweise u. Ä.
             let type = j["notification_type"] as? String
@@ -422,10 +430,10 @@ final class ClaudeSource {
             // Läuft dafür schon eine Freigabe in der Insel, nicht doppelt melden.
             if model.asks.contains(where: { $0.sessionID == sid }) { break }
             update(.waiting, message: message.isEmpty ? "wartet auf dich" : message, front: true)
-            model.post(Notice(kind: .claude, appID: Apps.claude,
-                              appName: "Claude · \(model.sessions.first { $0.id == sid }?.project ?? project)",
-                              title: "Claude braucht dich", body: message.isEmpty ? "Wartet auf deine Eingabe." : message,
-                              sessionID: sid))
+            model.post(Notice(kind: .claude, appID: agent.bundle,
+                              appName: "\(agent.name) · \(model.sessions.first { $0.id == sid }?.project ?? project)",
+                              title: agent.needsYou, body: message.isEmpty ? "Wartet auf deine Eingabe." : message,
+                              sessionID: sid, agent: agent))
         case "Stop":
             // Kurze Antworten nicht jedes Mal aufpoppen lassen – nur wenn Claude eine Weile gearbeitet hat.
             let before = model.sessions.first { $0.id == sid }
@@ -460,9 +468,9 @@ final class ClaudeSource {
             log("Fertig: Session \(sid.prefix(8)) · Quelle Hook · Kurz-Hinweis \(quick ? "nein (unter 5 s)" : "ja") · \(took) s")
             if !quick {
                 let name = model.sessions.first { $0.id == sid }?.project ?? project
-                model.post(Notice(kind: .claude, appID: Apps.claude, appName: "Claude",
-                                  title: "Claude ist fertig", body: summary.isEmpty ? "„\(name)“ ist abgeschlossen." : summary,
-                                  sessionID: sid))
+                model.post(Notice(kind: .claude, appID: agent.bundle, appName: agent.name,
+                                  title: agent.finished, body: summary.isEmpty ? "„\(name)“ ist abgeschlossen." : summary,
+                                  sessionID: sid, agent: agent))
             }
         case "SessionEnd":
             model.sessions.removeAll { $0.id == sid }
@@ -495,7 +503,7 @@ final class ClaudeSource {
         if reply != "pass" {
             let first = ask.detail.components(separatedBy: "\n").first ?? ""
             let what = !ask.summary.isEmpty ? ask.summary : (first.isEmpty ? Self.readable(ask.tool) : first)
-            model.post(Notice(kind: .info, appID: Apps.claude, appName: ask.project,
+            model.post(Notice(kind: .info, appID: ask.agent.bundle, appName: ask.project,
                               title: reply == "allow" ? "Erlaubt" : "Abgelehnt", body: what, brief: true))
         }
     }
@@ -564,6 +572,14 @@ final class ClaudeSource {
     /// Holt die Session nach vorn und sagt, wie: genau diese Unterhaltung in der Claude-App, ein Terminal – oder nur irgendeine App.
     @discardableResult
     private func open(_ s: ClaudeSession) -> SessionRoute {
+        guard s.agent == .claude else {
+            if let url = s.agent.link(s), let app = s.agent.appURL {
+                NSWorkspace.shared.open([url], withApplicationAt: app, configuration: NSWorkspace.OpenConfiguration())
+            } else if let id = s.bundle.isEmpty ? s.agent.bundle : s.bundle {
+                Apps.activate(id)        // App oder Terminal, in dem die Session läuft
+            }
+            return .none
+        }
         var id = s.host
         if id.isEmpty {
             // Ohne Kennung aus dem Hook: die Session-Datei suchen, die zu dieser Claude-Code-Session gehört.
@@ -649,7 +665,7 @@ final class ClaudeSource {
     static func pretty(model id: String) -> String {
         var parts = id.replacingOccurrences(of: "[1m]", with: "").components(separatedBy: "-")
         parts.removeAll { $0 == "claude" || $0 == "anthropic" || $0.count >= 8 && Int($0) != nil }
-        let words = parts.filter { Int($0) == nil }.map { $0.prefix(1).uppercased() + $0.dropFirst() }
+        let words = parts.filter { Int($0) == nil }.map { $0 == "gpt" ? "GPT" : $0.prefix(1).uppercased() + $0.dropFirst() }
         let nums = parts.filter { Int($0) != nil }
         let out = (words + [nums.joined(separator: ".")]).filter { !$0.isEmpty }.joined(separator: " ")
         return out.isEmpty ? id : out
@@ -939,6 +955,14 @@ final class NotificationSource {
             let hook = model.isHookSession(thread: row.thread, ident: row.ident)
             log("Fertig-Mitteilung? Claude-App · Kennung „\(prefix)-…“ · \(hook ? "zu Hook-Session, verworfen" : "Kurz-Hinweis \(peek && row.pop ? "ja" : "nein")")")
             if hook { return }
+        }
+        // Auch die Apps der anderen KIs melden „fertig“ selbst. shortcut: Ihre Mitteilung nennt keine Session, deshalb zählt die Nähe
+        // zum Hook; eine Kennung vergleichen, sobald eine davon sie mitliefert.
+        if let id = n.appID?.lowercased(), model.sessions.contains(where: {
+            $0.agent != .claude && $0.bundle.lowercased() == id && $0.status != .working && abs($0.updated.timeIntervalSince(row.date)) < 15
+        }) {
+            log("Mitteilung von \(n.appName) verworfen: gerade schon per Hook gemeldet")
+            return
         }
         model.post(n, peek: peek && row.pop, count: peek)
     }

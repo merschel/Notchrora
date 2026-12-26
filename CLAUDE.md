@@ -17,6 +17,7 @@ Sprich Deutsch und in einfachen Worten; die Person ist nicht unbedingt Entwickle
 4. **Durch den Assistenten führen.** Er öffnet sich beim ersten Start von selbst (Fenster „Lotse einrichten“). Du siehst ihn nicht – erkläre der Person die Schritte und lies den Stand nach jedem Schritt aus
    `~/Library/Application Support/Lotse/einrichtung.txt` (wird alle fünf Sekunden aktualisiert).
    - **Claude:** Knopf „Mit Claude verbinden“. Ersatzweise `/Applications/Lotse.app/Contents/MacOS/Lotse --connect-claude`. Danach gelten die Hooks erst für neue Sessions – auch für diese hier erst nach einem Neustart.
+   - **Weitere KIs:** nur, wenn die Person eine davon benutzt: „Verbinden“, ersatzweise `--connect-codex`, `--connect-copilot`, `--connect-grok`, `--connect-antigravity`. Codex meldet erst, wenn die Person den Hooks dort einmal vertraut hat (Einstellungen → Hooks oder `/hooks`); das klickt sie selbst.
    - **Kalender:** „Kalenderzugriff erlauben“, im macOS-Dialog „Vollzugriff erlauben“.
    - **Mitteilungen:** Festplattenvollzugriff für Lotse einschalten; macOS startet Lotse dabei neu.
    - **Extras:** nach Geschmack.
@@ -26,7 +27,7 @@ Sprich Deutsch und in einfachen Worten; die Person ist nicht unbedingt Entwickle
 
 - **Keine Freigaben selbst erteilen.** Kalender, Festplattenvollzugriff, Bedienungshilfen, Bildschirmaufnahme, Mikrofon: Das klickt die Person in den Systemeinstellungen. Kein `tccutil`, kein Schreiben in TCC-Datenbanken, keine Steuerung der Systemeinstellungen per Skript.
 - **Keine Klicks in die Insel simulieren.** Synthetische Klicks landen in der App darunter. Lass die Person klicken und lies im Protokoll nach („Klick in Insel …“).
-- **`~/.claude/settings.json` nicht von Hand umschreiben.** Dafür gibt es `--connect-claude` und `--disconnect-claude`; sie lassen fremde Einträge stehen und legen `settings.json.vor-lotse` als Sicherung an. Ist die Datei kein gültiges JSON, bricht Lotse ab – dann zeig der Person das Problem, statt die Datei zu überschreiben.
+- **`~/.claude/settings.json` nicht von Hand umschreiben.** Dafür gibt es `--connect-claude` und `--disconnect-claude`; sie lassen fremde Einträge stehen und legen `settings.json.vor-lotse` als Sicherung an. Ist die Datei kein gültiges JSON, bricht Lotse ab – dann zeig der Person das Problem, statt die Datei zu überschreiben. Dasselbe gilt für die Hook-Dateien der anderen KIs.
 
 ## Wenn etwas nicht geht
 
@@ -48,10 +49,11 @@ Protokoll: `~/Library/Logs/Lotse.log`. Einstellungen: `defaults read local.lotse
 ## Weiterbauen
 
 - **Bauen und installieren:** `./build.sh` (signiert mit „Lotse Dev“, installiert nach `/Applications/Lotse.app`, startet neu). `./build.sh --no-install` baut nur.
-- **Aufbau:** `main.swift` (Fenster, Maus, Start, Probebilder), `Model.swift`, `Views.swift` (die Insel), `Sources.swift` (Kalender, Claude, Mitteilungen, Musik), `Settings.swift`, `Onboarding.swift` (Assistent), `ClaudeHooks.swift` (Einträge in settings.json), dazu je eine Datei pro Baustein (Recorder, Transcriber, Clipboard, Snap, Weather, Risk, NoticeFilter …).
+- **Aufbau:** `main.swift` (Fenster, Maus, Start, Probebilder), `Model.swift`, `Views.swift` (die Insel), `Sources.swift` (Kalender, Claude, Mitteilungen, Musik), `Settings.swift`, `Onboarding.swift` (Assistent), `ClaudeHooks.swift` (Hook-Einträge), `Agent.swift` (die anderen Coding-KIs), dazu je eine Datei pro Baustein (Recorder, Transcriber, Clipboard, Snap, Weather, Risk, NoticeFilter …).
+- **Andere Coding-KIs (`Agent.swift`):** Alle rufen dasselbe Skript mit ihrem Namen auf (`claude-hook.sh codex`). `Agent.filter` (jq) übersetzt ihre Ereignisse in die Form von Claude Code und ist eine Positivliste: Prompts und Dateiinhalte kommen nicht durch. Danach läuft alles durch `ClaudeSource.handle`; `agent` an Session, Rückfrage und Hinweis bestimmt den Namen im Text. Filter prüfen: `scripts/hooktest.sh` (braucht nur jq). Fallstricke: Codex bindet das Vertrauen an den Wortlaut des Befehls, jede Änderung an `command(ask:)` lässt die Person neu bestätigen. Copilots `permissionRequest` feuert vor jeder Regelprüfung und würde jeden Werkzeugaufruf anhalten, `preToolUse` in Grok Build sperrt bei unerwarteter Antwort; beide bewusst nicht eingetragen. Grok Build führt auch die Hooks aus `~/.claude/settings.json` aus, das Skript erkennt das an `cursor_version`. Probebilder: `LOTSE_AGENT=codex` mit `ask`, `done`, `home-work` usw.
 - **Prüfen ohne Bildschirm:** `screencapture` und Bildschirm-Werkzeuge sehen die Insel nicht. Stattdessen
   `.build/release/Lotse --snapshot <png> <modus> [--notch] [--amber]` (Modi u. a. `compact`, `peek`, `ask`, `question`, `expanded`, `work`, `mix`, `stow`, `week`) und
-  `.build/release/Lotse --snapshot-setup <png> <0…5>` für den Assistenten. In Probebildern fehlen Inhalte von `ScrollView` und Textfeldern; im Assistenten-Bild stimmen Fensterfarben und Knopfbeschriftungen nicht – das ist nur das Rendering.
+  `.build/release/Lotse --snapshot-setup <png> <0…6>` für den Assistenten. In Probebildern fehlen Inhalte von `ScrollView` und Textfeldern; im Assistenten-Bild stimmen Fensterfarben und Knopfbeschriftungen nicht – das ist nur das Rendering.
 - **Selbsttest:** `.build/release/Lotse --selftest` (Insel-Abläufe, Risiko-Regeln, Einrast-Zonen, Hook-Einträge).
 - **Durchtesten in der laufenden App:** `scripts/e2e.sh [filter]` spielt `scripts/e2e-szenarien.json` über den Testtreiber `LotseDrive` (`Drive.swift`) ab: virtuelle Maus im Controller, Knöpfe über dieselben Modell-Funktionen, Zustand + Bild je Schritt nach `~/Library/Application Support/Lotse/e2e/`. Die Bilder zeigen echte Termine – nie ins Repo. Testmatrix: `docs/e2e-matrix.md`. Neue Knöpfe bekommen eine benannte Modell-Funktion (keine Inline-Closure), damit der Treiber sie erreicht.
 - **Beim Zuklappen** setzt `IslandModel.resetTransient()` alles Vorübergehende zurück (Woche, Vorhersage, Festhalten per ⌃⌥I, Ablage-Ziel). Neue Zustände dieser Art gehören dort hinein, nicht in Einzelfixes.

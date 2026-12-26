@@ -125,5 +125,5 @@ Wenn ein Knopf eine Funktion des Modells aufruft, ruft der Treiber genau diese F
 | Fenster | Prüfung |
 |---|---|
 | Einstellungen (6 Leisten) | – eigenes Fenster mit Schaltern, die echte Einstellungen ändern; das Zuklappen der Insel beim Öffnen deckt E10 ab |
-| Einrichtungs-Assistent (6 Schritte) | P `--snapshot-setup 0…5`; Freigaben klickt nur die Person |
+| Einrichtungs-Assistent (7 Schritte) | P `--snapshot-setup 0…6`; Freigaben klickt nur die Person |
 | Menüleiste: Einstellungen, Besprechungsmodus, Beenden | – Menü braucht echten Klick |
