@@ -11,6 +11,7 @@ import SwiftUI
 /// `LOTSE_FILM_BACK=1` (oder `ruhig` für eine einfarbige, `bewegt` für eine laufende Fläche) legt ein Muster dahinter und nimmt beides zusammen auf: Nur so ist zu sehen, was das Systemglas durchlässt.
 /// `weiss`, `schwarz` und `bunt` sind die Hintergründe für den Kontrast der offenen Lippe, `LOTSE_FILM_LIGHT=1` zeigt alles im hellen Modus.
 /// `LOTSE_FILM_RAW=1` nimmt den Ausschnitt so auf, wie er auf dem Bildschirm steht: Eine Aufnahme nur einzelner Fenster zeigt schwarze Bilder, die es dort nie gab.
+/// `LOTSE_FILM_LIP=leer|hinweis|gelandet` zeigt die anderen Zustände des Menüs.
 /// Modus `lippe`: statt der Insel die Musik-Lippe, geht alle 1,5 s auf oder zu. `LOTSE_FILM_STEPS=ruht,working,waiting,…` schaltet die
 /// Sessions der kleinen Insel alle 1,5 s weiter (`LOTSE_FILM_PACE` in Sekunden, für den Abbruch mitten in der Bewegung).
 /// `LOTSE_FILM_SWITCH=<status>` wechselt nach 3 s den Zustand der ersten Session (working, waiting, done).
@@ -39,6 +40,12 @@ import SwiftUI
             // Wie in der App: durchsichtiges Fenster, darin nur Lippe und Menü.
             var t = LipRun.track("Beispieltitel", at: 40); t.artist = "Beispielinterpret"; model.track = t
             model.room.demo(.init(level: 0.35, muted: false))
+            switch ProcessInfo.processInfo.environment["LOTSE_FILM_LIP"] {
+            case "leer": model.track = nil
+            case "hinweis": model.track = nil; model.musicHint = "Spotify antwortet gerade nicht"
+            case "gelandet": model.landed = Landed(title: "Musik läuft hier weiter", target: "Beispielraum", place: .lip)
+            default: break
+            }
             let size = CGSize(width: LipSpot.menuSize.width, height: LipSpot.menuSize.height + 2 * LipSpot.ear)
             window.setFrame(CGRect(x: window.frame.minX, y: window.frame.maxY - size.height, width: size.width, height: size.height), display: false)
             window.backgroundColor = .clear; window.isOpaque = false; window.hasShadow = false

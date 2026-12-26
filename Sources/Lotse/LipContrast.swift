@@ -5,8 +5,8 @@ import SwiftUI
 /// Messwert hier: Ändert macOS das Glas, merkt das nur eine neue Messung (`LOTSE_FILM_BACK=weiss … --ring-film lippe-tausch`).
 enum LipContrast {
     static let least = 5.0
-    /// Glas der offenen Lippe ohne Tönung vor reinem Weiß (0…1).
-    static let glassOnWhite = 201.0 / 255
+    /// Glas der offenen Lippe ohne Tönung vor reinem Weiß (0…1), gemessen am 26.12.2026 am fertigen Bild.
+    static func glassOnWhite(_ mode: ColorScheme) -> Double { (mode == .dark ? 198.0 : 235.0) / 255 }
 
     typealias RGB = SIMD3<Double>
 
@@ -26,20 +26,26 @@ enum LipContrast {
     }
     static func ratio(_ ink: Color, on ground: RGB) -> Double { ratio(over(ground, ink), ground) }
 
-    static var ground: RGB { RGB(repeating: glassOnWhite * (1 - LipInk.tint)) }
+    static func ground(_ mode: ColorScheme) -> RGB { RGB(repeating: glassOnWhite(mode) * (1 - LipInk.tint(mode))) }
 
     static func selfTest() -> [String] {
         var bad: [String] = []
-        let ground = Self.ground, button = over(ground, DockInk.raised), lit = over(ground, LipInk.lit)
-        var all: [(String, Double)] = [("Titel und Hinweis", ratio(LipInk.title, on: ground)), ("Nebentext", ratio(LipInk.second, on: ground)),
-                                       ("Knopf", ratio(LipInk.button, on: button))]
-        for p in Palette.allCases { all.append(("Knopf unter der Maus, \(p.rawValue)", ratio(p.tones.onLight, on: lit))) }
-        for (name, r) in all where r < least { bad.append(String(format: "Musik-Lippe: %@ hat vor Weiß %.2f : 1 statt mindestens %.1f", name, r, least)) }
-        // Gegenproben: bekannte Werte, und die alte, zu blasse Schrift muss auffallen.
+        for mode in [ColorScheme.dark, .light] {
+            let ground = Self.ground(mode), name = mode == .dark ? "dunkler Modus" : "heller Modus", button = over(ground, DockInk.raised), lit = over(ground, LipInk.lit)
+            var all: [(String, Double)] = [("Titel", ratio(LipInk.title, on: ground)), ("Nebentext", ratio(LipInk.second, on: ground)),
+                                           ("Knopf", ratio(LipInk.button, on: button))]
+            for p in Palette.allCases {
+                all += [("Knopf unter der Maus, \(p.rawValue)", ratio(p.tones.onLight, on: lit)),
+                        ("Hinweis, \(p.rawValue)", ratio(LipInk.accent(p.tones, or: LipInk.title), on: ground)),
+                        ("Gelandet, \(p.rawValue)", ratio(LipInk.accent(p.tones, or: LipInk.second), on: ground))]
+            }
+            for (what, r) in all where r < least { bad.append(String(format: "Musik-Lippe, %@: %@ hat vor Weiß %.2f : 1 statt mindestens %.1f", name, what, r, least)) }
+            if ratio(DockInk.secondary, on: ground) >= least { bad.append("Musik-Lippe, \(name): Gegenprobe zum Kontrast schlägt nicht an") }
+        }
+        // Bekannte Werte: Schwarz auf Weiß und ein mittleres Grau.
         if abs(ratio(RGB(repeating: 1), RGB(repeating: 0)) - 21) > 0.01 || abs(ratio(RGB(repeating: 1), RGB(repeating: 119.0 / 255)) - 4.48) > 0.01 {
             bad.append("Musik-Lippe: Kontrastrechnung stimmt nicht")
         }
-        if ratio(DockInk.secondary, on: ground) >= least { bad.append("Musik-Lippe: Gegenprobe zum Kontrast schlägt nicht an") }
         return bad
     }
 }

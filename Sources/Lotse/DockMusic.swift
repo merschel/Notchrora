@@ -319,14 +319,20 @@ enum DockInk {
 
 /// Tönung und Schriftfarben der offenen Musik-Lippe. Auf dem Glas allein ging die Schrift vor hellen Fenstern unter, deshalb liegt
 /// darüber eine ruhige dunkle Tönung: so wenig wie möglich, aber jede Schrift mindestens `LipContrast.least` : 1 vor reinem Weiß.
-/// Die geschlossene Lippe bleibt reines Glas. Farbige Schrift (Akzent) erreicht den Wert nicht, darum gibt es hier keine.
+/// Die geschlossene Lippe bleibt reines Glas. Farbige Schrift gibt es nur, wo sie den Wert erreicht (`accent`).
 enum LipInk {
-    static let tint = 0.58, rim = 0.16
+    /// Im hellen Modus ist das Glas selbst heller und braucht mehr.
+    static func tint(_ mode: ColorScheme) -> Double { mode == .dark ? 0.57 : 0.64 }
+    static let rim = 0.16
     static let title = Color.primary
     static let second = DockInk.second
     /// Auf der helleren Knopffläche (`DockInk.raised`) reicht `primary` nicht.
     static let button = Color.white
     static let lit = Color.white.opacity(0.92)
+    /// Akzentfarbe für Schrift, wo sie den Mindestkontrast erreicht (Limette), sonst `neutral` (Aqua hat dort nur 4,2 : 1).
+    static func accent(_ tones: Tones = Theme.tones, or neutral: Color) -> Color {
+        [ColorScheme.dark, .light].allSatisfy { LipContrast.ratio(tones.accent, on: LipContrast.ground($0)) >= LipContrast.least } ? tones.accent : neutral
+    }
 }
 
 // MARK: - Musik-Lippe am rechten Bildschirmrand
@@ -634,10 +640,11 @@ private struct LipSkin: ViewModifier {
 private struct LipShade: View {
     var radius: CGFloat
     var ear: CGFloat
+    @Environment(\.colorScheme) private var mode
     var body: some View {
         let shape = LipShape(radius: radius, ear: ear, overhang: LipSkin.overhang)
         if !LayoutProbe.active {
-            shape.fill(Color.black.opacity(LipInk.tint))
+            shape.fill(Color.black.opacity(LipInk.tint(mode)))
                 .overlay(shape.strokeBorder(Color.white.opacity(LipInk.rim), lineWidth: 1))
                 .padding(.trailing, -LipSkin.overhang)
                 .allowsHitTesting(false).accessibilityHidden(true)
@@ -1158,7 +1165,7 @@ struct MusicLipMenu: View {
                     Text("Nichts läuft").font(Theme.font(TypeScale.body, .medium)).foregroundStyle(LipInk.title)
                     Text("Spotify ist gerade still").font(Theme.font(TypeScale.small)).foregroundStyle(LipInk.second)
                     if let h = model.musicHint {
-                        let line = Text(h).font(Theme.font(TypeScale.caption)).foregroundStyle(LipInk.title).lineLimit(2).fixedSize(horizontal: false, vertical: true)
+                        let line = Text(h).font(Theme.font(TypeScale.caption)).foregroundStyle(LipInk.accent(or: LipInk.title)).lineLimit(2).fixedSize(horizontal: false, vertical: true)
                         if h == IslandModel.spotifyLocked {
                             Button { NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Automation")!) } label: { line }
                                 .buttonStyle(.press).help("Systemeinstellungen → Automation öffnen")

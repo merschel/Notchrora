@@ -80,7 +80,7 @@ struct LandedOverlay: ViewModifier {
             .opacity(shown == nil ? 1 : 0)
             .overlay {
                 if let l = shown {
-                    LandedBadge(title: l.title, target: l.target, dock: dock, ink: place == .lip ? LipInk.second : Theme.accent)
+                    LandedBadge(title: l.title, target: l.target, dock: dock, ink: place == .lip ? LipInk.accent(or: LipInk.second) : Theme.accent)
                         .transition(.opacity)
                         .allowsHitTesting(false)
                 }
