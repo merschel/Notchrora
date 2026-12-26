@@ -121,27 +121,43 @@ import SwiftUI
         return out
     }
 
-    /// Die Zeichen für Mail und Kopfhörer stehen auf 0,3 pt genau in der Mitte ihrer Linse und halten rundum Abstand zur inneren Glaskante.
+    /// Die Zeichen für Mail und Kopfhörer stehen genau in der Mitte ihrer Linse und halten rundum Abstand zur inneren Glaskante.
+    /// Bei 8-facher Auflösung zählt der Umriss (0,07 pt). Bei 1x und 2x, wie auf dem Bildschirm, zählt der Schwerpunkt der Helligkeit
+    /// (0,2 Pixel): Eine feste Schwelle übersieht halbe Pixel. Wie weit er von der Mitte des Umrisses liegt, sagt das 8-fache Bild
+    /// (die Muscheln der Kopfhörer ziehen ihn nach unten).
     static func lensTest() -> [String] {
         var out: [String] = []
-        for (symbol, size) in [("envelope", LensIcon.large), ("headphones", LensIcon.large), ("envelope", 24)] {
-            let r = ImageRenderer(content: LensGlyph(symbol: symbol, size: size).background(Color.black)), k = 8.0
-            r.scale = CGFloat(k)
-            guard let p = r.cgImage.flatMap({ Pixels($0) }) else { out.append("Linse \(symbol): kein Bild"); continue }
-            var x0 = p.w, x1 = -1, y0 = p.h, y1 = -1, far = 0.0
-            let mid = Double(size) / 2
-            for y in 0..<p.h {
-                for x in 0..<p.w where p.rgb(x, y).0 > 127 {
-                    x0 = min(x0, x); x1 = max(x1, x); y0 = min(y0, y); y1 = max(y1, y)
-                    far = max(far, hypot((Double(x) + 0.5) / k - mid, (Double(y) + 0.5) / k - mid))
+        for (symbol, size) in [("envelope", LensIcon.large), ("headphones", LensIcon.large), ("envelope", 24), ("headphones", 24)] {
+            let mid = Double(size) / 2, name = "Linse \(symbol) \(Int(size)) pt"
+            /// Schwerpunkt, Mitte des Umrisses und fernster Punkt, alles in pt ab der Mitte der Linse.
+            func measure(_ k: Double) -> (light: CGPoint, box: CGPoint, far: Double)? {
+                let r = ImageRenderer(content: LensGlyph(symbol: symbol, size: size).background(Color.black))
+                r.scale = CGFloat(k)
+                guard let p = r.cgImage.flatMap({ Pixels($0) }) else { return nil }
+                var x0 = p.w, x1 = -1, y0 = p.h, y1 = -1, far = 0.0, sum = 0.0, sx = 0.0, sy = 0.0
+                for y in 0..<p.h {
+                    for x in 0..<p.w {
+                        let v = p.rgb(x, y).0, dx = (Double(x) + 0.5) / k - mid, dy = (Double(y) + 0.5) / k - mid
+                        sum += Double(v); sx += Double(v) * dx; sy += Double(v) * dy
+                        guard v > 127 else { continue }
+                        x0 = min(x0, x); x1 = max(x1, x); y0 = min(y0, y); y1 = max(y1, y); far = max(far, hypot(dx, dy))
+                    }
                 }
+                guard x1 >= 0 else { return nil }
+                return (CGPoint(x: sx / sum, y: sy / sum), CGPoint(x: Double(x0 + x1 + 1) / 2 / k - mid, y: Double(y0 + y1 + 1) / 2 / k - mid), far)
             }
-            guard x1 >= 0 else { out.append("Linse \(symbol): kein Zeichen"); continue }
-            let dx = Double(x0 + x1 + 1) / 2 / k - mid, dy = Double(y0 + y1 + 1) / 2 / k - mid
-            let room = mid * (1 - 0.075 / 0.74) - far        // bis zur inneren Glaskante, siehe `LightRing.glass`
-            let text = String(format: "%.2f nach rechts, %.2f nach unten, %.1f pt Luft", dx, dy, room)
-            if CommandLine.arguments.contains("--text-report") { print("Linse \(symbol) \(Int(size)): \(text)") }
-            if abs(dx) > 0.3 || abs(dy) > 0.3 || room < 2 { out.append("Linse \(symbol) \(Int(size)) pt: Zeichen nicht mittig oder zu groß (\(text))") }
+            guard let fine = measure(8) else { out.append("\(name): kein Zeichen"); continue }
+            let room = mid * (1 - 0.075 / 0.74) - fine.far        // bis zur inneren Glaskante, siehe `LightRing.glass`
+            var text = String(format: "8x: %.2f pt nach rechts, %.2f pt nach unten, %.1f pt Luft", fine.box.x, fine.box.y, room)
+            var bad = abs(fine.box.x) > 0.07 || abs(fine.box.y) > 0.07 || room < 2       // gemessen wird in Schritten von 1/16 pt
+            for k in [1.0, 2] {
+                guard let m = measure(k) else { bad = true; text += "; \(Int(k))x: kein Zeichen"; continue }
+                let dx = (m.light.x - fine.light.x + fine.box.x) * k, dy = (m.light.y - fine.light.y + fine.box.y) * k
+                text += String(format: "; %.0fx: %.2f Pixel nach rechts, %.2f nach unten", k, dx, dy)
+                if abs(dx) > 0.2 || abs(dy) > 0.2 { bad = true }
+            }
+            if CommandLine.arguments.contains("--text-report") { print("\(name): \(text)") }
+            if bad { out.append("\(name): Zeichen nicht mittig oder zu groß (\(text))") }
         }
         return out
     }

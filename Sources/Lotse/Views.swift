@@ -523,7 +523,8 @@ struct IslandView: View {
         switch model.mode {
         case .compact: return compactWidth
         case .peek:
-            return max(peekWidth(wings), headerNeed)
+            // Gerade: Ungerade Breiten stehen mittig auf halben Punkten, bei 1x rutschen Linse und Symbole dann um einen halben Pixel.
+            return (max(peekWidth(wings), headerNeed) / 2).rounded(.up) * 2
         case .drop: return max(model.dropSessions.isEmpty ? 380 : 600, wings, headerNeed)
         case .expanded:
             // Eine Breite für alle Reiter: So bleiben die Symbole der Kopfzeile beim Wechsel an ihrem Platz,
@@ -1504,12 +1505,25 @@ struct LensIcon: View {
 }
 
 /// Das Zeichen allein, damit `LayoutCheck.lensTest` nachmisst, ob es in der Mitte der Linse steht.
+/// Gezeichnet im `Canvas` statt als `Image`: SwiftUI rundet den Rahmen eines Symbols auf ganze Punkte und die Schrift ihre Lage auf ganze
+/// Pixel, je nach Auflösung saß das Zeichen bis zu 0,7 Pixel daneben. Achtfach groß gesetzt und verkleinert schrumpft der Rundungsfehler mit.
 struct LensGlyph: View {
     var symbol: String
     var size: CGFloat
+    private static let fine: CGFloat = 8
+    /// Der Umriss der Kopfhörer sitzt in seinem Rahmen etwas zu hoch: Anteil der Schriftgröße, bei jeder Auflösung gleich.
+    private static let drop: [String: CGFloat] = ["headphones": 0.0063]
     var body: some View {
-        Image(systemName: symbol).font(.system(size: (size * 0.42).rounded(), weight: .medium)).foregroundStyle(Theme.cream)
-            .frame(width: size, height: size)
+        let point = (size * 0.42).rounded()
+        Canvas { g, sz in
+            g.translateBy(x: sz.width / 2, y: sz.height / 2 + point * (Self.drop[symbol] ?? 0))
+            g.scaleBy(x: 1 / Self.fine, y: 1 / Self.fine)
+            var image = g.resolve(Image(systemName: symbol))
+            image.shading = .color(Theme.cream)
+            g.draw(image, at: .zero)
+        }
+        .font(.system(size: point * Self.fine, weight: .medium))
+        .frame(width: size, height: size)
     }
 }
 
@@ -1531,7 +1545,9 @@ struct DeviceCard: View {
                 Text(subtitle).font(Theme.font(TypeScale.small)).foregroundStyle(kind == "mail" ? Theme.soft : Theme.accent)
             }
             .lineLimit(1)
-            .modifier(SlideIn(step: 0))         // nur der Text gleitet, die Linse steht wie das Leuchtfeuer an ihrem Platz
+            // Nur der Text gleitet, die Linse steht wie das Leuchtfeuer an ihrem Platz. Er kommt 30 ms nach ihr: Der wachsende Rand der
+            // Insel gibt die Linse außen später frei als den Text, mit gleichem Start stünde der Name rund 40 ms allein da.
+            .modifier(SlideIn(step: 1))
             Spacer(minLength: 0)
         }
         .frame(height: LensIcon.large)       // die Linse gibt die Höhe vor, nicht die Zeilenluft der Schrift
