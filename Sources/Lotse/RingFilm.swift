@@ -195,6 +195,14 @@ import SwiftUI
                 if let row = Double(env["LOTSE_FILM_ROW"] ?? "") {
                     for k in 1...max(1, Int(seconds / row)) { DispatchQueue.main.asyncAfter(deadline: .now() + 1 + row * Double(k)) { [model] in model.toggleForecast() } }
                 }
+                // `LOTSE_FILM_REOPEN=0.5,0.6`: Hinweis nach 0,5 s schließen (mitten im Lauf des Lichtpunkts), nach 0,6 s kommt ein neuer.
+                let again = (env["LOTSE_FILM_REOPEN"] ?? "").split(separator: ",").compactMap { Double($0) }
+                if again.count == 2, let n = model.peekNotice {
+                    DispatchQueue.main.asyncAfter(deadline: .now() + again[0]) { [model] in model.dismissPeek() }
+                    DispatchQueue.main.asyncAfter(deadline: .now() + again[1]) { [model] in
+                        model.post(Notice(kind: n.kind, appID: n.appID, appName: n.appName, title: n.title, body: n.body, card: n.card))
+                    }
+                }
                 if let next = ProcessInfo.processInfo.environment["LOTSE_FILM_SWITCH"] {
                     DispatchQueue.main.asyncAfter(deadline: .now() + 3) { [model] in
                         model.sessions[0].status = next == "waiting" ? .waiting : next == "done" ? .done : .working
