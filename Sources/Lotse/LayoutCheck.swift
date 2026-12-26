@@ -73,11 +73,13 @@ import SwiftUI
                         one(.waiting)(m); m.asks = ask(q); for i in m.asks.indices { m.asks[i].project = project }
                     }
                 }
-                // Der längste Name unter den Coding-KIs.
-                check("Antigravity arbeitet, \(project)", notch: notch) { m in one(.working, plan: false)(m); m.sessions[0].agent = .antigravity }
-                check("Antigravity wartet auf OK, \(project)", notch: notch) { m in
-                    one(.waiting)(m); m.sessions[0].agent = .antigravity
-                    m.asks = ask(false); for i in m.asks.indices { m.asks[i].project = project; m.asks[i].agent = .antigravity }
+                for a in Agent.others {
+                    check("\(a.name) arbeitet, \(project)", notch: notch) { m in one(.working, plan: false)(m); m.sessions[0].agent = a }
+                    check("\(a.name) braucht dich, \(project)", notch: notch) { m in one(.waiting)(m); m.sessions[0].agent = a }
+                    check("\(a.name) wartet auf OK, \(project)", notch: notch) { m in
+                        one(.waiting)(m); m.sessions[0].agent = a
+                        m.asks = ask(false); for i in m.asks.indices { m.asks[i].project = project; m.asks[i].agent = a }
+                    }
                 }
                 check("zwei Sessions, \(project)", notch: notch) { m in one(.working)(m); m.sessions.append(ClaudeSession(id: "zwei", project: "Video", status: .working, message: "", updated: Date())) }
             }

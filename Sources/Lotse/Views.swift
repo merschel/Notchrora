@@ -873,7 +873,7 @@ struct TopRow: View {
             return Status(text: hide ? a.agent.waits : "\(a.agent.waits) · \(a.project)", short: "OK?", color: Theme.gold, pulsing: true)
         }
         if let s = model.sessions.first(where: { $0.status == .waiting }) {
-            return Status(text: hide ? s.agent.needsYou : "\(s.agent.needsYou) · \(s.project)", short: s.agent.name, color: Theme.gold, pulsing: true)
+            return Status(text: hide ? s.agent.needsYou : "\(s.agent.needsYou) · \(s.project)", short: s.agent.short, color: Theme.gold, pulsing: true)
         }
         let busy = model.sessions.contains { $0.status == .working }
         // Arbeitet Claude, zeigt die Pille, woran – der nächste Termin drängt sich erst fünf Minuten vorher vor.
@@ -900,7 +900,7 @@ struct TopRow: View {
         if let s = model.sessions.first(where: { $0.status == .working }) {
             let what = s.planStep.isEmpty ? s.detail : s.planStep
             let text = what.isEmpty ? "\(s.agent.name) arbeitet · \(s.project)" : "\(s.project) · \(what)"
-            return Status(text: hide ? "\(s.agent.name) arbeitet" : text, short: s.agent.name, color: Theme.accent, pulsing: true)
+            return Status(text: hide ? "\(s.agent.name) arbeitet" : text, short: s.agent.short, color: Theme.accent, pulsing: true)
         }
         // Ist die Musik-Lippe am rechten Rand an, bleibt oben nur das Cover: die Flügel gehören dann Claude, Terminen und Mitteilungen.
         if let t = model.track, t.isPlaying { return Status(text: model.dockMusicHint ? "" : "\(t.title) · \(t.artist)") }

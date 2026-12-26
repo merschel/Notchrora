@@ -19,6 +19,15 @@ enum Agent: String, CaseIterable, Identifiable {
         }
     }
 
+    /// Im Flügel neben der Aussparung sind nur 54 pt Platz.
+    var short: String {
+        switch self {
+        case .grok: return "Grok"
+        case .antigravity: return "Antigrav"
+        default: return name
+        }
+    }
+
     /// Ausführlich, für den Assistenten.
     var title: String {
         switch self {
