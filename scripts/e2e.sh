@@ -13,6 +13,7 @@ filter="${1:-}"
 # Testbefehle nur für diesen Lauf einschalten (ab Werk aus). Waren sie schon an, bleiben sie an.
 if [ "$(defaults read local.lotse.app testbefehle 2>/dev/null)" != 1 ]; then
   defaults write local.lotse.app testbefehle -bool true
+  sleep 1   # bis die laufende App den Wechsel sieht
   trap 'defaults delete local.lotse.app testbefehle 2>/dev/null' EXIT
   trap 'exit 130' INT TERM HUP
 fi

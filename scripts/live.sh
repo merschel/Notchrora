@@ -34,7 +34,7 @@ zurueck() {
 }
 # Testbefehle nur für diesen Lauf einschalten (ab Werk aus). Waren sie schon an, bleiben sie an.
 schalter=""
-[ "$(defaults read local.lotse.app testbefehle 2>/dev/null)" = 1 ] || { schalter=1; defaults write local.lotse.app testbefehle -bool true; }
+[ "$(defaults read local.lotse.app testbefehle 2>/dev/null)" = 1 ] || { schalter=1; defaults write local.lotse.app testbefehle -bool true; sleep 1; }
 trap zurueck EXIT; trap 'zurueck; exit 130' INT TERM HUP
 
 lage=$("$w" lage)
