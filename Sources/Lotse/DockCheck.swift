@@ -236,13 +236,13 @@ import SwiftUI
 
     static func shelfTest() -> [String] {
         var out: [String] = []
-        for h in heights {
-            guard let m = shelf() else { break }
-            let name = "Ablage am Dock \(Int(h)) pt", side = Double(DockShelfLayout.padding(h))
+        for h in heights { for more in [0, 2, 12] {
+            guard let m = shelf(more: more) else { break }
+            let name = "Ablage am Dock \(Int(h)) pt\(more > 0 ? ", +\(more)" : "")", side = Double(DockShelfLayout.padding(h))
             guard let s = shelfSpacing(m, height: h) else { out.append("\(name): nicht messbar"); continue }
             if [s.edge.left, s.edge.right, s.edge.top, s.edge.bottom].contains(where: { abs($0 - side) > 1 }) { out.append("\(name): Rand \(s.edge.text) statt \(side) pt") }
-            if s.between.count != 4 || s.between.contains(where: { abs($0 - Double(DockShelfLayout.spacing)) > 1 }) { out.append("\(name): Lücken \(s.between) statt \(DockShelfLayout.spacing) pt") }
-        }
+            if s.between.count != (more > 0 ? 5 : 4) || s.between.contains(where: { abs($0 - Double(DockShelfLayout.spacing)) > 1 }) { out.append("\(name): Lücken \(s.between) statt \(DockShelfLayout.spacing) pt") }
+        } }
         return out
     }
 

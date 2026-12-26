@@ -15,7 +15,8 @@ enum DockShelfLayout {
     /// Glasradius − Rand: Kachelecken konzentrisch zum Glas.
     static func tileRadius(_ h: CGFloat) -> CGFloat { max(0, DockSpot.radius(height: h) - padding(h)) }
     static let shown = 5
-    static let moreWidth: CGFloat = 24     // „+N“ (bis „+99“ bei 12 pt)
+    /// „+N“ rechts neben den Kacheln, so breit wie sein Text: davor derselbe Abstand wie zwischen den Kacheln, dahinter der Rand.
+    static func moreWidth(_ count: Int) -> CGFloat { Theme.textWidth("+\(count - shown)", TypeScale.small, 500, mono: true).rounded(.up) }
 
     @MainActor static func selfTest() -> [String] {
         var out: [String] = []
@@ -67,7 +68,7 @@ enum DockShelfLayout {
     static func width(count: Int, height h: CGFloat) -> CGFloat {
         guard count > 0 else { return 170 }
         let n = CGFloat(min(count, shown))
-        let more: CGFloat = count > shown ? spacing + moreWidth : 0
+        let more: CGFloat = count > shown ? spacing + moreWidth(count) : 0
         return padding(h) * 2 + n * tile(h) + (n - 1) * spacing + more
     }
 }
@@ -93,7 +94,7 @@ struct DockShelfView: View {
                 ForEach(items) { tile($0, size: DockShelfLayout.tile(h), radius: DockShelfLayout.tileRadius(h)) }
                 if model.shelf.count > DockShelfLayout.shown {
                     Text("+\(model.shelf.count - DockShelfLayout.shown)").font(Theme.font(TypeScale.small, .medium)).monospacedDigit()
-                        .foregroundStyle(DockInk.secondary).frame(width: DockShelfLayout.moreWidth, alignment: .trailing)   // bündig am Rand
+                        .foregroundStyle(DockInk.secondary).fixedSize().frame(width: DockShelfLayout.moreWidth(model.shelf.count), alignment: .leading)
                 }
             }
         }
