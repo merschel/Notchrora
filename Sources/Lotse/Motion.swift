@@ -36,7 +36,9 @@ enum Motion {
     /// Tempo nahe an `points` je Sekunde, bei dem in jedem n-ten Bild genau ein Pixel (oder in jedem Bild n Pixel) vergeht.
     static func evenSpeed(_ points: Double) -> Double {
         let perFrame = points * Double(NSScreen.main?.backingScaleFactor ?? 2) / displayRate
-        return points / perFrame * (perFrame >= 1 ? perFrame.rounded() : 1 / (1 / perFrame).rounded())
+        if perFrame >= 1 { return points / perFrame * perFrame.rounded() }
+        let n = (1 / perFrame).rounded(.down), fast = 1 / n, slow = 1 / (n + 1)
+        return points / perFrame * (fast - perFrame < perFrame - slow ? fast : slow)
     }
 
     /// Drücken: Der Knopf gibt sofort nach (0,96) und federt beim Loslassen zurück, beides in 0,1 s.

@@ -309,7 +309,7 @@ struct LightRing: View, Animatable {
 
     var body: some View {
         Group {
-            if Self.live && !Theme.calm { RingLayers(ring: self, running: running) } else { Canvas { ctx, sz in draw(ctx, sz) } }
+            if Self.live && !Theme.calm { RingLayers(ring: self, running: running).allowsHitTesting(false) } else { Canvas { ctx, sz in draw(ctx, sz) } }
         }
             .frame(width: size, height: size)
             .accessibilityHidden(true)

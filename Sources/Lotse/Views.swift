@@ -691,7 +691,7 @@ struct WorkWave: View {
 
     var body: some View {
         if LightRing.live && !Theme.calm {
-            WaveLayers(style: style, running: sight.visible).accessibilityHidden(true)
+            WaveLayers(style: style, running: sight.visible).allowsHitTesting(false).accessibilityHidden(true)
         } else {
             painted(at ?? Probe.time ?? 0.8)
         }
@@ -749,7 +749,7 @@ struct OutlineGlow: View {
 
     var body: some View {
         if LightRing.live && !Theme.calm {
-            WaveLayers(style: .outline, radius: radius, running: sight.visible).accessibilityHidden(true)
+            WaveLayers(style: .outline, radius: radius, running: sight.visible).allowsHitTesting(false).accessibilityHidden(true)
         } else {
             let shape = NotchShape(bottomRadius: radius)
             let paint = AngularGradient(colors: [.clear, Theme.tones.wave[0], Theme.tones.wave[1], Theme.tones.wave[2], .clear], center: .center, angle: .zero)
