@@ -686,9 +686,6 @@ struct MusicLipView: View {
 /// Offen oder zu – wird animiert umgeschaltet.
 final class LipState: ObservableObject {
     @Published var open: Bool
-    /// Das Menü ist gebaut (durchsichtig in der Lippe). Muss vor dem Öffnen geschehen: Mitten in der Bewegung gebaut, hielt es den
-    /// Hauptfaden 20 bis 60 ms auf, und es fehlten Bilder.
-    @Published var ready = false
     init(open: Bool = false) { self.open = open }
 }
 
@@ -702,16 +699,15 @@ struct MusicLipMorph: View {
         ZStack(alignment: .trailing) {
             Color.clear
             ZStack(alignment: .trailing) {
-                if open || state.ready {
+                if open {
                     MusicLipMenu(model: model)
-                        .opacity(open ? 1 : 0.002)      // nicht 0: Sonst zeichnete SwiftUI es erst mitten in der Bewegung
-                        .animation(open ? .easeOut(duration: 0.22).delay(0.16) : .easeOut(duration: 0.09), value: open)
-                        .allowsHitTesting(open).accessibilityHidden(!open)
+                        .transition(.asymmetric(insertion: .opacity.animation(.easeOut(duration: 0.22).delay(0.16)),
+                                                removal: .opacity.animation(.easeOut(duration: 0.09))))
+                } else {
+                    LipGlyph(model: model)
+                        .transition(.asymmetric(insertion: .opacity.animation(.easeOut(duration: 0.15).delay(0.2)),
+                                                removal: .opacity.animation(.easeOut(duration: 0.06))))
                 }
-                LipGlyph(model: model)
-                    .opacity(open ? 0 : 1)
-                    .animation(open ? .easeOut(duration: 0.06) : .easeOut(duration: 0.15).delay(0.2), value: open)
-                    .allowsHitTesting(false).accessibilityHidden(open)
             }
             .modifier(LipForm(progress: open ? 1 : 0, height: LipSpot.menuHeight(music: model.track != nil)))
         }
@@ -1180,7 +1176,7 @@ final class DockMusicWindow {
         guard on != open else { return }
         open = on
         if model.dockMusicShown != on { model.dockMusicShown = on }
-        guard let m = menuFrame else { menuPanel.orderOut(nil); lipState.open = false; lipState.ready = false; return }
+        guard let m = menuFrame else { menuPanel.orderOut(nil); lipState.open = false; return }
         if on {
             log("Musik-Lippe: Menü auf")
             menuPanel.ignoresMouseEvents = false
@@ -1189,8 +1185,6 @@ final class DockMusicWindow {
                 menuPanel.setFrame(m, display: true)
                 menuPanel.alphaValue = 1
                 menuPanel.ignoresMouseEvents = false
-                lipState.ready = true
-                menuPanel.contentView?.layoutSubtreeIfNeeded()
                 menuPanel.orderFrontRegardless()
                 lipPanel.orderOut(nil)
             }
@@ -1202,7 +1196,6 @@ final class DockMusicWindow {
                 guard let self, !self.open else { return }
                 if self.lipFrame != nil, self.model.dockMusicOn { self.lipPanel.orderFrontRegardless() }
                 self.menuPanel.orderOut(nil)
-                self.lipState.ready = false      // zugeklappt läuft im Menü nichts weiter
             }
         }
     }

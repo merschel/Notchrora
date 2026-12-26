@@ -73,12 +73,10 @@ import SwiftUI
                         w.orderFrontRegardless(); extra = w
                     }
                     for k in 0..<Int(seconds / 1.5) {
-                        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5 * Double(k)) { [model, view = window.contentView] in
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5 * Double(k)) { [model] in
                             let on = k % 2 == 0
                             if app == "sofort" { model.dockMusicShown = on }
-                            if on { lip.ready = true; view?.layoutSubtreeIfNeeded() }
                             DispatchQueue.main.async { lip.open = on }
-                            if !on { DispatchQueue.main.asyncAfter(deadline: .now() + LipSpot.motionDuration + 0.05) { lip.ready = false } }
                             guard app != nil else { return }
                             let wait = app == "danach" ? LipSpot.motionDuration + 0.05 : 0
                             if app == "danach" { DispatchQueue.main.asyncAfter(deadline: .now() + wait) { model.dockMusicShown = on } }
