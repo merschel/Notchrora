@@ -554,6 +554,13 @@ struct IslandView: View {
     /// die unter der Aussparung liegt. Mit mehr Abstand blieb dazwischen ein Streifen Hintergrund stehen.
     static let chin: CGFloat = 0.7
 
+    /// Geht die Insel auf, ist die Leuchtlinie im selben Bild weg: Ihr Ausblenden läge sonst quer über der Fläche, die `IslandStage` darunter malt.
+    private var hidden: Hidden { Hidden(on: model.mode != .compact) }
+    private struct Hidden: ViewModifier {
+        var on: Bool
+        func body(content: Content) -> some View { ZStack { content }.opacity(on ? 0 : 1).transaction(value: on) { $0.animation = nil } }
+    }
+
     @ViewBuilder private var trail: some View {
         if model.mode == .compact, !model.morphing, !model.discreet, model.wave != .off,
            model.sessions.contains(where: { $0.status == .working }) || model.now < model.wavePreviewUntil {
@@ -574,6 +581,8 @@ struct IslandView: View {
     var body: some View {
         VStack(spacing: 0) {
             TopRow(model: model).frame(height: model.topInset)
+                // Während `IslandStage` die Form führt, springt der Aufbau; Reiter und Text der Kopfzeile blenden trotzdem ineinander.
+                .transaction { if model.morphing { $0.animation = Motion.small } }
             switch model.mode {
             case .compact: EmptyView()
             case .peek:
@@ -606,10 +615,10 @@ struct IslandView: View {
         .modifier(ReducedFade(value: model.mode, strip: model.topInset, radius: 11))
         // Arbeitet Claude, zeigt die Ruhe-Pille das mit einer Lichtspur am Rand. Am Notch liegt sie hinter der Pille: Ihr Schein reichte sonst
         // mit harter Kante in das Schwarz. Der Umriss liegt immer darüber, er gehört auf die Kante.
-        .background(alignment: .bottom) { if model.hasNotch, model.wave != .outline { trail } }
-        .overlay(alignment: .bottom) { if !model.hasNotch || model.wave == .outline { trail } }
+        .background(alignment: .bottom) { if model.hasNotch, model.wave != .outline { trail.modifier(hidden) } }
+        .overlay(alignment: .bottom) { if !model.hasNotch || model.wave == .outline { trail.modifier(hidden) } }
         // Hinter der Fläche, damit auch sie mitwächst: Davor sprang die kleine Insel in einem Bild auf die neue Breite.
-        .animation(model.widthMotion, value: width)
+        .animation(model.morphing ? nil : model.widthMotion, value: width)
         .background(SizeReport(report: { [radius] size in
             model.pillSize = size
             model.stage?.report(.init(size: size, radius: radius, bare: model.hasNotch && model.mode == .compact, shadow: model.mode != .compact), model)
