@@ -14,7 +14,7 @@ final class IslandStage: NSView {
         var seconds: Double {
             switch self {
             case .ease(let d): return d
-            case .spring(let r, let z): return r * (z < 1 ? 1.45 : 1.6)
+            case .spring(let r, let z): return r * (z < 1 ? 1.45 : 1.8)
             }
         }
         func animation(_ key: String) -> CABasicAnimation {
