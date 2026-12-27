@@ -73,6 +73,21 @@ enum Guard {
 
     // MARK: Selbsttest
 
+    // MARK: Start
+
+    /// Warum Lotse hier nicht starten darf (nil: darf). Ein Start überschreibt Hook-Skripte und leert die Ereignisse, die auch das
+    /// installierte Lotse benutzt; eine Testfassung zeigt außerdem den Assistenten. Am 27.12.2026 genügte dafür ein unbekanntes `--help`.
+    /// Deshalb startet nur das Programm in einem Ordner „Applications“, und nie mit einem Schalter, den es nicht kennt.
+    static func refusal(bundle: String, arguments: [String]) -> String? {
+        if let odd = arguments.dropFirst().first(where: { $0.hasPrefix("--") && $0 != "--setup" }) {
+            return "Schalter „\(odd)“ unbekannt oder unvollständig. Lotse startet so nicht."
+        }
+        guard bundle.hasSuffix("/Applications/Lotse.app") else {
+            return "Das ist eine Testfassung, sie startet nicht als App. Prüfen mit --selftest oder --snapshot, installieren mit ./build.sh."
+        }
+        return nil
+    }
+
     static func selfTest() -> [String] {
         var problems: [String] = []
         func check(_ ok: Bool, _ what: String) { if !ok { problems.append("Grenzen: \(what)") } }
@@ -99,6 +114,19 @@ enum Guard {
 
         for good in ["192.168.1.20", "10.0.0.4", "172.16.3.9", "169.254.1.1"] { check(isLocalHost(good), "Lautsprecher im Heimnetz gesperrt: \(good)") }
         for bad in ["8.8.8.8", "172.32.0.1", "127.0.0.1", "boese.example", "192.168.1", "192.168.1.1@x", "192.168.1.300", ""] { check(!isLocalHost(bad), "Fremde Adresse gilt als Lautsprecher: \(bad)") }
+
+        let home = "/Applications/Lotse.app"
+        check(refusal(bundle: home, arguments: ["Lotse"]) == nil && refusal(bundle: "/Users/a" + home, arguments: ["Lotse", "--setup"]) == nil
+              && refusal(bundle: home, arguments: ["Lotse", "-AppleLanguages", "(de)"]) == nil, "installiertes Lotse startet nicht")
+        for b in ["/x/.build/release", "/x/build/Lotse.app", "/tmp/lotse-build/Lotse.app"] { check(refusal(bundle: b, arguments: ["Lotse"]) != nil, "Testfassung startet: \(b)") }
+        for a in ["--help", "--snapshot", "--selbsttest"] { check(refusal(bundle: home, arguments: ["Lotse", a]) != nil, "unbekannter Schalter startet Lotse: \(a)") }
+        check(refusal(bundle: Bundle.main.bundlePath, arguments: ["Lotse"]) != nil || Bundle.main.bundlePath.hasSuffix(home), "diese Fassung würde starten")
+        // Probe-Modelle schreiben nicht in die Einstellungen.
+        let keys = ["hoverDelay", "leaveOn", "dockUsageOn", "autoTranscribe", "meeting", "shelfMinutes"]
+        func stored() -> String { keys.map { "\(UserDefaults.standard.object(forKey: $0) ?? "–")" }.joined(separator: ",") }
+        let before = stored(), probe = IslandModel(persist: false)
+        probe.hoverDelay += 0.13; probe.leaveOn.toggle(); probe.dockUsageOn.toggle(); probe.autoTranscribe.toggle(); probe.shelfMinutes += 7
+        check(stored() == before, "Probe-Modell ändert Einstellungen")
 
         check(isTestCommand("LotseDrive") && isTestCommand("LotseDemo") && !isTestCommand("PermissionRequest"), "Testbefehl nicht erkannt")
         check(runName("woche-hover_out") == "woche-hover_out", "Laufname verändert")

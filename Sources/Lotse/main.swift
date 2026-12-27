@@ -377,6 +377,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             return
         }
 
+        // Ab hier wird es echt: Skripte, Ereignisse, Einstellungen, Assistent.
+        if let why = Guard.refusal(bundle: Bundle.main.bundlePath, arguments: args) {
+            FileHandle.standardError.write(Data((why + "\n").utf8)); exit(2)
+        }
         model = IslandModel()
         controller = IslandController(model: model)
         let cal = CalendarSource(model: model), claude = ClaudeSource(model: model)

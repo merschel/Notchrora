@@ -284,10 +284,10 @@ final class IslandModel: ObservableObject {
     var toggleRecording: (() -> Void)?
     @Published var transcript: TranscriptState = .none
     @Published var autoTranscribe = UserDefaults.standard.object(forKey: "autoTranscribe") as? Bool ?? true {
-        didSet { UserDefaults.standard.set(autoTranscribe, forKey: "autoTranscribe") }
+        didSet { if loaded { UserDefaults.standard.set(autoTranscribe, forKey: "autoTranscribe") } }
     }
     @Published var transcriptLanguage = UserDefaults.standard.string(forKey: "transcriptLanguage") ?? "de-DE" {
-        didSet { UserDefaults.standard.set(transcriptLanguage, forKey: "transcriptLanguage") }
+        didSet { if loaded { UserDefaults.standard.set(transcriptLanguage, forKey: "transcriptLanguage") } }
     }
     var transcribe: ((URL) -> Void)?
     var askClaude: ((URL) -> Void)?
@@ -302,7 +302,7 @@ final class IslandModel: ObservableObject {
     @Published var clips: [Clip] = []
     @Published var clipboardOn = UserDefaults.standard.object(forKey: "clipboardOn") as? Bool ?? true {
         didSet {
-            UserDefaults.standard.set(clipboardOn, forKey: "clipboardOn")
+            if loaded { UserDefaults.standard.set(clipboardOn, forKey: "clipboardOn") }
             if !clipboardOn { clips = [] }
         }
     }
@@ -330,7 +330,7 @@ final class IslandModel: ObservableObject {
     // Besprechungsmodus: im Call keine Inhalte in Hinweisen, beim Bildschirmteilen gar keine Hinweise.
     enum Meeting: String { case auto, on, off }
     @Published var meetingSetting = Meeting(rawValue: UserDefaults.standard.string(forKey: "meeting") ?? "") ?? .auto {
-        didSet { UserDefaults.standard.set(meetingSetting.rawValue, forKey: "meeting") }
+        didSet { if loaded { UserDefaults.standard.set(meetingSetting.rawValue, forKey: "meeting") } }
     }
     @Published var inCall = false
     @Published var sharing = false
@@ -434,17 +434,17 @@ final class IslandModel: ObservableObject {
     @Published var shelf: [ShelfItem] = ShelfItem.load() { didSet { if loaded { ShelfItem.save(shelf) } } }   // Selbsttest (persist: false) schreibt nicht
     /// Minuten, nach denen ein Eintrag die Ablage verlässt. 0 = bleibt, bis du ihn entfernst.
     @Published var shelfMinutes = UserDefaults.standard.object(forKey: "shelfMinutes") as? Int ?? 30 {
-        didSet { UserDefaults.standard.set(shelfMinutes, forKey: "shelfMinutes"); pruneShelf() }
+        didSet { if loaded { UserDefaults.standard.set(shelfMinutes, forKey: "shelfMinutes") }; pruneShelf() }
     }
     /// Sekunden, die die Maus auf der Pille ruhen muss, bevor die Insel aufklappt.
     /// Vorgabe wie das Dock (0,4 s). Der frühere Standard 0,2 wird einmalig angehoben; selbst gewählte Werte bleiben.
     @Published var hoverDelay = IslandModel.migratedHoverDelay() {
-        didSet { UserDefaults.standard.set(hoverDelay, forKey: "hoverDelay") }
+        didSet { if loaded { UserDefaults.standard.set(hoverDelay, forKey: "hoverDelay") } }
     }
     /// Abgeschaltete Reiter und Kacheln (Einstellungen → Allgemein).
     @Published var hidden = Set(UserDefaults.standard.stringArray(forKey: "hiddenParts") ?? []) {
         didSet {
-            UserDefaults.standard.set(Array(hidden), forKey: "hiddenParts")
+            if loaded { UserDefaults.standard.set(Array(hidden), forKey: "hiddenParts") }
             if hidden.contains("tab." + tab.rawValue) { tab = .home }
         }
     }
@@ -518,15 +518,15 @@ final class IslandModel: ObservableObject {
     @Published var leave: LeaveCard?
     /// Musik-Lippe am rechten Bildschirmrand (Einstellungen → Dock).
     @Published var dockMusicOn: Bool = UserDefaults.standard.object(forKey: "dockMusicOn") as? Bool ?? true {
-        didSet { UserDefaults.standard.set(dockMusicOn, forKey: "dockMusicOn") }
+        didSet { if loaded { UserDefaults.standard.set(dockMusicOn, forKey: "dockMusicOn") } }
     }
     /// Ablage als Glasfeld links neben dem Dock (Einstellungen → Allgemein).
     @Published var dockShelfOn: Bool = UserDefaults.standard.object(forKey: "dockShelfOn") as? Bool ?? true {
-        didSet { UserDefaults.standard.set(dockShelfOn, forKey: "dockShelfOn") }
+        didSet { if loaded { UserDefaults.standard.set(dockShelfOn, forKey: "dockShelfOn") } }
     }
     /// Nächster Termin als Glas-Widget links neben dem Dock (Einstellungen → Dock).
     @Published var dockEventOn: Bool = UserDefaults.standard.object(forKey: "dockEventOn") as? Bool ?? true {
-        didSet { UserDefaults.standard.set(dockEventOn, forKey: "dockEventOn") }
+        didSet { if loaded { UserDefaults.standard.set(dockEventOn, forKey: "dockEventOn") } }
     }
     /// Der Termin steht unten am Dock: Die Laufschrift oben nennt ihn dann nicht noch einmal.
     @Published var dockEventHint = false
@@ -543,7 +543,7 @@ final class IslandModel: ObservableObject {
     /// Sofort bei Spotify nachsehen, was wo spielt (Menü auf, Gerät gewechselt).
     var musicPoll: (() -> Void)?
     @Published var sonosActive: String? = UserDefaults.standard.string(forKey: "sonosActive") {
-        didSet { UserDefaults.standard.set(sonosActive, forKey: "sonosActive") }
+        didSet { if loaded { UserDefaults.standard.set(sonosActive, forKey: "sonosActive") } }
     }
     /// Gerade wird irgendwo eine Datei gezogen.
     @Published var filesDragging = false
@@ -555,13 +555,13 @@ final class IslandModel: ObservableObject {
     @Published var dockMusicShown = false
     /// Claude-Nutzung rechts neben dem Dock.
     @Published var dockUsageOn: Bool = UserDefaults.standard.object(forKey: "dockUsageOn") as? Bool ?? true {
-        didSet { UserDefaults.standard.set(dockUsageOn, forKey: "dockUsageOn") }
+        didSet { if loaded { UserDefaults.standard.set(dockUsageOn, forKey: "dockUsageOn") } }
     }
     @Published var dockUsageShown = false
     /// Musik-Lippe eingeschaltet: Die Pille zeigt dann nur das Cover.
     @Published var dockMusicHint = false
     @Published var leaveOn: Bool = UserDefaults.standard.object(forKey: "leaveOn") as? Bool ?? true {
-        didSet { UserDefaults.standard.set(leaveOn, forKey: "leaveOn") }
+        didSet { if loaded { UserDefaults.standard.set(leaveOn, forKey: "leaveOn") } }
     }
     @Published var locationDenied = false
     var leaveSuppressed = Set<String>()
