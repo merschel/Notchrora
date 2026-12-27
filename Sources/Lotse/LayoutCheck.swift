@@ -414,9 +414,8 @@ import SwiftUI
         let before = LayoutProbe.active
         LayoutProbe.active = true
         defer { LayoutProbe.active = before }
-        for mode in Set(probeModes.map(\.0) + modes + ["home-idle", "stow-empty"]).sorted() {
-            let (m, _) = Demo.build(mode: mode == "stow-empty" ? "stow" : mode, notch: true)
-            if mode == "stow-empty" { m.stowFiles = []; m.shelf = []; m.claudeFiles = [] }
+        for mode in Set(probeModes.map(\.0) + modes + ["home-idle", "shelf", "to-claude-multi"]).sorted() {
+            let (m, _) = Demo.build(mode: mode, notch: true)
             guard let img = render(m), let p = Pixels(img) else { out.append("Kanten \(mode): kein Bild"); continue }
             func back(_ x: Int, _ y: Int) -> Bool { let (r, g, b) = p.rgb(x, y); return r > 200 && g < 60 && b > 200 }
             let mid = p.w / 2, top = Int(NotchShape.earWidth) + 1
