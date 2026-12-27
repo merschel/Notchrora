@@ -25,6 +25,9 @@ import SwiftUI
         out += liveHintTest()
         // Wo nicht gezeichnet werden kann (Systemglas, Musik-Menü): die Radien müssen konzentrisch sein.
         if Raster.islandRadius != Raster.cardRadius + Raster.edge { out.append("Abstände: Inselecken nicht konzentrisch zu den Karten") }
+        // Am Notch endet die Insel mit der Menüleiste (MacBook: 38 pt Aussparung, 39 pt Menüleiste), sonst scheint dazwischen das Hintergrundbild durch.
+        for (notch, menu, want) in [(CGFloat(38), CGFloat(39), CGFloat(39)), (38, 38, 38), (38, 0, 38), (32, 60, 32)]
+        where IslandController.stripHeight(notch: notch, menu: menu) != want { out.append("Kopfzeile: Streifen bei \(notch)/\(menu) nicht \(want) pt hoch") }
         if LipSpot.menuRadius != LipSpot.itemRadius + LipSpot.menuPad { out.append("Abstände: Musik-Menü nicht konzentrisch") }
         if DockSpot.radius(height: 70) - DockShelfLayout.padding(70) != DockShelfLayout.tileRadius(70) {
             out.append("Abstände: Ablage-Kacheln nicht konzentrisch zum Dock-Glas")

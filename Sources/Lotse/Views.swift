@@ -550,9 +550,26 @@ struct IslandView: View {
         }
     }
 
-    /// Am Notch liegt die Leuchtlinie so viel tiefer: Die Aussparung reicht bis zur Unterkante der Menüleiste
-    /// und würde sie sonst verdecken. Die Pille selbst bleibt so hoch wie die Menüleiste und verdeckt nichts.
-    static let chin: CGFloat = 2.5
+    /// Am Notch liegt die Leuchtlinie um ihre halbe Breite tiefer: So schließt sie genau an die schwarze Unterkante an (`stripHeight`),
+    /// die unter der Aussparung liegt. Mit mehr Abstand blieb dazwischen ein Streifen Hintergrund stehen.
+    static let chin: CGFloat = 0.7
+
+    @ViewBuilder private var trail: some View {
+        if model.mode == .compact, !model.discreet, model.wave != .off,
+           model.sessions.contains(where: { $0.status == .working }) || model.now < model.wavePreviewUntil {
+            Group {
+                if model.wave == .outline {
+                    OutlineGlow(radius: radius)
+                } else {
+                    WorkWave(style: model.wave).frame(height: 22).padding(.horizontal, 12).offset(y: 19 + (model.hasNotch ? IslandView.chin : 0))
+                }
+            }
+            .allowsHitTesting(false)
+            // Weg, bevor die Insel aufgeht: Sonst läge die Linie quer über der wachsenden Karte.
+            // Und erst da, wenn die Pille breit ist, sonst schwebte sie daneben.
+            .transition(Motion.follow)
+        }
+    }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -587,23 +604,10 @@ struct IslandView: View {
                                 notch: model.hasNotch, topInset: model.topInset, radius: radius))
         // „Bewegung reduzieren“: Die Insel springt auf ihre Größe und blendet nur ein.
         .modifier(ReducedFade(value: model.mode, strip: model.topInset, radius: 11))
-        // Arbeitet Claude, zeigt die Ruhe-Pille das mit einer Lichtspur am Rand.
-        .overlay(alignment: .bottom) {
-            if model.mode == .compact, !model.discreet, model.wave != .off,
-               model.sessions.contains(where: { $0.status == .working }) || model.now < model.wavePreviewUntil {
-                Group {
-                    if model.wave == .outline {
-                        OutlineGlow(radius: radius)
-                    } else {
-                        WorkWave(style: model.wave).frame(height: 22).padding(.horizontal, 12).offset(y: 19 + (model.hasNotch ? IslandView.chin : 0))
-                    }
-                }
-                .allowsHitTesting(false)
-                // Weg, bevor die Insel aufgeht: Sonst läge die Linie quer über der wachsenden Karte.
-                // Und erst da, wenn die Pille breit ist, sonst schwebte sie daneben.
-                .transition(Motion.follow)
-            }
-        }
+        // Arbeitet Claude, zeigt die Ruhe-Pille das mit einer Lichtspur am Rand. Am Notch liegt sie hinter der Pille: Ihr Schein reichte sonst
+        // mit harter Kante in das Schwarz. Der Umriss liegt immer darüber, er gehört auf die Kante.
+        .background(alignment: .bottom) { if model.hasNotch, model.wave != .outline { trail } }
+        .overlay(alignment: .bottom) { if !model.hasNotch || model.wave == .outline { trail } }
         // Hinter der Fläche, damit auch sie mitwächst: Davor sprang die kleine Insel in einem Bild auf die neue Breite.
         .animation(model.widthMotion, value: width)
         .background(SizeReport(report: { model.pillSize = $0 }) { Color.clear })
@@ -654,6 +658,9 @@ struct WorkWave: View {
 
     static var colors: [Color] { Theme.tones.wave }
     static let breathSpeed = 1.6, cometSpeed = 1.1
+    /// Die Linie blendet an beiden Enden auf 24 pt aus, gleich wie breit die Insel ist. Mit 16 % der Breite wurde sie am Notch so langsam hell,
+    /// dass die gerade Unterkante links abzufallen schien.
+    static func fade(_ width: CGFloat) -> CGFloat { min(0.16, 24 / max(width, 1)) }
     /// Glimmen: Stärke zur Zeit `t`.
     static func breath(_ t: Double) -> Double { 0.35 + 0.65 * (0.5 + 0.5 * sin(t * breathSpeed)) }
     /// Länge des Schweifs (−1…1): in der Mitte voll, vor der Umkehr läuft er zusammen.
@@ -722,9 +729,12 @@ struct WorkWave: View {
                 }
             }
         // Zu den Rändern hin ausblenden, damit die Linie aus der Pille herauswächst.
-        .mask(LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.16),
-                                     .init(color: .black, location: 0.84), .init(color: .clear, location: 1)],
-                             startPoint: .leading, endPoint: .trailing))
+        .mask(GeometryReader { g in
+            let e = Self.fade(g.size.width)
+            LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: e),
+                                   .init(color: .black, location: 1 - e), .init(color: .clear, location: 1)],
+                           startPoint: .leading, endPoint: .trailing)
+        })
         .accessibilityHidden(true)
     }
 }

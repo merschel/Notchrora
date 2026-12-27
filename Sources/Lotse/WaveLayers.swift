@@ -65,7 +65,8 @@ final class WaveLayerView: NSView {
         let m = CAGradientLayer()
         m.frame = CGRect(origin: .zero, size: size)
         m.startPoint = CGPoint(x: 0, y: 0.5); m.endPoint = CGPoint(x: 1, y: 0.5)
-        m.colors = grays([0, 1, 1, 0]); m.locations = [0, 0.16, 0.84, 1]
+        let e = Double(WorkWave.fade(size.width))
+        m.colors = grays([0, 1, 1, 0]); m.locations = [0, NSNumber(value: e), NSNumber(value: 1 - e), 1]
         root.mask = m; root.masksToBounds = true
     }
 

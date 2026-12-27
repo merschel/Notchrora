@@ -148,6 +148,10 @@ final class IslandController {
     /// Die Insel sitzt auf dem Bildschirm mit der Menüleiste: am Notch, sonst als Pille oben mittig.
     private var notchShift: CGFloat = 0
 
+    /// Höhe des schwarzen Streifens am Notch: bis zur Unterkante der Menüleiste, wenn die knapp darunter endet. Ist sie ausgeblendet, zählt
+    /// nur die Aussparung.
+    static func stripHeight(notch: CGFloat, menu: CGFloat) -> CGFloat { menu > notch && menu <= notch + 4 ? menu : notch }
+
     func reposition() {
         // Für die Film-Aufnahme: der Bildschirm mit Notch, auch wenn ein anderer der Hauptbildschirm ist.
         guard let s = (FilmState.active ? NSScreen.screens.first { $0.safeAreaInsets.top > 0 } : nil) ?? NSScreen.screens.first else { return }
@@ -156,7 +160,9 @@ final class IslandController {
         model.hasNotch = notchH > 0
         if notchH > 0, let l = s.auxiliaryTopLeftArea, let r = s.auxiliaryTopRightArea {
             model.notchWidth = s.frame.width - l.width - r.width
-            model.topInset = notchH
+            // Die Menüleiste ist am MacBook 1 pt höher als die Aussparung (39 statt 38), Fenster beginnen erst darunter. Nur so hoch wie die
+            // Aussparung ließ die Insel dort einen Spalt, durch den das Hintergrundbild schien: Die Unterkante wirkte schief.
+            model.topInset = Self.stripHeight(notch: notchH, menu: menuH)
             // Die Aussparung sitzt nicht immer genau in der Bildschirmmitte (MacBook Pro 14": 1,5 pt nach rechts).
             notchShift = l.width + model.notchWidth / 2 - s.frame.width / 2
         } else {
