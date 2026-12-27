@@ -17,6 +17,7 @@ import SwiftUI
         }
         out += probeTest()
         out += cornerTest()
+        out += edgeTest()
         out += lensTest()
         out += LensOrbit.selfTest()
         out += textTest()
@@ -31,23 +32,21 @@ import SwiftUI
         return out
     }
 
-    /// Die unteren Ecken der Inselform sind Kreisbögen, auf 0,1 pt genau und auch mit Schultern. Die Bilder oben (Maßstab 1) sehen
+    /// Die unteren Ecken der Inselform sind Kreisbögen, auf 0,1 pt genau. Die Bilder oben (Maßstab 1) sehen
     /// die 2 pt einer quadratischen Kurve nicht.
     static func cornerTest() -> [String] {
         var out: [String] = []
         let r = CGRect(x: 0, y: 0, width: 400, height: 300)
-        for shoulder: CGFloat in [0, 40] {
-            for radius: CGFloat in [11, 13, 29, Raster.islandRadius] {
-                let path = NotchShape(bottomRadius: radius, shoulder: shoulder).path(in: r).cgPath   // `Path.contains` rundet auf ganze Punkte
-                let inset = NotchShape.earWidth + shoulder + radius
-                for (name, cx, dx) in [("links", r.minX + inset, CGFloat(-1)), ("rechts", r.maxX - inset, CGFloat(1))] {
-                    let round = stride(from: 0.0, through: 90, by: 5).allSatisfy { deg in
-                        let a = deg * .pi / 180
-                        func inside(_ d: CGFloat) -> Bool { path.contains(CGPoint(x: cx + dx * d * cos(a), y: r.maxY - radius + d * sin(a))) }
-                        return inside(radius - 0.1) && !inside(radius + 0.1)
-                    }
-                    if !round { out.append("Inselecke \(name) (Radius \(Int(radius)), Schulter \(Int(shoulder))) ist kein Kreisbogen") }
+        for radius: CGFloat in [11, 13, 29, Raster.islandRadius] {
+            let path = NotchShape(bottomRadius: radius).path(in: r).cgPath   // `Path.contains` rundet auf ganze Punkte
+            let inset = NotchShape.earWidth + radius
+            for (name, cx, dx) in [("links", r.minX + inset, CGFloat(-1)), ("rechts", r.maxX - inset, CGFloat(1))] {
+                let round = stride(from: 0.0, through: 90, by: 5).allSatisfy { deg in
+                    let a = deg * .pi / 180
+                    func inside(_ d: CGFloat) -> Bool { path.contains(CGPoint(x: cx + dx * d * cos(a), y: r.maxY - radius + d * sin(a))) }
+                    return inside(radius - 0.1) && !inside(radius + 0.1)
                 }
+                if !round { out.append("Inselecke \(name) (Radius \(Int(radius))) ist kein Kreisbogen") }
             }
         }
         return out
@@ -401,6 +400,33 @@ import SwiftUI
                 if abs(v - Int(Raster.edge)) > 1 { out.append("Abstände \(mode): \(side) \(v) pt statt \(Int(Raster.edge))") }
             }
         }
+        return out
+    }
+
+    /// Die Seitenkanten laufen vom Ohr bis zur unteren Ecke senkrecht durch, in jedem Reiter, Hinweis und bei jeder Karte: Bis zum 27.12.2026
+    /// war der Inhalt in „Apps“ und „Ablage“ schmaler, die Kopfzeile stand dort bis zu 110 pt über. Ränder und Ecken stimmten trotzdem,
+    /// deshalb fiel es keiner anderen Prüfung auf. Alle Reiter sind außerdem gleich breit, sonst springt der Rand beim Wechsel.
+    static func edgeTest() -> [String] {
+        var out: [String] = [], tabs: [String: Int] = [:]
+        let before = LayoutProbe.active
+        LayoutProbe.active = true
+        defer { LayoutProbe.active = before }
+        for mode in Set(probeModes.map(\.0) + modes + ["home-idle", "stow-empty"]).sorted() {
+            let (m, _) = Demo.build(mode: mode == "stow-empty" ? "stow" : mode, notch: true)
+            if mode == "stow-empty" { m.stowFiles = []; m.shelf = []; m.claudeFiles = [] }
+            guard let img = render(m), let p = Pixels(img) else { out.append("Kanten \(mode): kein Bild"); continue }
+            func back(_ x: Int, _ y: Int) -> Bool { let (r, g, b) = p.rgb(x, y); return r > 200 && g < 60 && b > 200 }
+            let mid = p.w / 2, top = Int(NotchShape.earWidth) + 1
+            guard let bottom = (0..<p.h).last(where: { !back(mid, $0) }), bottom > Int(m.topInset) + 40 else { out.append("Kanten \(mode): keine Fläche"); continue }
+            let rows = Array(top..<(bottom - Int(Raster.islandRadius)))
+            let left = rows.map { y in (0..<p.w).first { !back($0, y) } ?? -1 }, right = rows.map { y in (0..<p.w).last { !back($0, y) } ?? -1 }
+            for (name, v) in [("links", left), ("rechts", right)] {
+                if let lo = v.min(), let hi = v.max(), hi - lo > 1 { out.append("Kanten \(mode): \(name) springt um \(hi - lo) pt") }
+            }
+            if m.mode == .expanded, let l = left.first, let r = right.first { tabs[mode] = r - l }
+        }
+        if Set(tabs.values).count > 1 { out.append("Kanten: Reiter verschieden breit \(tabs)") }
+        if tabs.count < 5 { out.append("Kanten: nur \(tabs.count) Reiter gemessen") }
         return out
     }
 

@@ -257,46 +257,22 @@ struct NotchShape: Shape {
     static let earWidth: CGFloat = 7
     var bottomRadius: CGFloat
     var ear: CGFloat = NotchShape.earWidth
-    /// Schultern: Um so viel ist der Bereich unter der Kopfzeile auf jeder Seite schmaler als die Kopfzeile.
-    /// 0 = schlichte Insel. Größer 0 = die Kopfzeile bleibt eine breite Leiste, der Inhalt hängt schmaler darunter.
-    var shoulder: CGFloat = 0
-    /// Höhe der Kopfzeile (nur mit Schultern von Belang).
-    var head: CGFloat = 34
 
-    var animatableData: AnimatablePair<CGFloat, CGFloat> {
-        get { AnimatablePair(bottomRadius, shoulder) }
-        set { bottomRadius = newValue.first; shoulder = newValue.second }
+    var animatableData: CGFloat {
+        get { bottomRadius }
+        set { bottomRadius = newValue }
     }
 
     func path(in r: CGRect) -> Path {
         let br = min(bottomRadius, r.height / 2)
         let left = r.minX + ear, right = r.maxX - ear
-        let s = r.height > head + 2 * br ? max(0, min(shoulder, (r.width - 2 * ear) / 2 - br - 4)) : 0
         var p = Path()
         p.move(to: CGPoint(x: r.minX, y: r.minY))
         p.addQuadCurve(to: CGPoint(x: left, y: r.minY + ear), control: CGPoint(x: left, y: r.minY))
-        if s < 0.5 {
-            p.addLine(to: CGPoint(x: left, y: r.maxY - br))
-            p.addArc(tangent1End: CGPoint(x: left, y: r.maxY), tangent2End: CGPoint(x: left + br, y: r.maxY), radius: br)
-            p.addLine(to: CGPoint(x: right - br, y: r.maxY))
-            p.addArc(tangent1End: CGPoint(x: right, y: r.maxY), tangent2End: CGPoint(x: right, y: r.maxY - br), radius: br)
-        } else {
-            let h = r.minY + head
-            let hr = min(11, s / 2), j = min(9, s / 2)      // Rundung der Leiste außen, Kehle zum Inhalt hin
-            let bl = left + s, bR = right - s
-            p.addLine(to: CGPoint(x: left, y: h - hr))
-            p.addQuadCurve(to: CGPoint(x: left + hr, y: h), control: CGPoint(x: left, y: h))
-            p.addLine(to: CGPoint(x: bl - j, y: h))
-            p.addQuadCurve(to: CGPoint(x: bl, y: h + j), control: CGPoint(x: bl, y: h))
-            p.addLine(to: CGPoint(x: bl, y: r.maxY - br))
-            p.addArc(tangent1End: CGPoint(x: bl, y: r.maxY), tangent2End: CGPoint(x: bl + br, y: r.maxY), radius: br)
-            p.addLine(to: CGPoint(x: bR - br, y: r.maxY))
-            p.addArc(tangent1End: CGPoint(x: bR, y: r.maxY), tangent2End: CGPoint(x: bR, y: r.maxY - br), radius: br)
-            p.addLine(to: CGPoint(x: bR, y: h + j))
-            p.addQuadCurve(to: CGPoint(x: bR + j, y: h), control: CGPoint(x: bR, y: h))
-            p.addLine(to: CGPoint(x: right - hr, y: h))
-            p.addQuadCurve(to: CGPoint(x: right, y: h - hr), control: CGPoint(x: right, y: h))
-        }
+        p.addLine(to: CGPoint(x: left, y: r.maxY - br))
+        p.addArc(tangent1End: CGPoint(x: left, y: r.maxY), tangent2End: CGPoint(x: left + br, y: r.maxY), radius: br)
+        p.addLine(to: CGPoint(x: right - br, y: r.maxY))
+        p.addArc(tangent1End: CGPoint(x: right, y: r.maxY), tangent2End: CGPoint(x: right, y: r.maxY - br), radius: br)
         p.addLine(to: CGPoint(x: right, y: r.minY + ear))
         p.addQuadCurve(to: CGPoint(x: r.maxX, y: r.minY), control: CGPoint(x: right, y: r.minY))
         p.closeSubpath()
@@ -564,19 +540,6 @@ struct IslandView: View {
         return p >= UsageTone.redFrom ? 2 : p >= UsageTone.yellowFrom ? 1 : 0
     }
 
-    /// Breite des Bereichs unter der Kopfzeile: je Reiter so breit, wie sein Inhalt es braucht.
-    private var contentWidth: CGFloat {
-        guard model.mode == .expanded else { return width }
-        switch model.tab {
-        case .home, .work: return width
-        case .mix: return 600
-        case .stow: return model.stowFiles.isEmpty && model.shelf.isEmpty ? 540 : 640
-        }
-    }
-
-    /// Um so viel ist der Inhalt je Seite schmaler als die Kopfzeile (abzüglich der „Ohren" der Form).
-    private var shoulder: CGFloat { max(0, (width - contentWidth) / 2) }
-
     private var radius: CGFloat {
         switch model.mode {
         case .compact: return 11
@@ -609,9 +572,10 @@ struct IslandView: View {
                     case .stow: StowView(model: model)
                     }
                 }
-                // Fläche unter der Kopfzeile = contentWidth minus Ohren; darin überall `Raster.edge` Rand.
+                // Jeder Reiter füllt die ganze Breite: Ein schmalerer Inhalt ließ die Kopfzeile seitlich überstehen.
+                // Fläche = Breite minus Ohren; darin überall `Raster.edge` Rand.
                 .padding(.horizontal, Raster.edge).padding(.top, Raster.edge).padding(.bottom, Raster.edge)
-                .frame(width: contentWidth - 2 * NotchShape.earWidth)
+                .frame(width: width - 2 * NotchShape.earWidth)
                 .frame(maxWidth: .infinity)
                 .id(model.tab)
                 .transition(.asymmetric(insertion: Motion.tabInsertion, removal: .opacity.animation(.easeOut(duration: 0.09))))
@@ -620,7 +584,7 @@ struct IslandView: View {
         .frame(width: width)
         .fixedSize(horizontal: false, vertical: true)
         .modifier(IslandSurface(style: model.glass, compact: model.mode == .compact, expanded: model.mode == .expanded,
-                                notch: model.hasNotch, topInset: model.topInset, radius: radius, shoulder: shoulder))
+                                notch: model.hasNotch, topInset: model.topInset, radius: radius))
         // „Bewegung reduzieren“: Die Insel springt auf ihre Größe und blendet nur ein.
         .modifier(ReducedFade(value: model.mode, strip: model.topInset, radius: 11))
         // Arbeitet Claude, zeigt die Ruhe-Pille das mit einer Lichtspur am Rand.
@@ -796,8 +760,7 @@ struct IslandSurface: ViewModifier {
     var topInset: CGFloat
     var radius: CGFloat
 
-    var shoulder: CGFloat = 0
-    private var shape: NotchShape { NotchShape(bottomRadius: radius, shoulder: shoulder, head: topInset + 5) }
+    private var shape: NotchShape { NotchShape(bottomRadius: radius) }
     private static var tint: Color { Theme.tones.tint }
 
     /// Am echten Notch bleibt der obere Streifen schwarz, damit die Insel aus dem Notch herauswächst.

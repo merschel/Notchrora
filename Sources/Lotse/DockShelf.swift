@@ -94,7 +94,7 @@ struct DockShelfView: View {
                 ForEach(items) { tile($0, size: DockShelfLayout.tile(h), radius: DockShelfLayout.tileRadius(h)) }
                 if model.shelf.count > DockShelfLayout.shown {
                     Text("+\(model.shelf.count - DockShelfLayout.shown)").font(Theme.font(TypeScale.small, .medium)).monospacedDigit()
-                        .foregroundStyle(DockInk.secondary).fixedSize().frame(width: DockShelfLayout.moreWidth(model.shelf.count), alignment: .leading)
+                        .foregroundStyle(DockInk.second).fixedSize().frame(width: DockShelfLayout.moreWidth(model.shelf.count), alignment: .leading)
                 }
             }
         }
