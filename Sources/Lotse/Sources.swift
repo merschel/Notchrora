@@ -226,14 +226,18 @@ final class ClaudeSource {
     func injectEnd(_ id: String) { endAsk(id) }
     func injectFree(_ id: String) { freeAsk(id) }
 
-    /// Welche App gerade vorn ist, und wohin die Antworten gehen: Der Selbsttest setzt beides ein, damit er nichts Echtes liest oder schreibt.
-    var front: () -> String? = { NSWorkspace.shared.frontmostApplication?.bundleIdentifier }
+    /// Wohin die Antworten gehen: Der Selbsttest nimmt einen Wegwerf-Ordner.
     var answerDir = ClaudeSource.answers
+    /// Protokollzeile für jede Abgabe einer Frage an Claude: nur der Grund, nie der Inhalt.
+    var note: (String) -> Void = { log("Frage an Claude abgegeben: \($0)") }
     private var frontWatch: NSObjectProtocol?
 
     init(model: IslandModel) { self.model = model; Self.shared = self }
 
-    func connect() { model.answer = { [weak self] ask, reply in self?.answer(ask, reply) } }
+    func connect() {
+        model.answer = { [weak self] ask, reply in self?.answer(ask, reply) }
+        model.hoverSeen = { [weak self] in self?.holdQuestions() }
+    }
 
     func start() {
         let fm = FileManager.default
@@ -252,9 +256,9 @@ final class ClaudeSource {
         model.openSession = { [weak self] s in self?.open(s) }
         model.openSessionRoute = { [weak self] s in self?.open(s) ?? .none }
 
-        // Kommt die App der Session nach vorn, stellt Claude die Frage dort.
-        frontWatch = NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main) { [weak self] _ in
-            self?.releaseFront()
+        // Nach „Später“: Kommt die App der Session nach vorn, stellt Claude die Frage dort.
+        frontWatch = NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main) { [weak self] n in
+            self?.releaseFront((n.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication)?.bundleIdentifier)
         }
 
         let fd = Darwin.open(Self.events.path, O_EVTONLY)
@@ -391,14 +395,14 @@ final class ClaudeSource {
                 if let m = self.pendingModels[sid], s.model.isEmpty { s.model = m }
             }
         case "PreToolUse" where j["lotse_question"] as? Bool == true:
-            // Claude will gleich fragen und wartet auf den Hook. Ist seine App vorn, erscheint die Frage dort (dann meldet sie PermissionRequest).
+            // Claude will gleich fragen und wartet auf den Hook. Beantwortbar ist die Frage sofort, egal welche App vorn ist.
             var ask = PermissionAsk(id: file, sessionID: sid, project: project, tool: tool, detail: ToolText.argument(tool, input), agent: agent)
             ask.questions = Self.questions(input)
-            guard ask.questions.count == 1, !ask.questions[0].multi, !ask.questions[0].options.isEmpty else { reply(ask, "pass"); break }
+            guard ask.questions.count == 1, !ask.questions[0].multi, !ask.questions[0].options.isEmpty else { reply(ask, "pass"); note(Self.several); break }
             ask.early = true; ask.live = true
             update(.waiting, message: "hat eine Frage", front: true, refresh: true)
-            if isFront(sid) { reply(ask, "pass"); break }
             show(ask)
+            holdQuestions()
         case "PreToolUse":
             // Der Durchgang läuft wieder: Was vorher im Hintergrund lief, hat sich gemeldet.
             if resumed.remove(sid) != nil { background[sid] = nil }
@@ -432,11 +436,12 @@ final class ClaudeSource {
             if tool == "AskUserQuestion" {
                 ask.risk = ""
                 ask.questions = Self.questions(input)
+                if agent == .claude, ask.questions.count != 1 || ask.questions[0].multi { note(Self.several) }
             }
             // Dieselbe Frage steht schon in der Insel: Der Hook hat sie freigegeben, jetzt stellt Claude sie selbst. Kein zweites Aufklappen.
             if let known = model.asks.first(where: { $0.sessionID == sid && $0.early && $0.detail == ask.detail && tool == $0.tool }) {
                 update(.waiting, message: "hat eine Frage", front: true, refresh: true)
-                freeAsk(known.id); break
+                freeAsk(known.id, "Claude fragt schon selbst"); break
             }
             update(.waiting, message: ask.isQuestion ? "hat eine Frage" : "wartet auf dein OK", front: true, refresh: true)
             show(ask)
@@ -537,34 +542,52 @@ final class ClaudeSource {
         try? text.write(to: answerDir.appendingPathComponent(ask.id), atomically: true, encoding: .utf8)
     }
 
-    /// Ist die App, in der die Session läuft, gerade vorn? Ohne Angabe gilt die Claude-App, dorthin führt auch „In Claude beantworten“.
-    private func isFront(_ sid: String) -> Bool {
-        guard let s = model.sessions.first(where: { $0.id == sid }), let app = front() else { return false }
-        return app.lowercased() == (s.bundle.isEmpty ? Apps.claude : s.bundle).lowercased()
+    private static let several = "mehrere Antworten möglich"
+
+    /// Nach „Später“ kam eine App nach vorn. Ist es die der Session, sucht die Person die Frage dort. `app` ist die App aus der Meldung von macOS,
+    /// nicht `frontmostApplication`: Wird Lotse selbst aktiv, stünde dort noch die App davor. Ohne „Später“ bleiben die Knöpfe stehen.
+    func releaseFront(_ app: String?) {
+        guard let app = app?.lowercased() else { return }
+        for a in model.asks where a.live && a.later {
+            guard let s = model.sessions.first(where: { $0.id == a.sessionID }) else { continue }
+            if app == (s.bundle.isEmpty ? Apps.claude : s.bundle).lowercased() { handOver(a.sessionID, "App vorn nach „Später“") }
+        }
     }
 
-    /// Alle wartenden Fragen freigeben, deren App jetzt vorn ist.
-    func releaseFront() {
-        for a in model.asks where a.live && isFront(a.sessionID) {
-            log("Frage freigegeben, App ist vorn")
+    /// Die wartende Frage einer Session sofort an Claude abgeben, dort erscheint sie im Chat.
+    func handOver(_ sid: String, _ why: String) {
+        for a in model.asks where a.live && a.sessionID == sid {
+            note(why)
             reply(a, "pass")
             settle(a.id)
         }
     }
 
+    /// Solange der Zeiger auf der Insel liegt, gibt der Hook nicht wegen Ablauf frei: Kein Knopf verschwindet unter der Maus.
+    private func holdQuestions() {
+        for a in model.asks where a.live {
+            let f = holdFile(a.id)
+            if model.isHovering { try? Data().write(to: f) } else { try? FileManager.default.removeItem(at: f) }
+        }
+    }
+    private func holdFile(_ id: String) -> URL { answerDir.appendingPathComponent(id + ".hold") }
+
     /// Ab jetzt geht die Antwort nur noch in Claude: Die Karte zeigt die Fassung ohne Knöpfe je Option.
     private func settle(_ id: String) {
         guard let i = model.asks.firstIndex(where: { $0.id == id }), model.asks[i].live else { return }
         withAnimation(Motion.content) { model.asks[i].live = false; model.asks[i].date = Date() }
+        try? FileManager.default.removeItem(at: holdFile(id))
     }
 
     /// Der Hook hat die Frage ohne Antwort freigegeben (Zeit um oder „pass“), Claude stellt sie jetzt selbst.
-    private func freeAsk(_ id: String) {
+    private func freeAsk(_ id: String, _ why: String = "Zeit abgelaufen") {
+        if model.asks.contains(where: { $0.id == id && $0.live }) { note(why) }
         settle(id)
         try? FileManager.default.removeItem(at: answerDir.appendingPathComponent(id))      // ein Klick im letzten Moment, den niemand mehr liest
     }
 
-    private func answer(_ ask: PermissionAsk, _ reply: String) {
+    private func answer(_ ask: PermissionAsk, _ given: String) {
+        let reply = given == IslandModel.passByKey ? "pass" : given
         let picked = reply.hasPrefix("answer:") ? String(reply.dropFirst(7)) : nil
         log("\(ask.isQuestion ? "Frage" : "Freigabe") \(picked != nil ? "beantwortet" : reply) für \(ask.tool)")
         if reply == "later" {
@@ -575,6 +598,7 @@ final class ClaudeSource {
         // Eine Frage, die Claude schon selbst stellt, hat keinen wartenden Hook – sie wird dort beantwortet.
         if !ask.isQuestion || ask.live { self.reply(ask, reply) }
         if ask.early, reply == "pass" {
+            if ask.live { note(given == reply ? "Klick" : "Kürzel") }
             // Bleibt leise in der kleinen Insel, bis sie in Claude beantwortet ist.
             settle(ask.id)
             if let i = model.asks.firstIndex(where: { $0.id == ask.id }) { model.asks[i].later = true }
@@ -661,6 +685,7 @@ final class ClaudeSource {
     /// Holt die Session nach vorn und sagt, wie: genau diese Unterhaltung in der Claude-App, ein Terminal – oder nur irgendeine App.
     @discardableResult
     private func open(_ s: ClaudeSession) -> SessionRoute {
+        handOver(s.id, "Session geöffnet")      // wer die Session öffnet, sucht die Frage dort
         guard s.agent == .claude else {
             if let url = s.agent.link(s), let app = s.agent.appURL {
                 NSWorkspace.shared.open([url], withApplicationAt: app, configuration: NSWorkspace.OpenConfiguration())

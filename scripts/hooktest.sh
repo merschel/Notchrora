@@ -74,7 +74,7 @@ base="$tmp/Library/Application Support/Lotse"
 sleep 60 & lotse=$!
 trap 'kill $lotse 2>/dev/null; rm -rf "$tmp"' EXIT
 printf '#!/bin/sh\n[ "$1" = -xo ] && echo %s\nexit 0\n' "$lotse" > "$tmp/bin/pgrep"; chmod +x "$tmp/bin/pgrep"
-sed -n '/static let ask = """/,/^    """/p' "$here/../Sources/Lotse/HookScripts.swift" | sed '1d;$d;s/limit=45;/limit=1;/;s/limit=600;/limit=3;/' > "$tmp/ask.sh"
+sed -n '/static let ask = """/,/^    """/p' "$here/../Sources/Lotse/HookScripts.swift" | sed '1d;$d;s/limit=45;/limit=1;/;s/limit=600;/limit=3;/;s/cap=650;/cap=4;/' > "$tmp/ask.sh"
 frage='{"hook_event_name":"PreToolUse","session_id":"s","tool_name":"AskUserQuestion","tool_input":{"questions":[{"question":"Welche?","multiSelect":false,"options":[{"label":"Rot"},{"label":"Blau"}]}]}}'
 # ask <name> <eingabe> <inhalt der antwort|-> <später?> <jq-bedingung für die ausgabe> <erwartete endung|->
 ask() {
@@ -83,6 +83,8 @@ ask() {
     n=0; while [ $n -lt 40 ] && kill -0 $p 2>/dev/null; do set -- "$1" "$2" "$3" "$4" "$5" "$6" "$base"/events/*.json; [ -f "$7" ] && break; sleep 0.05; n=$((n+1)); done
     id=$(basename "$7" .json)
     [ "$4" = ja ] && { : > "$base/answers/$id.later"; sleep 1.6; }
+    [ "$4" = zeiger ] && { : > "$base/answers/$id.hold"; sleep 2.4; kill -0 $p 2>/dev/null && [ -z "$(ls "$base/events" | grep free)" ] || { echo "✗ $1: gibt unter dem Zeiger frei"; bad=1; }; rm -f "$base/answers/$id.hold"; }
+    [ "$4" = bleibt ] && : > "$base/answers/$id.hold"
     [ "$3" = - ] || printf '%s' "$3" > "$base/answers/$id"
     wait $p
     end=$(ls "$base/events" | sed -n 's/.*\.end$/end/p;s/.*\.free$/free/p' | head -1)
@@ -91,9 +93,12 @@ ask() {
 }
 ask "Frage: Antwort" "$frage" "answer:Blau" nein '.hookSpecificOutput | .permissionDecision == "allow" and .updatedInput.answers == {"Welche?": "Blau"} and (.updatedInput.questions | length) == 1' end
 ask "Frage: ungültige Antwort" "$frage" "answer:Gelb" nein '. == null' free
-ask "Frage: App vorn, sofort frei" "$frage" "pass" nein '. == null' free
+ask "Frage: freigegeben" "$frage" "pass" nein '. == null' free
 ask "Frage: Zeit abgelaufen" "$frage" - nein '. == null' free
 ask "Frage: Antwort nach „Später“" "$frage" "answer:Rot" ja '.hookSpecificOutput.updatedInput.answers == {"Welche?": "Rot"}' end
+ask "Frage: Zeiger auf der Karte hält, danach frei" "$frage" - zeiger '. == null' free
+ask "Frage: Antwort nach dem Ablauf unter dem Zeiger" "$frage" "answer:Blau" zeiger '.hookSpecificOutput.updatedInput.answers == {"Welche?": "Blau"}' end
+ask "Frage: Zeiger bleibt liegen, Obergrenze greift" "$frage" - bleibt '. == null' free
 ask "Frage: Mehrfachauswahl fragt Claude selbst" "$(printf '%s' "$frage" | jq -c '.tool_input.questions[0].multiSelect = true')" - nein '. == null' -
 ask "Frage: zwei Fragen fragt Claude selbst" "$(printf '%s' "$frage" | jq -c '.tool_input.questions += .tool_input.questions')" - nein '. == null' -
 exit $bad

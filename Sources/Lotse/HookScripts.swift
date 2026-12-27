@@ -35,7 +35,8 @@ enum HookScripts {
 
     /// Meldet eine Freigabe-Anfrage und wartet kurz auf die Antwort aus der Insel.
     /// Ohne Antwort endet das Skript ohne Entscheidung, dann fragt Claude (oder Codex) ganz normal selbst.
-    /// Vor einer einzelnen Frage von Claude wartet es ebenso und gibt die angeklickte Option zurück (45 s, nach „Später“ 10 Minuten).
+    /// Vor einer einzelnen Frage von Claude wartet es ebenso und gibt die angeklickte Option zurück (45 s, nach „Später“ 10 Minuten;
+    /// liegt der Zeiger auf der Insel, bis er weg ist, zusammen höchstens `cap` Sekunden, knapp unter dem Zeitlimit des Hooks in `ClaudeHooks`).
     static let ask = """
     #!/bin/sh
     umask 077
@@ -52,12 +53,12 @@ enum HookScripts {
         a="$b/answers/$id"
         lotse=$(pgrep -xo Lotse)
         # .end: beantwortet oder abgebrochen, die Karte geht. .free: Claude fragt jetzt selbst, die Karte bleibt.
-        leave() { rm -f "$a" "$a.later"; : > "$b/events/$id.$1"; }
+        leave() { rm -f "$a" "$a.later" "$a.hold"; : > "$b/events/$id.$1"; }
         trap 'leave end; exit 0' TERM INT HUP
         printf '%s' "$in" | /usr/bin/jq -c --arg h "$CLAUDE_CODE_HOST_SESSION_ID" --arg e "$CLAUDE_CODE_ENTRYPOINT" --arg b "$__CFBundleIdentifier" \
             '. + {lotse_host:$h, lotse_entry:$e, lotse_bundle:$b, lotse_question:true}' > "$b/events/$id.tmp" 2>/dev/null || { rm -f "$b/events/$id.tmp"; exit 0; }
         mv "$b/events/$id.tmp" "$b/events/$id.json" 2>/dev/null || exit 0
-        limit=45; from=$(date +%s); i=0
+        limit=45; cap=650; from=$(date +%s); start=$from; i=0
         while :; do
             if [ -f "$a" ]; then
                 # Die Antwort gilt nur, wenn sie wirklich unter den Optionen steht. Alles andere heisst: Claude fragt selbst.
@@ -69,9 +70,13 @@ enum HookScripts {
             fi
             if [ -f "$a.later" ]; then rm -f "$a.later"; limit=600; from=$(date +%s); fi
             # Lotse beendet oder neu gestartet: Niemand kennt die Frage mehr.
-            kill -0 "$lotse" 2>/dev/null || { rm -f "$a" "$a.later" "$b/events/$id.json"; exit 0; }
+            kill -0 "$lotse" 2>/dev/null || { rm -f "$a" "$a.later" "$a.hold" "$b/events/$id.json"; exit 0; }
             i=$((i+1))
-            if [ $((i % 5)) -eq 0 ] && [ $(($(date +%s) - from)) -ge $limit ]; then leave free; exit 0; fi
+            # .hold: Der Zeiger liegt auf der Insel, dann verschwindet kein Knopf unter der Maus.
+            if [ $((i % 5)) -eq 0 ]; then
+                now=$(date +%s)
+                if [ $((now - start)) -ge $cap ] || { [ $((now - from)) -ge $limit ] && [ ! -f "$a.hold" ]; }; then leave free; exit 0; fi
+            fi
             sleep 0.2
         done
     fi

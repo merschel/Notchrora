@@ -197,7 +197,7 @@ struct PermissionAsk: Identifiable {
     var isQuestion: Bool { !questions.isEmpty }
     /// Die Frage kam, bevor Claude sie selbst stellt: Sie bleibt in der Insel, bis sie beantwortet ist.
     var early = false
-    /// Der Hook wartet noch auf einen Klick. Danach (Zeit um, App vorn) geht die Antwort nur noch in Claude.
+    /// Der Hook wartet noch auf einen Klick. Danach (Zeit um, an Claude abgegeben) geht die Antwort nur noch in Claude.
     var live = false
     /// „Später“ gedrückt: kein Aufklappen mehr, die Frage bleibt in der kleinen Insel.
     var later = false
@@ -574,7 +574,9 @@ final class IslandModel: ObservableObject {
     var showAway: ((Date) -> Void)?
     var releaseKeyboard: (() -> Void)?
 
-    private var hovering = false
+    private var hovering = false { didSet { hoverSeen?() } }
+    /// Der Zeiger kam auf die Insel oder ging (siehe `isHovering`).
+    var hoverSeen: (() -> Void)?
     private var hoverWork: DispatchWorkItem?
     private var peekWork: DispatchWorkItem?
     private var focusWork: DispatchWorkItem?
@@ -848,9 +850,10 @@ final class IslandModel: ObservableObject {
         asks[i].later = true
         closeAsk()
     }
-    /// „In Claude beantworten“: Der Hook gibt die Frage frei, die Session kommt nach vorn.
-    func askInApp(_ ask: PermissionAsk) {
-        answer?(ask, "pass")
+    static let passByKey = "pass:key"
+    /// „In Claude beantworten“, per Klick oder Kürzel: Der Hook gibt die Frage frei, die Session kommt nach vorn.
+    func askInApp(_ ask: PermissionAsk, shortcut: Bool = false) {
+        answer?(ask, shortcut ? Self.passByKey : "pass")
         if let s = sessions.first(where: { $0.id == ask.sessionID }) { openSession?(s) }
     }
     private func closeAsk() {

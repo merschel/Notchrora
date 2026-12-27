@@ -87,7 +87,7 @@ final class Hotkeys {
         guard let ask = model.visibleAsk else { model.resurfaceAsk(); return }
         // Fragen lassen sich nicht per Kürzel beantworten – ⌃⌥Y springt stattdessen zur Session.
         if ask.isQuestion {
-            if reply == "allow" { if ask.early { model.askInApp(ask) } else { jump() } }
+            if reply == "allow" { if ask.early { model.askInApp(ask, shortcut: true) } else { jump() } }
             return
         }
         // Eine Freigabe muss knapp eine Sekunde zu sehen gewesen sein (schützt vor Wechsel im letzten Moment und Doppeltipper).
@@ -98,6 +98,7 @@ final class Hotkeys {
 
     private func jump() {
         let target = model.sessions.first { $0.status == .waiting } ?? model.sessions.first
+        if let ask = model.asks.first(where: { $0.live && $0.sessionID == target?.id }) { model.askInApp(ask, shortcut: true); return }
         if let target { model.openSession?(target) } else { Apps.activate(Apps.claude) }
     }
 }

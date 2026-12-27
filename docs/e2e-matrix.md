@@ -63,7 +63,8 @@ Wenn ein Knopf eine Funktion des Modells aufruft, ruft der Treiber genau diese F
 | Freigabe „Erlauben“ / „Ablehnen“ / „In Claude ansehen“ | `answer` | G – keine echte Freigabe beantworten |
 | Frage, Klick auf eine Option | `pickOption` | S (Frage), E23b |
 | Frage „Später“ | `askLater` | S (Frage), E23c |
-| Frage „In Claude beantworten“ | `askInApp` | S (Frage), öffnet in echt eine App |
+| Frage „In Claude beantworten“, ⌃⌥J | `askInApp` | S (Frage), öffnet in echt eine App |
+| Frage, Claude vorn, Zeiger auf der Karte beim Ablauf | `releaseFront`, `holdQuestions` | S (Frage), `scripts/hooktest.sh` |
 
 ## Kurz-Hinweise (Peek)
 
