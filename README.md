@@ -94,7 +94,7 @@ Das liegt auf deinem Mac:
 
 - `~/.claude/settings.json`: Beim Verbinden mit Claude kommen Hook-Einträge dazu. Vorher entsteht einmalig die Sicherung `settings.json.vor-lotse`, fremde Einträge bleiben stehen.
 - Ebenso, nur wenn du sie verbindest: `~/.codex/hooks.json`, `~/.copilot/hooks/lotse.json`, `~/.cursor/hooks.json` und `~/.gemini/config/hooks.json`.
-- `~/Library/Application Support/Lotse/`: Hook-Skripte, kurzlebige Ereignisse, Filterregeln und die Spotify-Anmeldung (nur für dein Benutzerkonto lesbar). Prompts, Dateiinhalte und Ausgaben von Werkzeugen lassen die Hooks weg. Bei einer Freigabe steht dort kurz, was du erlauben sollst, also der Befehl oder die Angaben des Werkzeugs.
+- `~/Library/Application Support/Lotse/`: Hook-Skripte, kurzlebige Ereignisse, Filterregeln und die Spotify-Anmeldung (nur für dein Benutzerkonto lesbar). Prompts, Dateiinhalte und Ausgaben von Werkzeugen lassen die Hooks weg. Bei einer Freigabe steht dort kurz, was du erlauben sollst, also der Befehl oder die Angaben des Werkzeugs, bei einer Frage von Claude ihr Wortlaut und die Antworten zur Auswahl. Lotse löscht diese Dateien, sobald es sie gelesen hat.
 - `~/Library/Logs/Lotse.log`: Protokoll ohne Termin-, Projekt- und Dateinamen, höchstens zweimal 1 MB.
 - `~/Documents/Lotse Mitschnitte/`: Aufnahmen und Transkripte, nur wenn du selbst aufnimmst.
 - Anmelde-Schlüsselbund: das selbst erzeugte Zertifikat „Lotse Dev“.
