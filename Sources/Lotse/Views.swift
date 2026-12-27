@@ -533,11 +533,11 @@ struct IslandView: View {
         }
     }
 
-    /// Die Korona des Leuchtfeuers folgt dem 5-Stunden-Limit, aber nur in der kleinen Insel und im Hinweis: In der großen warnt der
-    /// Nutzungsbalken, dort hieße Gelb am Ring neben dem Gold für „braucht dich“ zweierlei.
+    /// Die Korona des Leuchtfeuers warnt nur noch rot, ab 95 % des 5-Stunden-Limits, und nur in der kleinen Insel und im Hinweis. Gelb ab 80 %
+    /// sah am kleinen Ring aus wie das Gold für „braucht dich“; das zeigen die Ringe am Dock und in der großen Insel der Balken.
     private var sea: Int {
         guard model.mode != .expanded, let p = model.limits.first(where: { $0.label == "5 Stunden" })?.percent else { return 0 }
-        return p >= UsageTone.redFrom ? 2 : p >= UsageTone.yellowFrom ? 1 : 0
+        return p >= UsageTone.redFrom ? 2 : 0
     }
 
     private var radius: CGFloat {
