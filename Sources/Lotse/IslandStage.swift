@@ -70,7 +70,7 @@ final class IslandStage: NSView {
 
     /// Modell anschließen (auch das der Testbühne).
     func show(_ model: IslandModel) {
-        if let old = host.model, old !== model { old.stage = nil; finish() }
+        if let old = host.model, old !== model { old.stage = nil; turn += 1; old.morphing = false; finish(); last = nil }
         host.model = model; model.stage = self
         host.rootView = IslandView(model: model)
     }
@@ -86,8 +86,9 @@ final class IslandStage: NSView {
 
     /// Der Zustand hat gewechselt, die neue Größe folgt mit dem nächsten Aufbau (`report`). Ab jetzt gilt der Ausschnitt in der alten Form.
     func begin(_ m: IslandModel, _ c: Curve) -> Bool {
-        guard able(m), let last else { return false }
-        turn += 1; curve = c
+        turn += 1
+        guard able(m), let last else { finish(); return false }
+        curve = c
         let mine = turn
         from = clip.layer?.mask == nil ? Start(path: path(last), height: last.size.height + 1, shadow: last.shadow ? 0.45 : 0, bare: last.bare ? 1 : 0, rim: last.bare ? 0 : 1) : shown()
         CATransaction.begin(); CATransaction.setDisableActions(true)
@@ -98,7 +99,7 @@ final class IslandStage: NSView {
         // Kommt keine neue Größe (der Aufbau blieb gleich), trotzdem aufräumen.
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { [weak self] in
             guard let self, self.turn == mine, self.target == nil else { return }
-            self.close(m, after: 0, turn: mine)
+            self.close(m, turn: mine)
         }
         return true
     }
@@ -110,14 +111,13 @@ final class IslandStage: NSView {
         let base = from ?? shown()
         let first = target == nil
         target = look; last = look
-        run(from: base, to: look, m)
-        if first {
-            // Mehrere Meldungen im selben Durchgang gehören zum selben Start; danach beginnt eine neue Größe dort, wo die Form steht.
-            let mine = turn
-            DispatchQueue.main.async { [weak self] in if self?.turn == mine { self?.from = nil } }
-        }
         turn += 1
-        close(m, after: curve.seconds, turn: turn)
+        let mine = turn
+        run(from: base, to: look, m) { [weak self, weak m] in self?.close(m, turn: mine) }
+        // Mehrere Meldungen im selben Durchgang gehören zum selben Start; danach beginnt eine neue Größe dort, wo die Form steht.
+        if first { DispatchQueue.main.async { [weak self] in self?.from = nil } }
+        // Verdeckt oder im Vollbild meldet der Fensterserver das Ende nicht sicher.
+        DispatchQueue.main.asyncAfter(deadline: .now() + curve.seconds + 0.4) { [weak self, weak m] in self?.close(m, turn: mine) }
     }
 
     private func shown() -> Start {
@@ -142,11 +142,12 @@ final class IslandStage: NSView {
         rim.opacity = l.bare ? 0 : 1
     }
 
-    private func run(from start: Start, to l: Look, _ m: IslandModel) {
+    private func run(from start: Start, to l: Look, _ m: IslandModel, done: @escaping () -> Void) {
         let was: [(CALayer, String, Any?)] = [(cut, "path", start.path), (fillCut, "path", start.path), (rimCut, "path", start.path), (shade, "shadowPath", start.path),
             (shade, "shadowOpacity", start.shadow), (bare, "opacity", start.bare), (rim, "opacity", start.rim),
             (fill, "bounds.size.height", start.height), (rim, "bounds.size.height", start.height)]
         CATransaction.begin(); CATransaction.setDisableActions(true)
+        CATransaction.setCompletionBlock(done)
         rest(l, m)
         for (layer, key, value) in was {
             let a = curve.animation(key)
@@ -156,13 +157,14 @@ final class IslandStage: NSView {
         CATransaction.commit()
     }
 
-    /// Nach der Bewegung: Erst malt SwiftUI seine Fläche wieder (noch im Ausschnitt), zwei Bilder später gehen Ausschnitt und Lagen im selben Bild.
-    private func close(_ m: IslandModel, after seconds: Double, turn mine: Int) {
-        DispatchQueue.main.asyncAfter(deadline: .now() + seconds) { [weak self, weak m] in
-            guard let self, self.turn == mine, let m else { return }
-            m.morphing = false
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { [weak self] in if self?.turn == mine { self?.finish() } }
-        }
+    /// Nach der Bewegung malt SwiftUI seine Fläche wieder. Der Aufbau wird sofort ausgeführt, damit beides im selben Bild wechselt: Ein Bild
+    /// lang doppelt leuchtete die Kante auf, ein Bild ohne beides zeigte nur den Inhalt.
+    private func close(_ m: IslandModel?, turn mine: Int) {
+        guard turn == mine, let m else { return }
+        turn += 1
+        m.morphing = false
+        host.needsLayout = true; host.layoutSubtreeIfNeeded()
+        finish()
     }
     private func finish() {
         CATransaction.begin(); CATransaction.setDisableActions(true)
@@ -170,5 +172,43 @@ final class IslandStage: NSView {
         for l in [cut, fillCut, rimCut, shade, bare, rim, fill] as [CALayer] { l.removeAllAnimations() }
         CATransaction.commit()
         target = nil; from = nil
+    }
+
+    /// Selbsttest in einem Fenster, das nie auf den Schirm kommt: Unterwegs gilt der Ausschnitt und SwiftUI malt keine Fläche, danach ist beides
+    /// wieder wie in Ruhe, auch nach schnellem Hin und Her und nach einem Wechsel ohne neue Größe.
+    static func selfTest() -> [String] {
+        guard !Motion.reduced else { return [] }
+        var out: [String] = []
+        func check(_ ok: Bool, _ what: String) { if !ok { out.append("Bewegung der Insel: \(what)") } }
+        func wait(_ s: Double) { RunLoop.main.run(until: Date().addingTimeInterval(s)) }
+        let live = LightRing.live
+        LightRing.live = true
+        defer { LightRing.live = live }
+        let m = Demo.build(mode: "expanded", notch: true).0
+        m.mode = .compact; m.glass = .liquid
+        let stage = IslandStage(model: m)
+        let win = NSWindow(contentRect: CGRect(x: -4000, y: -4000, width: 920, height: 800), styleMask: .borderless, backing: .buffered, defer: false)
+        win.isReleasedWhenClosed = false; win.contentView = stage
+        wait(0.3)
+        let small = stage.last
+        check(small?.bare == true, "Ruhelage nicht gemeldet")
+        func resting(_ when: String) {
+            check(!m.morphing && stage.clip.layer?.mask == nil && stage.under.isHidden && stage.over.isHidden, "\(when): Ausschnitt oder Lagen bleiben stehen")
+        }
+        resting("vor dem ersten Öffnen")
+        func go(_ to: IslandMode) { withAnimation(Motion.size(IslandModel.spring)) { m.mode = to } }
+        go(.expanded)
+        check(m.morphing && stage.clip.layer?.mask != nil && !stage.under.isHidden, "Öffnen läuft nicht im Fensterserver")
+        wait(0.1)
+        check(stage.last?.size.width == 760 && (stage.last?.size.height ?? 0) > 300, "Aufbau springt nicht auf die Endgröße: \(String(describing: stage.last))")
+        go(.compact); wait(0.05); go(.expanded); wait(0.05); go(.compact)
+        check(m.morphing, "Abbruch beendet die Bewegung")
+        wait(1.3)
+        resting("nach Hin und Her")
+        check(stage.last == small, "Nach Hin und Her nicht in der Ruhelage")
+        go(.expanded); go(.compact); wait(1.3)
+        resting("nach einem Wechsel ohne neue Größe")
+        win.contentView = nil; win.close()
+        return out
     }
 }
