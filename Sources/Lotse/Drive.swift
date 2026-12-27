@@ -190,7 +190,7 @@ final class Driver {
             model.answer?(ask, arg.isEmpty ? "allow" : arg)
         // … und was AppKit beim Klick mit dem Fenster macht, wenn die Ansicht es verlangt (needsPanelToBecomeKey).
         case "click-focus":
-            if controller.panel.contentView?.needsPanelToBecomeKey == true { controller.panel.makeKey() }
+            if (controller.panel.contentView as? IslandStage)?.host.needsPanelToBecomeKey == true { controller.panel.makeKey() }
         case "release-key": model.releaseKeyboard?()
         case "drop-file": model.acceptDrop([temp()])           // wie das Loslassen einer Datei auf der Insel
         case "expect": return expect(parts.dropFirst().map { $0 })
@@ -242,8 +242,8 @@ final class Driver {
             "pill": "\(Int(m.pillSize.width))x\(Int(m.pillSize.height))",
             "clickable": "\(!controller.panel.ignoresMouseEvents)",
             "key": "\(controller.panel.isKeyWindow)",
-            "needsKey": "\(controller.panel.contentView?.needsPanelToBecomeKey ?? false)",
-            "systemNeedsKey": "\((controller.panel.contentView as? HostView)?.systemNeedsKey ?? false)",
+            "needsKey": "\((controller.panel.contentView as? IslandStage)?.host.needsPanelToBecomeKey ?? false)",
+            "systemNeedsKey": "\((controller.panel.contentView as? IslandStage)?.host.systemNeedsKey ?? false)",
             "asks": "\(m.asks.filter { $0.sessionID.hasPrefix(Self.testSession) }.count)",
         ]
     }

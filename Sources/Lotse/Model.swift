@@ -232,6 +232,10 @@ final class IslandModel: ObservableObject {
         didSet {
             if oldValue != mode { modeChangedAt = Date() }
             if !hoverChanging { hoverDriven = false }
+            if oldValue != mode {
+                let on = stage?.begin(self, hoverDriven ? .ease(Self.hoverMotionDuration) : mode == .compact ? Self.closeCurve : Self.openCurve) ?? false
+                if on != morphing { morphing = on }
+            }
             // Zugeklappt ist die Insel wieder klein: alles Vorübergehende an einer Stelle zurücksetzen.
             if oldValue == .expanded, mode != .expanded { resetTransient() }
             // Nach dem Zuklappen eine wartende Termin-Erinnerung nachreichen (höchstens drei Minuten alt).
@@ -571,6 +575,12 @@ final class IslandModel: ObservableObject {
 
     /// Wie im Referenzfilm: zügig, aber ohne Nachfedern.
     static let spring = Animation.spring(response: 0.42, dampingFraction: 0.95)
+    /// Dieselben Federn für den Fensterserver (`IslandStage`).
+    static let openCurve = IslandStage.Curve.spring(response: 0.42, damping: 0.95), closeCurve = IslandStage.Curve.spring(response: 0.3, damping: 1)
+    /// Führt das Auf- und Zuklappen; ohne sie (Probebilder) bewegt SwiftUI die Größe selbst.
+    weak var stage: IslandStage?
+    /// Die Form wandert gerade in `IslandStage`: Der Aufbau steht schon in Endgröße, die Fläche malt so lange nicht SwiftUI.
+    @Published var morphing = false
     /// Zuklappen außerhalb des Hovers (Hinweise, Tastenkürzel …): kürzere Feder ohne Nachschwingen.
     static let closeSpring = Animation.spring(response: 0.3, dampingFraction: 1.0)
 

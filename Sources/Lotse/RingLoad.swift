@@ -21,7 +21,7 @@ import SwiftUI
         w.backgroundColor = .darkGray
         w.level = .floating
         w.ignoresMouseEvents = true
-        w.contentView = NSHostingView(rootView: view)
+        w.contentView = ProcessInfo.processInfo.environment["LOTSE_FILM_OLD"] == "1" ? NSHostingView(rootView: view) : IslandStage(model: view.model)
         return w
     }
 

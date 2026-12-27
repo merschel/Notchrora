@@ -555,7 +555,7 @@ struct IslandView: View {
     static let chin: CGFloat = 0.7
 
     @ViewBuilder private var trail: some View {
-        if model.mode == .compact, !model.discreet, model.wave != .off,
+        if model.mode == .compact, !model.morphing, !model.discreet, model.wave != .off,
            model.sessions.contains(where: { $0.status == .working }) || model.now < model.wavePreviewUntil {
             Group {
                 if model.wave == .outline {
@@ -600,7 +600,7 @@ struct IslandView: View {
         }
         .frame(width: width)
         .fixedSize(horizontal: false, vertical: true)
-        .modifier(IslandSurface(style: model.glass, compact: model.mode == .compact, expanded: model.mode == .expanded,
+        .modifier(IslandSurface(style: model.glass, compact: model.mode == .compact, expanded: model.mode == .expanded, away: model.morphing,
                                 notch: model.hasNotch, topInset: model.topInset, radius: radius))
         // „Bewegung reduzieren“: Die Insel springt auf ihre Größe und blendet nur ein.
         .modifier(ReducedFade(value: model.mode, strip: model.topInset, radius: 11))
@@ -610,7 +610,12 @@ struct IslandView: View {
         .overlay(alignment: .bottom) { if !model.hasNotch || model.wave == .outline { trail } }
         // Hinter der Fläche, damit auch sie mitwächst: Davor sprang die kleine Insel in einem Bild auf die neue Breite.
         .animation(model.widthMotion, value: width)
-        .background(SizeReport(report: { model.pillSize = $0 }) { Color.clear })
+        .background(SizeReport(report: { [radius] size in
+            model.pillSize = size
+            model.stage?.report(.init(size: size, radius: radius, bare: model.hasNotch && model.mode == .compact, shadow: model.mode != .compact), model)
+        }) { Color.clear })
+        // Führt `IslandStage` die Bewegung, springt der Aufbau; Übergänge mit eigener Zeit (Text, Karten, Zeichen) laufen weiter.
+        .transaction { if model.morphing { $0.animation = nil } }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .ignoresSafeArea()
         .environment(\.glass, model.glass)
@@ -766,6 +771,8 @@ struct IslandSurface: ViewModifier {
     var style: GlassStyle
     var compact: Bool
     var expanded: Bool
+    /// Fläche, Kante und Schatten malt gerade `IslandStage`, die auch den Ausschnitt führt.
+    var away = false
     var notch: Bool
     var topInset: CGFloat
     var radius: CGFloat
@@ -800,16 +807,16 @@ struct IslandSurface: ViewModifier {
                 // Goldenes Licht der Rückfrage: hinter dem Inhalt und hinter dem Notch-Streifen, der schwarz bleibt.
                 content
                     .background(notchBand)
-                    .background(Color.black.opacity(bare ? 1 : 0))
+                    .background(Color.black.opacity(bare && !away ? 1 : 0))
                     .backgroundPreferenceValue(RingLight.Key.self) { RingGlow(light: $0, shape: Rectangle(), part: .hof(0.22, reach: 300)) }
-                    .clipShape(shape)
+                    .clipShape(away ? AnyShape(Rectangle().inset(by: -1000)) : AnyShape(shape))
                     .background(
                         shape.fill(LinearGradient(colors: Theme.tones.surface,
                                                   startPoint: .top, endPoint: .bottom))
-                            .opacity(1)
+                            .opacity(away ? 0 : 1)
                             .shadow(color: .black.opacity(compact ? 0 : 0.45), radius: 24, y: 10)
                     )
-                    .overlay(rim.opacity(bare ? 0 : 1))      // feine Kante: ohne sie verschwindet die Fläche vor dunklen Fenstern
+                    .overlay(rim.opacity(bare || away ? 0 : 1))      // feine Kante: ohne sie verschwindet die Fläche vor dunklen Fenstern
         } else if style == .frosted || style == .liquid {
             painted(content, blur: true, opacity: 0.38)
         } else {

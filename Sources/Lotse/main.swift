@@ -104,21 +104,18 @@ final class IslandController {
             film.sizingOptions = []
             panel.contentView = film
         } else {
-        let host = HostView(rootView: IslandView(model: model))
-        host.model = model
-        host.sizingOptions = []
-        host.registerForDraggedTypes([.fileURL])
-        panel.contentView = host
+        let stage = IslandStage(model: model)
+        stage.host.registerForDraggedTypes([.fileURL])
+        panel.contentView = stage
         }
         model.releaseKeyboard = { [weak self] in self?.releaseKeyboard() }
         LightRing.live = true
         RingSight.shared.watch(panel)
         let real = model
         Stage.windows.append { [weak self] m in
-            guard let self, let host = self.panel.contentView as? HostView else { return }
+            guard let self, let stage = self.panel.contentView as? IslandStage else { return }
             self.model = m ?? real
-            host.model = self.model
-            host.rootView = IslandView(model: self.model)
+            stage.show(self.model)
         }
         reposition()
         NotificationCenter.default.addObserver(

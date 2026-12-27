@@ -195,6 +195,11 @@ import SwiftUI
                 if let row = Double(env["LOTSE_FILM_ROW"] ?? "") {
                     for k in 1...max(1, Int(seconds / row)) { DispatchQueue.main.asyncAfter(deadline: .now() + 1 + row * Double(k)) { [model] in model.toggleForecast() } }
                 }
+                // `LOTSE_FILM_TOGGLE=1.5,3,3.15`: zu diesen Zeiten (Sekunden nach dem Öffnen) abwechselnd schließen und öffnen, wie per Maus
+                // (`LOTSE_FILM_HOVER=1`) oder wie per Hinweis und Kürzel. Kurze Abstände brechen mitten in der Bewegung ab.
+                for (k, at) in (env["LOTSE_FILM_TOGGLE"] ?? "").split(separator: ",").compactMap({ Double($0) }).enumerated() {
+                    DispatchQueue.main.asyncAfter(deadline: .now() + at) { [weak self] in self?.toggle(open: k % 2 == 1, hover: env["LOTSE_FILM_HOVER"] == "1") }
+                }
                 // `LOTSE_FILM_REOPEN=0.5,0.6`: Hinweis nach 0,5 s schließen (mitten im Lauf des Lichtpunkts), nach 0,6 s kommt ein neuer.
                 let again = (env["LOTSE_FILM_REOPEN"] ?? "").split(separator: ",").compactMap { Double($0) }
                 if again.count == 2, let n = model.peekNotice {
@@ -289,6 +294,11 @@ import SwiftUI
         case .expanded: withAnimation(Motion.size(IslandModel.spring)) { model.mode = .expanded }
         default: break
         }
+    }
+
+    private func toggle(open: Bool, hover: Bool) {
+        if hover { model.setHover(open); return }
+        if open { show() } else { withAnimation(Motion.size(IslandModel.closeSpring)) { model.mode = .compact } }
     }
 
     nonisolated func stream(_ stream: SCStream, didOutputSampleBuffer sb: CMSampleBuffer, of type: SCStreamOutputType) {
