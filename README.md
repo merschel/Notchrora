@@ -18,6 +18,7 @@ Lotse sitzt oben in der Mitte des Bildschirms, am Notch des MacBooks oder als Pi
 - **Mitteilungen:** spiegelt, was andere Apps melden (Mail, Slack, Chrome und andere). Ein Filter legt fest, was die Insel aufklappen darf.
 - **Musik:** steuert Spotify von einer schmalen Lippe am rechten Bildschirmrand, auf Wunsch auch auf anderen Geräten im Haus.
 - **Neben dem Dock:** Nutzungsstände, nächster Termin und eine Ablage für Dateien.
+- **Zahlungen:** legt Claude eine geprüfte Rechnung bereit, zeigt die Insel den GiroCode zum Scannen mit der Banking-App. Lotse zahlt nichts und schickt nichts weg.
 - **Arbeitsplatz:** Fokus-Timer, Verlauf der Zwischenablage, Mitschnitt von Calls (nur Ton) mit Transkript auf dem Gerät.
 - **Kleinigkeiten:** Wetter, Ausgabegerät wechseln, Fenster am Bildschirmrand einrasten, Besprechungsmodus.
 
@@ -95,6 +96,7 @@ Das liegt auf deinem Mac:
 - `~/.claude/settings.json`: Beim Verbinden mit Claude kommen Hook-Einträge dazu. Vorher entsteht einmalig die Sicherung `settings.json.vor-lotse`, fremde Einträge bleiben stehen.
 - Ebenso, nur wenn du sie verbindest: `~/.codex/hooks.json`, `~/.copilot/hooks/lotse.json`, `~/.cursor/hooks.json` und `~/.gemini/config/hooks.json`.
 - `~/Library/Application Support/Lotse/`: Hook-Skripte, kurzlebige Ereignisse, Filterregeln und die Spotify-Anmeldung (nur für dein Benutzerkonto lesbar). Prompts, Dateiinhalte und Ausgaben von Werkzeugen lassen die Hooks weg. Bei einer Freigabe steht dort kurz, was du erlauben sollst, also der Befehl oder die Angaben des Werkzeugs, bei einer Frage von Claude ihr Wortlaut und die Antworten zur Auswahl. Lotse löscht diese Dateien, sobald es sie gelesen hat.
+- `~/Claude/Lotse/Zahlungen/`: offene Zahlungen als JSON-Dateien, nur wenn du sie dort ablegst oder ablegen lässt. „Erledigt“ verschiebt sie in den Papierkorb.
 - `~/Library/Logs/Lotse.log`: Protokoll ohne Termin-, Projekt- und Dateinamen, höchstens zweimal 1 MB.
 - `~/Documents/Lotse Mitschnitte/`: Aufnahmen und Transkripte, nur wenn du selbst aufnimmst.
 - Anmelde-Schlüsselbund: das selbst erzeugte Zertifikat „Lotse Dev“.

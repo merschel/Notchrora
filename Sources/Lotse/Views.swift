@@ -1357,6 +1357,8 @@ struct PeekView: View {
             LeaveAskView(model: model)
         } else if notice.card == IslandModel.setupCard {
             SetupCardView(model: model)
+        } else if notice.card == IslandModel.payCard {
+            PaymentView(model: model)
         } else if notice.card == Landed.card {
             LandedBadge(title: notice.title, target: notice.body)
                 .frame(maxWidth: .infinity, alignment: .leading)

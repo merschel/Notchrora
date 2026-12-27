@@ -239,7 +239,7 @@ final class IslandController {
             // öffnet sich aus einem Hinweis heraus nur über die Kopfzeile ganz oben.
             let inHeader = virtualMouse != nil || p.y >= f.maxY - model.topInset
             let moved = virtualMouse != nil || hypot(p.x - peekAnchor!.x, p.y - peekAnchor!.y) > 6
-            trigger = inside && inHeader && model.peekAsk == nil && moved
+            trigger = inside && inHeader && model.peekAsk == nil && model.peekNotice?.card != IslandModel.payCard && moved
             model.holdPeek(inside && !inHeader)
         } else {
             peekAnchor = nil
@@ -270,10 +270,12 @@ final class IslandController {
 
 final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private let meetMenu = NSMenu()
+    private let payItem = NSMenuItem(title: "", action: #selector(showPayments), keyEquivalent: "")
     private lazy var settings = SettingsWindow(model: model, snap: snap)
     private lazy var onboarding = OnboardingWindow(model: model, snap: snap)
 
     @objc private func openSettings() { settings.show() }
+    @objc private func showPayments() { model.showPayments() }
 
     var model: IslandModel!
     var controller: IslandController?
@@ -330,7 +332,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             RingLayerView.compare(dir); WaveLayerView.compare(dir); exit(0)
         }
         if args.contains("--selftest") {
-            let problems = IslandFlow.selfTest() + Risk.selfTest() + WindowSnap.selfTest() + ClaudeHooks.selfTest() + Agent.selfTest() + Leave.selfTest() + DockSpot.selfTest() + LipSpot.selfTest() + LipContrast.selfTest() + ResumePlan.selfTest() + UsageText.selfTest() + DockShelfLayout.selfTest() + DockEvent.selfTest() + SpotifyConnect.selfTest() + Sonos.selfTest() + RoomVolume.selfTest() + KnobTrack.selfTest() + LayoutCheck.selfTest() + IslandStage.selfTest() + DockCheck.selfTest() + RingLayerView.selfTest() + HookScripts.selfTest() + LogFile.selfTest() + Guard.selfTest() + SetupGap.selfTest()
+            let problems = IslandFlow.selfTest() + Risk.selfTest() + WindowSnap.selfTest() + ClaudeHooks.selfTest() + Agent.selfTest() + Leave.selfTest() + DockSpot.selfTest() + LipSpot.selfTest() + LipContrast.selfTest() + ResumePlan.selfTest() + UsageText.selfTest() + DockShelfLayout.selfTest() + DockEvent.selfTest() + SpotifyConnect.selfTest() + Sonos.selfTest() + RoomVolume.selfTest() + KnobTrack.selfTest() + LayoutCheck.selfTest() + IslandStage.selfTest() + DockCheck.selfTest() + RingLayerView.selfTest() + HookScripts.selfTest() + LogFile.selfTest() + Guard.selfTest() + SetupGap.selfTest() + Payment.selfTest()
             print(problems.isEmpty ? "Selbsttest: Insel-Abläufe, Risiko-Regeln, Einrast-Zonen, Hooks aller Coding-KIs, Losgehen und Dock-Musik in Ordnung" : problems.joined(separator: "\n"))
             exit(problems.isEmpty ? 0 : 1)
         }
@@ -449,7 +451,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         model.showAway = { [weak away] since in away?.show(since: since) }
         let leave = LeaveWatcher(model: model)
         leave.start()
-        sources = [cal, claude, notes, music, usage, keys, meeting, news, mixer, roomVolume, weather, clipboard, recorder, stats, scribe, away, leave, dockMusic, dockUsage, dockEvent, dockShelf]
+        let payments = PaymentWatcher(model: model)
+        payments.start()
+        sources = [cal, claude, notes, music, usage, keys, meeting, news, mixer, roomVolume, weather, clipboard, recorder, stats, scribe, away, leave, payments, dockMusic, dockUsage, dockEvent, dockShelf]
         Driver.shared = Driver(model: model, controller: controller!)
         snap.start()
         setupMenu()
@@ -478,6 +482,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
         item.button?.image = LotseSymbol.menuBar()
         let menu = NSMenu()
+        menu.delegate = self
+        payItem.target = self
+        menu.addItem(payItem)
         // Das Menü bleibt kurz: Alles Einstellbare steht im Einstellungsfenster. Nur der Besprechungsmodus
         // ist hier direkt erreichbar, weil man ihn mitten im Call schnell braucht.
         menu.addItem(withTitle: "Einstellungen …", action: #selector(openSettings), keyEquivalent: ",").target = self
@@ -561,6 +568,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     func menuNeedsUpdate(_ menu: NSMenu) {
+        if menu === statusItem?.menu {
+            // Ohne Ziel graut macOS den Eintrag aus: Im Call und beim Teilen bleibt der Code zu.
+            payItem.isHidden = model.payments.isEmpty
+            payItem.title = model.payments.count == 1 ? "Zahlung zeigen" : "\(model.payments.count) Zahlungen zeigen"
+            payItem.target = model.discreet ? nil : self
+            payItem.action = model.discreet ? nil : #selector(showPayments)
+            return
+        }
         if menu === meetMenu {
             // Jedes Mal neu aufbauen: Der Modus lässt sich auch im Einstellungsfenster umstellen.
             menu.removeAllItems()
@@ -872,6 +887,10 @@ enum Demo {
             m.mode = .peek; tall = true
         case "leave-ask":
             m.peekNotice = Notice(kind: .info, appName: "Losgehen", title: "Standort für „Losgehen“", body: "", card: "leave-ask", hold: 60)
+            m.mode = .peek; tall = true
+        case "pay", "pay-many":
+            m.payments = mode == "pay" ? [.demo()] : [.demo(1), .demo(2), .demo(3)]
+            m.peekNotice = IslandModel.payNotice()
             m.mode = .peek; tall = true
         case "setup", "setup-one", "setup-done":
             m.gaps = mode == "setup-one" ? [.calendar] : [.accessibility, .calendar, .notices]

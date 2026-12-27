@@ -38,7 +38,7 @@ struct Notice: Identifiable {
     /// Kleine Meldung ohne Knöpfe (Pille oder Geräte-Karte).
     var small: Bool { brief || (card != nil && !bigCard) }
     /// Große Karten mit eigenen Knöpfen („Während du weg warst", „Losgehen").
-    var bigCard: Bool { card == "away" || card == "leave" || card == "leave-ask" || card == IslandModel.setupCard }
+    var bigCard: Bool { card == "away" || card == "leave" || card == "leave-ask" || card == IslandModel.setupCard || card == IslandModel.payCard }
 }
 
 extension Notice.Kind {
@@ -422,6 +422,13 @@ final class IslandModel: ObservableObject {
     var fixGap: ((SetupGap) -> Void)?
     var saveMutes: (() -> Void)?
 
+    // Zahlungen (Payment.swift)
+    @Published var payments: [Payment] = []
+    /// Bis dahin soll die Zahlungskarte stehen; nil = nicht zeigen.
+    var payUntil: Date?
+    var payRemove: ((Payment) -> Void)?
+    var payCheck: (() -> Void)?
+
     // Arbeitsplatz
     @Published var note = "" { didSet { save() } }
     @Published var focusMinutes = 25 { didSet { save() } }
@@ -707,6 +714,10 @@ final class IslandModel: ObservableObject {
         if urgent, !notice.small, mode == .expanded, tab != .home { withAnimation(Motion.content) { tab = .home } }
         // Eine offene Freigabe im Kurz-Hinweis wird von anderen Hinweisen nicht verdrängt.
         if mode == .peek, peekAsk != nil, !urgent { return }
+        // Wer gerade einen Code scannt, verliert ihn nicht an eine Mail oder „Lädt“. Termine, Karten und Freigaben gehen vor,
+        // danach kommt die Zahlung von selbst wieder (`PaymentWatcher`).
+        if mode == .peek, peekNotice?.card == Self.payCard, notice.card != Self.payCard, notice.kind != .calendar, !notice.bigCard,
+           !asks.contains(where: { $0.sessionID == notice.sessionID }) { return }
         // Ist die Insel gerade offen, geht eine Termin-Erinnerung nicht verloren: Sie erscheint, sobald die Insel zuklappt.
         if peek, mode == .expanded, notice.kind == .calendar || notice.bigCard { waitingPeek = (notice, Date()); return }
         guard peek, mode == .compact || mode == .peek else { return }
@@ -772,7 +783,8 @@ final class IslandModel: ObservableObject {
 
     /// Solange die Maus auf einem Hinweis liegt, bleibt er stehen; danach verschwindet er nach kurzer Zeit.
     func holdPeek(_ on: Bool) {
-        guard mode == .peek, on != peekHeld else { return }
+        // Beim Scannen liegt die Maus woanders: Die Zahlungskarte schließen nur ihre Knöpfe.
+        guard mode == .peek, on != peekHeld, peekNotice?.card != Self.payCard else { return }
         peekHeld = on
         peekWork?.cancel()
         guard !on else { return }

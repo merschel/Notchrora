@@ -113,7 +113,7 @@ import SwiftUI
                 check("zwei Sessions, \(project)", notch: notch) { m in one(.working)(m); m.sessions.append(ClaudeSession(id: "zwei", project: "Video", status: .working, message: "", updated: Date())) }
             }
             check("Musik", notch: notch) { $0.sessions = []; $0.track = Track(title: "Weightless", artist: "Marconi Union", isPlaying: true) }
-            for mode in ["peek", "peek-system", "peek-cal", "peek-cal-long", "ask", "ask-risk", "ask-long", "question", "question-one", "question-one-long", "question-released", "question-later", "done", "done-plain", "done-app", "mail", "brief", "leave"] {
+            for mode in ["peek", "peek-system", "peek-cal", "peek-cal-long", "ask", "ask-risk", "ask-long", "question", "question-one", "question-one-long", "question-released", "question-later", "done", "done-plain", "done-app", "mail", "brief", "leave", "pay", "pay-many"] {
                 check("Hinweis \(mode)", demo: mode, notch: notch)
             }
         }
@@ -373,6 +373,7 @@ import SwiftUI
         ("mail", ["oben", "unten", "links", "Ecke unten links"]), ("done", ["oben", "unten"]),
         ("away", ["oben", "unten", "links", "rechts", "Ecke unten rechts"]), ("leave", ["oben", "unten", "links", "rechts", "Ecke unten rechts"]),
         ("setup", ["oben", "unten", "links", "rechts", "Ecke unten rechts"]), ("setup-one", ["oben", "unten", "links", "rechts", "Ecke unten rechts"]),
+        ("pay", ["oben", "unten", "links", "rechts", "Ecke unten rechts"]),
         ("hint-calendar", ["oben", "unten", "links", "rechts"]),
         ("leave-ask", ["oben", "unten", "links", "rechts", "Ecke unten rechts"]), ("drop", ["oben", "unten", "links", "rechts", "Ecke unten rechts"]),
         ("drop-session", ["oben", "unten", "links", "rechts", "Ecke unten links"]),
