@@ -119,6 +119,15 @@ enum ClaudeHooks {
             let j = (try? JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any]) ?? [:]
             let stop = (j["hooks"] as? [String: Any])?["Stop"] as? [[String: Any]] ?? []
             if stop.count != 2 { out.append("HOOKS: Stop hat \(stop.count) statt 2 Einträge (fremd + Lotse)") }
+            let pre = (j["hooks"] as? [String: Any])?["PreToolUse"] as? [[String: Any]] ?? []
+            if pre.count != 2 || pre.filter({ $0["matcher"] as? String == "AskUserQuestion" }).count != 1 { out.append("HOOKS: PreToolUse braucht Ereignis und Frage, hat \(pre.count) Einträge") }
+            // Stand vor den Fragen: „unvollständig“, und Verbinden ergänzt genau diesen Eintrag.
+            var older = j, events = j["hooks"] as? [String: Any] ?? [:]
+            events["PreToolUse"] = pre.filter { $0["matcher"] == nil }; older["hooks"] = events
+            try write(older, to: url)
+            if state(at: url) != .partial { out.append("HOOKS: fehlender Eintrag für Fragen fällt nicht auf") }
+            try install(at: url)
+            if !NSDictionary(dictionary: (try JSONSerialization.jsonObject(with: Data(contentsOf: url))) as? [String: Any] ?? [:]).isEqual(to: j) { out.append("HOOKS: Nachtragen für Fragen ändert mehr als diesen Eintrag") }
             if j["model"] as? String != "opus" { out.append("HOOKS: fremder Schlüssel verloren") }
             try remove(at: url)
             if state(at: url) != .missing { out.append("HOOKS: nach dem Entfernen noch Einträge da") }

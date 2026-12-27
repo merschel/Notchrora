@@ -18,6 +18,7 @@ final class IslandPanel: NSPanel {
         isReleasedWhenClosed = false
         // Tastatur nur, wenn ein Textfeld (Aufgabe, Notiz) angeklickt wird – nie für Knöpfe.
         becomesKeyOnlyIfNeeded = true
+        allowsToolTipsWhenApplicationIsInactive = true      // Lotse ist nie die aktive App
     }
 
     override var canBecomeKey: Bool { true }
@@ -911,6 +912,20 @@ enum Demo {
             m.asks = [ask]
             m.peekNotice = Notice(kind: .claude, appID: Apps.claude, appName: "Claude · Lotse", title: "Claude wartet auf dein OK", body: "npm test", sessionID: "a")
             if mode != "home-ask" { m.mode = .peek } else { m.mode = .expanded; tall = true }
+        case "question-one", "question-one-long", "question-released", "question-later", "home-question":     // eine Frage, in der Insel zu beantworten
+            m.sessions[0].status = .waiting
+            var ask = PermissionAsk(id: "x", sessionID: "a", project: "Lotse", tool: "AskUserQuestion", detail: "")
+            ask.early = true; ask.live = mode != "question-released"; ask.later = mode == "question-later"
+            ask.questions = [mode == "question-one-long"
+                ? .init(header: "Fassung", text: "Die Übersicht passt auf kleinen Bildschirmen nicht mehr in eine Spalte. Wie soll sie sich dort verhalten?",
+                        options: ["Zwei Reiter, zuletzt benutzter zuerst", "Alles untereinander, scrollbar", "Nur das Wichtigste zeigen", "Schrift und Abstände verkleinern"],
+                        multi: false)
+                : .init(header: "Farbe", text: "Welche Farbe soll der Ring bekommen?", options: ["Aqua", "Limette", "Bernstein"], multi: false)]
+            OptionStyle.probe = ProcessInfo.processInfo.environment["LOTSE_OPTION"]
+            m.asks = [ask]
+            m.peekNotice = Notice(kind: .claude, appID: Apps.claude, appName: "Claude · Lotse", title: "Claude hat eine Frage", body: "", sessionID: "a")
+            m.mode = mode == "question-later" ? .compact : mode == "home-question" ? .expanded : .peek
+            tall = mode == "home-question"
         case "e2e-ask", "e2e-need", "e2e-done":     // dieselben Testinhalte wie „hook ask/notification/stop“ im Testtreiber, für den Vergleich mit scripts/live.sh
             var t = ClaudeSession(id: "t", project: "lotse-e2e", status: mode == "e2e-done" ? .done : .waiting, message: "", updated: now)
             if mode == "e2e-done" { t.tookSeconds = 6; t.doneAt = now }

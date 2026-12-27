@@ -364,6 +364,66 @@ struct CapsuleStyle: ButtonStyle {
     }
 }
 
+/// Antwort auf eine Frage: neutral wie jede Kapsel, unter dem Zeiger gold. Keine Option ist vorher hervorgehoben.
+/// Die Schriftstärke bleibt gleich, sonst änderte sich beim Überfahren die Breite und die Reihe spränge.
+struct OptionStyle: ButtonStyle {
+    /// Für Probebilder: Diese Beschriftung erscheint wie unter dem Zeiger.
+    static var probe: String?
+    var label: String
+
+    func makeBody(configuration: Configuration) -> some View { Face(label: label, configuration: configuration) }
+
+    private struct Face: View {
+        var label: String
+        let configuration: ButtonStyleConfiguration
+        @State private var over = false
+        private var lit: Bool { over || OptionStyle.probe == label }
+
+        var body: some View {
+            configuration.label
+                .font(Theme.font(TypeScale.small)).lineLimit(1)
+                .foregroundStyle(lit ? Theme.onGold : Color.white)
+                .padding(.horizontal, 14)
+                .frame(height: CapsuleStyle.compactHeight)
+                .background {
+                    ZStack {
+                        GlassFill(shape: Capsule()).opacity(lit ? 0 : 1)
+                        GlassFill(shape: Capsule(), primary: true, gold: true).opacity(lit ? 1 : 0)
+                    }
+                }
+                .modifier(Pressed(pressed: configuration.isPressed))
+                .contentShape(Capsule())
+                .onHover { h in withAnimation(.easeInOut(duration: Motion.fadeTime)) { over = h } }
+        }
+    }
+}
+
+/// Reihen aus Kapseln: Was nicht mehr in die Reihe passt, beginnt die nächste. Breiten auf ganze Punkte, damit die Kanten auch bei 1x scharf sind.
+/// Eine Beschriftung, die breiter ist als die Fläche, wird gekürzt (der Tooltip nennt sie ganz).
+struct FlowRow: Layout {
+    var gap: CGFloat = Raster.gap
+
+    private func place(_ width: CGFloat, _ subviews: Subviews) -> (frames: [CGRect], size: CGSize) {
+        var frames: [CGRect] = [], x: CGFloat = 0, y: CGFloat = 0, row: CGFloat = 0, most: CGFloat = 0
+        for s in subviews {
+            let ideal = s.sizeThatFits(.unspecified)
+            let w = min(ceil(ideal.width), floor(width)), h = ceil(ideal.height)
+            if x > 0, x + w > width { x = 0; y += row + gap; row = 0 }
+            frames.append(CGRect(x: x, y: y, width: w, height: h))
+            x += w + gap; row = max(row, h); most = max(most, x - gap)
+        }
+        return (frames, CGSize(width: most, height: y + row))
+    }
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        place(proposal.width ?? .infinity, subviews).size
+    }
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        for (s, f) in zip(subviews, place(bounds.width, subviews).frames) {
+            s.place(at: CGPoint(x: bounds.minX + f.minX, y: bounds.minY + f.minY), proposal: ProposedViewSize(f.size))
+        }
+    }
+}
+
 struct RoundStyle: ButtonStyle {
     var primary = false
     var size: CGFloat = 28
@@ -1335,7 +1395,9 @@ struct PeekView: View {
                     plain
                 }
             }
-            .padding(.horizontal, Raster.side).padding(.top, Raster.textTop).padding(.bottom, Raster.edge)
+            .padding(.horizontal, Raster.side).padding(.top, Raster.textTop)
+            // Eine beantwortbare Frage endet mit einer Textzeile, alles andere mit Knöpfen.
+            .padding(.bottom, model.peekAsk?.live == true ? Raster.textBottom + 1 : Raster.edge)      // + 1: „Später“ hat eine Unterlänge
         }
     }
 
@@ -1623,14 +1685,20 @@ struct AskScene: View {
                     Text(sentence).font(Theme.font(TypeScale.small)).foregroundStyle(Theme.muted).lineLimit(1)
                 }
                 .modifier(SlideIn(step: 0, active: staged))
-                if ask.isQuestion {
-                    questions.modifier(SlideIn(step: 1, active: staged))
-                    HStack(spacing: 8) {
-                        Button("In \(ask.agent.name) beantworten") { openSession() }
-                            .buttonStyle(CapsuleStyle(primary: true, compact: true, gold: true))
-                        Text("⌃⌥J").font(Theme.font(TypeScale.small)).foregroundStyle(Theme.faint)
+                if ask.live, let q = ask.questions.first {
+                    choices(q).transition(.opacity)
+                } else if ask.isQuestion {
+                    VStack(alignment: .leading, spacing: 8) {
+                        questions.modifier(SlideIn(step: 1, active: staged))
+                        HStack(spacing: 8) {
+                            Button("In \(ask.agent.name) beantworten") { model.askInApp(ask) }
+                                .buttonStyle(CapsuleStyle(primary: true, compact: true, gold: true))
+                            Text("⌃⌥J").font(Theme.font(TypeScale.small)).foregroundStyle(Theme.faint)
+                            if ask.early { quiet("Später") { model.askLater(ask) }.padding(.leading, 4) }
+                        }
+                        .modifier(SlideIn(step: 3, active: staged))
                     }
-                    .modifier(SlideIn(step: 3, active: staged))
+                    .transition(.opacity)
                 }
                 if !ask.isQuestion, !ask.summary.isEmpty {
                     Text(ask.summary).font(Theme.font(TypeScale.body)).foregroundStyle(Theme.text)
@@ -1653,7 +1721,7 @@ struct AskScene: View {
                     // Bei riskanten Befehlen gibt es kein Kürzel und keine hervorgehobene Voreinstellung.
                     Button { model.answer?(ask, "allow") } label: { keyed("Erlauben", risky ? "" : "⌃⌥Y", dim: 0.72) }
                         .buttonStyle(CapsuleStyle(primary: !risky, compact: true, gold: true))
-                    Button("In \(ask.agent.name) ansehen") { openSession() }
+                    Button("In \(ask.agent.name) ansehen") { model.askInApp(ask) }
                     .buttonStyle(.plain).font(Theme.font(TypeScale.small)).foregroundStyle(Theme.muted).padding(.leading, 4)
                 }
                 .modifier(SlideIn(step: 3, active: staged))
@@ -1664,13 +1732,41 @@ struct AskScene: View {
         }
     }
 
-    private func openSession() {
-        model.answer?(ask, "pass")
-        if let s = model.sessions.first(where: { $0.id == ask.sessionID }) { model.openSession?(s) }
+    /// Eine Frage, auf deren Antwort der Hook wartet: je Option eine Kapsel, ein Klick beantwortet sie.
+    private func choices(_ q: PermissionAsk.Question) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text(q.text).font(Theme.font(TypeScale.body, .medium)).foregroundStyle(Theme.text)
+                .lineLimit(4).fixedSize(horizontal: false, vertical: true)
+                .modifier(SlideIn(step: 1, active: staged))
+            FlowRow {
+                ForEach(Array(q.options.enumerated()), id: \.offset) { i, o in
+                    let hint = i < q.hints.count ? q.hints[i] : ""
+                    Button(o) { model.pickOption(ask, o) }
+                        .buttonStyle(OptionStyle(label: o))
+                        .help(hint.isEmpty ? o : "\(o): \(hint)")
+                        .accessibilityHint(hint)
+                }
+            }
+            .modifier(SlideIn(step: 2, active: staged))
+            HStack(spacing: 16) {
+                quiet("Später") { model.askLater(ask) }
+                quiet("In \(ask.agent.name) beantworten") { model.askInApp(ask) }
+            }
+            .modifier(SlideIn(step: 3, active: staged))
+        }
     }
 
-    /// Claudes Fragen im Wortlaut, darunter die Antwortmöglichkeiten – bewusst als schlichte Liste ohne
-    /// Auswahlzeichen: Beantwortet wird in Claude, weil Lotse die Auswahl nicht zurückgeben kann.
+    /// Leiser Knopf ohne Fläche. Greifbar ist er so hoch wie eine Kapsel, im Aufbau zählt nur die Schrift.
+    private func quiet(_ title: String, _ action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(title).font(Theme.font(TypeScale.small)).foregroundStyle(Theme.muted)
+                .padding(.vertical, 6).contentShape(Rectangle()).padding(.vertical, -6)
+        }
+        .buttonStyle(.press).modifier(HoverGlow())
+    }
+
+    /// Die Fassung ohne Antwort-Knöpfe: mehrere Fragen, Mehrfachauswahl, andere KIs, oder Claude stellt die Frage inzwischen selbst.
+    /// Fragen im Wortlaut, darunter die Antwortmöglichkeiten als schlichte Liste; beantwortet wird in der App.
     private var questions: some View {
         VStack(alignment: .leading, spacing: 8) {
             ForEach(Array(ask.questions.prefix(3).enumerated()), id: \.element.id) { i, q in

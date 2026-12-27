@@ -1,5 +1,6 @@
 #!/bin/sh
 # Prüft den jq-Filter aus Agent.swift mit Beispiel-Ereignissen der anderen Coding-KIs, ohne Lotse und ohne diese Werkzeuge.
+# Danach das Skript für Fragen (HookScripts.ask) in einem Wegwerf-Ordner mit einer Attrappe von Lotse.
 # Aufruf: scripts/hooktest.sh   (Ende 0 = alles wie erwartet)
 set -u
 here=$(cd "$(dirname "$0")" && pwd)
@@ -66,4 +67,33 @@ check "Antigravity: Hintergrund läuft noch" antigravity \
     '{"hookEventName":"Stop","conversationId":"r","terminationReason":"NO_TOOL_CALL","fullyIdle":false}' '.hook_event_name == "PreToolUse"'
 check "Antigravity: Unteragent fertig zählt nicht" antigravity \
     '{"hookEventName":"Stop","conversationId":"u","rootConversationId":"r","terminationReason":"NO_TOOL_CALL","fullyIdle":true}' '. == null'
+
+# --- Fragen in der Insel beantworten ---
+tmp=$(mktemp -d); mkdir -p "$tmp/bin" "$tmp/Library/Application Support/Lotse/events" "$tmp/Library/Application Support/Lotse/answers"
+base="$tmp/Library/Application Support/Lotse"
+sleep 60 & lotse=$!
+trap 'kill $lotse 2>/dev/null; rm -rf "$tmp"' EXIT
+printf '#!/bin/sh\n[ "$1" = -xo ] && echo %s\nexit 0\n' "$lotse" > "$tmp/bin/pgrep"; chmod +x "$tmp/bin/pgrep"
+sed -n '/static let ask = """/,/^    """/p' "$here/../Sources/Lotse/HookScripts.swift" | sed '1d;$d;s/limit=45;/limit=1;/;s/limit=600;/limit=3;/' > "$tmp/ask.sh"
+frage='{"hook_event_name":"PreToolUse","session_id":"s","tool_name":"AskUserQuestion","tool_input":{"questions":[{"question":"Welche?","multiSelect":false,"options":[{"label":"Rot"},{"label":"Blau"}]}]}}'
+# ask <name> <eingabe> <inhalt der antwort|-> <später?> <jq-bedingung für die ausgabe> <erwartete endung|->
+ask() {
+    rm -f "$base"/events/* "$base"/answers/*
+    printf '%s' "$2" | HOME="$tmp" PATH="$tmp/bin:/usr/bin:/bin" sh "$tmp/ask.sh" > "$tmp/out" & p=$!
+    n=0; while [ $n -lt 40 ] && kill -0 $p 2>/dev/null; do set -- "$1" "$2" "$3" "$4" "$5" "$6" "$base"/events/*.json; [ -f "$7" ] && break; sleep 0.05; n=$((n+1)); done
+    id=$(basename "$7" .json)
+    [ "$4" = ja ] && { : > "$base/answers/$id.later"; sleep 1.6; }
+    [ "$3" = - ] || printf '%s' "$3" > "$base/answers/$id"
+    wait $p
+    end=$(ls "$base/events" | sed -n 's/.*\.end$/end/p;s/.*\.free$/free/p' | head -1)
+    out=$(cat "$tmp/out")
+    if printf '%s' "${out:-null}" | jq -e "$5" >/dev/null && [ "${end:--}" = "$6" ]; then echo "✓ $1"; else echo "✗ $1: ${out:-ohne Ausgabe}, Ende ${end:--}"; bad=1; fi
+}
+ask "Frage: Antwort" "$frage" "answer:Blau" nein '.hookSpecificOutput | .permissionDecision == "allow" and .updatedInput.answers == {"Welche?": "Blau"} and (.updatedInput.questions | length) == 1' end
+ask "Frage: ungültige Antwort" "$frage" "answer:Gelb" nein '. == null' free
+ask "Frage: App vorn, sofort frei" "$frage" "pass" nein '. == null' free
+ask "Frage: Zeit abgelaufen" "$frage" - nein '. == null' free
+ask "Frage: Antwort nach „Später“" "$frage" "answer:Rot" ja '.hookSpecificOutput.updatedInput.answers == {"Welche?": "Rot"}' end
+ask "Frage: Mehrfachauswahl fragt Claude selbst" "$(printf '%s' "$frage" | jq -c '.tool_input.questions[0].multiSelect = true')" - nein '. == null' -
+ask "Frage: zwei Fragen fragt Claude selbst" "$(printf '%s' "$frage" | jq -c '.tool_input.questions += .tool_input.questions')" - nein '. == null' -
 exit $bad

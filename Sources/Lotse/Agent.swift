@@ -110,7 +110,9 @@ enum Agent: String, CaseIterable, Identifiable {
             return [Hook(event: "SessionStart"), Hook(event: "SessionEnd"), Hook(event: "UserPromptSubmit"),
                     Hook(event: "Stop"), Hook(event: "Notification"),
                     Hook(event: "PreToolUse", async: true), Hook(event: "PostToolUse", async: true), Hook(event: "PostToolUseFailure", async: true),
-                    Hook(event: "PermissionRequest", ask: true, timeout: 60)]
+                    Hook(event: "PermissionRequest", ask: true, timeout: 60),
+                    // Fragen aus der Insel beantworten: 45 s, dann nach „Später“ bis zu 600 s, dazu Luft.
+                    Hook(event: "PreToolUse", ask: true, timeout: 660, matcher: "AskUserQuestion")]
         case .codex:
             // Beim Sitzungsende und Abbruch lässt Codex höchstens 3 Sekunden zu.
             return [Hook(event: "SessionStart"), Hook(event: "SessionEnd", timeout: 3), Hook(event: "UserPromptSubmit"),
@@ -171,6 +173,96 @@ enum Agent: String, CaseIterable, Identifiable {
         let start = m.sessions.first?.startedAt
         send("PreInvocation", ["lotse_agent": "antigravity"])
         check(start != nil && m.sessions.first?.startedAt == start, "jeder Modellaufruf beginnt einen neuen Durchgang")
+        return out + questionTest()
+    }
+
+    /// Frage von Claude aus der Insel beantworten: Antwort, falsche Option, Ablauf, „Später“, App vorn, Mehrfachfrage. Ohne Hook-Skript; die Antworten landen in einem Wegwerf-Ordner.
+    private static func questionTest() -> [String] {
+        var out: [String] = []
+        func check(_ ok: Bool, _ what: String) { if !ok { out.append("Frage: \(what)") } }
+        func spin(_ s: TimeInterval) { RunLoop.main.run(until: Date().addingTimeInterval(s)) }
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("lotse-fragen-\(UUID().uuidString)")
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let one: [[String: Any]] = [["question": "Welche?", "options": [["label": "A", "description": "erste"], ["label": "B"]]]]
+        var m = IslandModel(persist: false), source = ClaudeSource(model: m), front = "com.apple.finder", opened = 0
+        func fresh() {
+            m = IslandModel(persist: false); source = ClaudeSource(model: m); front = "com.apple.finder"; opened = 0
+            source.answerDir = dir; source.front = { front }; source.connect(); m.openSession = { _ in opened += 1 }
+        }
+        func send(_ event: String, _ questions: [[String: Any]] = one, early: Bool = false, answers: Bool = false) {
+            var input: [String: Any] = ["questions": questions]
+            if answers { input["answers"] = ["Welche?": "A"] }
+            source.inject(["hook_event_name": event, "session_id": "f", "cwd": "/tmp/probe", "lotse_bundle": "com.apple.Terminal", "tool_name": "AskUserQuestion",
+                           "tool_input": input].merging(early ? ["lotse_question": true] : [:]) { $1 }, file: early ? "ask-f" : "ask-p")
+        }
+        func file(_ name: String = "ask-f") -> String? { try? String(contentsOf: dir.appendingPathComponent(name), encoding: .utf8) }
+        func wipe() { for n in (try? FileManager.default.contentsOfDirectory(atPath: dir.path)) ?? [] { try? FileManager.default.removeItem(at: dir.appendingPathComponent(n)) } }
+
+        // Antwort; der asynchrone PreToolUse kommt danach und ändert nichts.
+        fresh(); send("PreToolUse", early: true); send("PreToolUse")
+        check(m.asks.count == 1 && m.asks[0].live && m.asks[0].questions[0].hints == ["erste", ""] && m.sessions.first?.status == .waiting && m.mode == .peek, "erscheint nicht beantwortbar")
+        m.pickOption(m.asks[0], "C")
+        check(m.asks.count == 1 && file() == nil, "nimmt eine Antwort an, die keine Option ist")
+        m.pickOption(m.asks[0], "B")
+        check(file() == "answer:B" && m.asks.isEmpty && m.sessions.first?.status == .working, "Klick auf eine Option kommt nicht an")
+        wipe()
+        // Ablauf: Karte bleibt, ohne Knöpfe je Option; PermissionRequest ändert nur sie; Antwort in Claude räumt ab.
+        fresh(); send("PreToolUse", early: true); source.injectFree("ask-f")
+        check(m.asks.count == 1 && !m.asks[0].live, "nach dem Ablauf verschwindet die Karte oder bleibt anklickbar")
+        let shown = m.peekNotice?.id
+        send("PermissionRequest"); spin(0.5)
+        check(m.asks.count == 1 && m.asks[0].id == "ask-f" && m.peekNotice?.id == shown && m.mode == .peek, "PermissionRequest meldet dieselbe Frage doppelt")
+        m.pickOption(m.asks[0], "A")
+        check(file() == nil && m.asks.count == 1, "Klick nach dem Ablauf schreibt noch eine Antwort")
+        send("PostToolUse", answers: true)
+        check(m.asks.isEmpty && m.sessions.first?.status == .working, "in Claude beantwortete Frage bleibt stehen")
+        // „Später“: zu, Frage bleibt, auch wenn Claude sie inzwischen selbst stellt.
+        fresh(); send("PreToolUse", early: true); m.askLater(m.asks[0]); spin(0.5)
+        check(m.mode == .compact && m.asks.first?.live == true && file("ask-f.later") != nil && TopRow.status(for: m).short == "Frage", "„Später“ klappt nicht zu oder verliert die Frage")
+        source.injectFree("ask-f"); send("PermissionRequest"); spin(0.5)
+        check(m.mode == .compact && m.asks.count == 1 && TopRow.status(for: m).short == "Frage", "nach „Später“ klappt die Insel wieder auf")
+        m.hoverDelay = 0.05; m.setHover(true); spin(0.2)
+        check(m.mode == .expanded && m.tab == .home && m.visibleAsk != nil, "Zeiger auf die kleine Insel zeigt die Frage nicht")
+        m.askLater(m.asks[0]); spin(0.5)
+        check(m.mode == .compact && m.asks.count == 1, "„Später“ in der großen Insel klappt nicht zu")
+        send("UserPromptSubmit")
+        check(m.asks.isEmpty, "abgebrochene Frage überlebt den nächsten Auftrag")
+        wipe()
+        // App vorn: sofort frei, die Meldung kommt wie bisher von PermissionRequest. Kommt sie später nach vorn, ebenso.
+        fresh(); front = "com.apple.terminal"; send("PreToolUse", early: true)
+        check(m.asks.isEmpty && file() == "pass", "App vorn: Hook wartet trotzdem")
+        send("PermissionRequest")
+        check(m.asks.count == 1 && !m.asks[0].live && !m.asks[0].early, "App vorn: Frage erscheint nicht wie bisher")
+        wipe()
+        fresh(); send("PreToolUse", early: true); source.releaseFront()
+        check(m.asks.first?.live == true && file() == nil, "fremde App vorn gibt die Frage frei")
+        front = "com.apple.Terminal"; source.releaseFront()
+        check(m.asks.first?.live == false && file() == "pass", "App kommt nach vorn: Hook wartet weiter")
+        wipe()
+        // „In Claude beantworten“ gibt frei, öffnet die Session und klappt nicht noch einmal auf.
+        fresh(); send("PreToolUse", early: true); m.askInApp(m.asks[0])
+        let freed = file() == "pass"
+        send("PermissionRequest"); spin(0.5)
+        check(opened == 1 && freed && m.mode == .compact && m.asks.first?.live == false, "„In Claude beantworten“ gibt nicht frei oder klappt wieder auf")
+        wipe()
+        // Abbruch (Esc) räumt ab. Eine Freigabe derselben Session lässt die wartende Frage stehen.
+        fresh(); send("PreToolUse", early: true)
+        source.inject(["hook_event_name": "PermissionRequest", "session_id": "f", "tool_name": "Bash", "tool_input": ["command": "ls"]], file: "ask-b")
+        check(m.asks.map(\.id) == ["ask-b", "ask-f"], "Freigabe verdrängt die wartende Frage")
+        if let b = m.asks.first { m.answer?(b, "allow") }
+        check(file("ask-b") == "allow" && m.asks.map(\.id) == ["ask-f"] && m.sessions.first?.status == .waiting, "nach der Freigabe fehlt die Frage")
+        source.injectEnd("ask-f")
+        check(m.asks.isEmpty, "abgebrochene Frage bleibt stehen")
+        wipe()
+        // Mehrere Fragen oder Mehrfachauswahl: wie bisher.
+        for q in [one + one, [one[0].merging(["multiSelect": true]) { $1 }]] {
+            fresh(); send("PreToolUse", q, early: true)
+            check(m.asks.isEmpty && file() == "pass", "mehrere Antworten: Hook wartet trotzdem")
+            send("PermissionRequest", q)
+            check(m.asks.count == 1 && !m.asks[0].live, "mehrere Antworten erscheinen nicht wie bisher")
+            wipe()
+        }
         return out
     }
 

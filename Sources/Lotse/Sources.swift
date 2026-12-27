@@ -224,8 +224,16 @@ final class ClaudeSource {
     static weak var shared: ClaudeSource?
     func inject(_ j: [String: Any], file: String) { handle(j, file: file) }
     func injectEnd(_ id: String) { endAsk(id) }
+    func injectFree(_ id: String) { freeAsk(id) }
+
+    /// Welche App gerade vorn ist, und wohin die Antworten gehen: Der Selbsttest setzt beides ein, damit er nichts Echtes liest oder schreibt.
+    var front: () -> String? = { NSWorkspace.shared.frontmostApplication?.bundleIdentifier }
+    var answerDir = ClaudeSource.answers
+    private var frontWatch: NSObjectProtocol?
 
     init(model: IslandModel) { self.model = model; Self.shared = self }
+
+    func connect() { model.answer = { [weak self] ask, reply in self?.answer(ask, reply) } }
 
     func start() {
         let fm = FileManager.default
@@ -240,9 +248,14 @@ final class ClaudeSource {
             for f in (try? fm.contentsOfDirectory(at: dir, includingPropertiesForKeys: nil)) ?? [] { try? fm.removeItem(at: f) }
         }
 
-        model.answer = { [weak self] ask, reply in self?.answer(ask, reply) }
+        connect()
         model.openSession = { [weak self] s in self?.open(s) }
         model.openSessionRoute = { [weak self] s in self?.open(s) ?? .none }
+
+        // Kommt die App der Session nach vorn, stellt Claude die Frage dort.
+        frontWatch = NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didActivateApplicationNotification, object: nil, queue: .main) { [weak self] _ in
+            self?.releaseFront()
+        }
 
         let fd = Darwin.open(Self.events.path, O_EVTONLY)
         if fd >= 0 {
@@ -266,7 +279,7 @@ final class ClaudeSource {
         let fm = FileManager.default
         let all: [URL] = (try? fm.contentsOfDirectory(at: Self.events, includingPropertiesForKeys: nil)) ?? []
         var dated: [(url: URL, date: Date)] = []
-        for u in all where u.pathExtension == "json" || u.pathExtension == "end" {
+        for u in all where ["json", "end", "free"].contains(u.pathExtension) {
             let d = (try? fm.attributesOfItem(atPath: u.path))?[.modificationDate] as? Date
             dated.append((u, d ?? Date()))
         }
@@ -276,6 +289,7 @@ final class ClaudeSource {
             defer { try? fm.removeItem(at: f) }
             let stem = f.deletingPathExtension().lastPathComponent
             if f.pathExtension == "end" { endAsk(stem); continue }
+            if f.pathExtension == "free" { freeAsk(stem); continue }
             guard let data = try? Data(contentsOf: f),
                   let j = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { continue }
             handle(j, file: stem)
@@ -369,11 +383,22 @@ final class ClaudeSource {
                 else if let m = j["model"] as? String { pendingModels[sid] = Self.pretty(model: m) }
             }
         case "UserPromptSubmit":
+            // Ein neuer Auftrag: Die alte Frage wurde in Claude abgebrochen (Esc meldet das nicht).
+            model.asks.removeAll { $0.sessionID == sid && $0.early }
             if resumed.remove(sid) != nil { background[sid] = nil }
             update(.working, message: "", front: true, refresh: true) { s in
                 s.detail = ""; s.summary = ""; s.doneAt = nil; s.tookSeconds = nil; s.startedAt = Date()
                 if let m = self.pendingModels[sid], s.model.isEmpty { s.model = m }
             }
+        case "PreToolUse" where j["lotse_question"] as? Bool == true:
+            // Claude will gleich fragen und wartet auf den Hook. Ist seine App vorn, erscheint die Frage dort (dann meldet sie PermissionRequest).
+            var ask = PermissionAsk(id: file, sessionID: sid, project: project, tool: tool, detail: ToolText.argument(tool, input), agent: agent)
+            ask.questions = Self.questions(input)
+            guard ask.questions.count == 1, !ask.questions[0].multi, !ask.questions[0].options.isEmpty else { reply(ask, "pass"); break }
+            ask.early = true; ask.live = true
+            update(.waiting, message: "hat eine Frage", front: true, refresh: true)
+            if isFront(sid) { reply(ask, "pass"); break }
+            show(ask)
         case "PreToolUse":
             // Der Durchgang läuft wieder: Was vorher im Hintergrund lief, hat sich gemeldet.
             if resumed.remove(sid) != nil { background[sid] = nil }
@@ -406,23 +431,15 @@ final class ClaudeSource {
             ask.risk = Risk.assess(tool: tool, input: input, cwd: cwd, detail: ask.detail)
             if tool == "AskUserQuestion" {
                 ask.risk = ""
-                ask.questions = ((input["questions"] as? [[String: Any]]) ?? []).compactMap { q in
-                    guard let text = q["question"] as? String, !text.isEmpty else { return nil }
-                    let options = ((q["options"] as? [[String: Any]]) ?? []).compactMap { $0["label"] as? String }
-                    return PermissionAsk.Question(header: q["header"] as? String ?? "", text: text, options: options,
-                                                  multi: q["multiSelect"] as? Bool ?? false)
-                }
+                ask.questions = Self.questions(input)
             }
-            let isQuestion = ask.isQuestion
-            model.asks.removeAll { $0.sessionID == sid }
-            update(.waiting, message: isQuestion ? "hat eine Frage" : "wartet auf dein OK", front: true, refresh: true)
-            let name = model.sessions.first { $0.id == sid }?.project ?? project
-            var named = ask; named.project = name
-            model.asks.insert(named, at: 0)
-            model.post(Notice(kind: .claude, appID: agent.bundle, appName: "\(agent.name) · \(name)",
-                              title: isQuestion ? agent.asks : agent.waits,
-                              body: isQuestion ? ask.questions[0].text
-                                  : (!ask.summary.isEmpty ? ask.summary : (ask.detail.isEmpty ? Self.readable(tool) : ask.detail)), sessionID: sid, agent: agent))
+            // Dieselbe Frage steht schon in der Insel: Der Hook hat sie freigegeben, jetzt stellt Claude sie selbst. Kein zweites Aufklappen.
+            if let known = model.asks.first(where: { $0.sessionID == sid && $0.early && $0.detail == ask.detail && tool == $0.tool }) {
+                update(.waiting, message: "hat eine Frage", front: true, refresh: true)
+                freeAsk(known.id); break
+            }
+            update(.waiting, message: ask.isQuestion ? "hat eine Frage" : "wartet auf dein OK", front: true, refresh: true)
+            show(ask)
         case "Notification":
             // Nur echte Rückfragen melden – nicht „idle", Login-Hinweise u. Ä.
             let type = j["notification_type"] as? String
@@ -489,29 +506,94 @@ final class ClaudeSource {
         if event == "UserPromptSubmit" { turnStart[sid] = Date() }
     }
 
+    private static func questions(_ input: [String: Any]) -> [PermissionAsk.Question] {
+        ((input["questions"] as? [[String: Any]]) ?? []).compactMap { q in
+            guard let text = q["question"] as? String, !text.isEmpty else { return nil }
+            let options = ((q["options"] as? [[String: Any]]) ?? []).filter { $0["label"] is String }
+            return PermissionAsk.Question(header: q["header"] as? String ?? "", text: text, options: options.compactMap { $0["label"] as? String },
+                                          multi: q["multiSelect"] as? Bool ?? false, hints: options.map { $0["description"] as? String ?? "" })
+        }
+    }
+
+    /// Rückfrage in die Insel stellen und aufklappen. Eine frühe Frage derselben Session bleibt daneben stehen, sonst wartete ihr Hook unsichtbar weiter.
+    private func show(_ ask: PermissionAsk) {
+        var ask = ask
+        ask.project = model.sessions.first { $0.id == ask.sessionID }?.project ?? ask.project
+        model.asks.removeAll { $0.sessionID == ask.sessionID && !$0.early }
+        model.asks.insert(ask, at: 0)
+        let agent = ask.agent
+        model.post(Notice(kind: .claude, appID: agent.bundle, appName: "\(agent.name) · \(ask.project)",
+                          title: ask.isQuestion ? agent.asks : agent.waits,
+                          body: ask.isQuestion ? ask.questions[0].text
+                              : (!ask.summary.isEmpty ? ask.summary : (ask.detail.isEmpty ? Self.readable(ask.tool) : ask.detail)), sessionID: ask.sessionID, agent: agent))
+    }
+
     private var turnStart: [String: Date] = [:]
     private var pendingModels: [String: String] = [:]
 
     // MARK: Freigaben
 
+    private func reply(_ ask: PermissionAsk, _ text: String) {
+        try? text.write(to: answerDir.appendingPathComponent(ask.id), atomically: true, encoding: .utf8)
+    }
+
+    /// Ist die App, in der die Session läuft, gerade vorn? Ohne Angabe gilt die Claude-App, dorthin führt auch „In Claude beantworten“.
+    private func isFront(_ sid: String) -> Bool {
+        guard let s = model.sessions.first(where: { $0.id == sid }), let app = front() else { return false }
+        return app.lowercased() == (s.bundle.isEmpty ? Apps.claude : s.bundle).lowercased()
+    }
+
+    /// Alle wartenden Fragen freigeben, deren App jetzt vorn ist.
+    func releaseFront() {
+        for a in model.asks where a.live && isFront(a.sessionID) {
+            log("Frage freigegeben, App ist vorn")
+            reply(a, "pass")
+            settle(a.id)
+        }
+    }
+
+    /// Ab jetzt geht die Antwort nur noch in Claude: Die Karte zeigt die Fassung ohne Knöpfe je Option.
+    private func settle(_ id: String) {
+        guard let i = model.asks.firstIndex(where: { $0.id == id }), model.asks[i].live else { return }
+        withAnimation(Motion.content) { model.asks[i].live = false; model.asks[i].date = Date() }
+    }
+
+    /// Der Hook hat die Frage ohne Antwort freigegeben (Zeit um oder „pass“), Claude stellt sie jetzt selbst.
+    private func freeAsk(_ id: String) {
+        settle(id)
+        try? FileManager.default.removeItem(at: answerDir.appendingPathComponent(id))      // ein Klick im letzten Moment, den niemand mehr liest
+    }
+
     private func answer(_ ask: PermissionAsk, _ reply: String) {
-        log("Freigabe \(reply) für \(ask.tool)")
-        // Bei einer Frage wartet kein Hook auf eine Antwort – sie wird in Claude beantwortet.
-        if !ask.isQuestion {
-            try? reply.write(to: Self.answers.appendingPathComponent(ask.id), atomically: true, encoding: .utf8)
+        let picked = reply.hasPrefix("answer:") ? String(reply.dropFirst(7)) : nil
+        log("\(ask.isQuestion ? "Frage" : "Freigabe") \(picked != nil ? "beantwortet" : reply) für \(ask.tool)")
+        if reply == "later" {
+            try? Data().write(to: answerDir.appendingPathComponent(ask.id + ".later"))
+            if let i = model.asks.firstIndex(where: { $0.id == ask.id }) { model.asks[i].date = Date() }
+            return
+        }
+        // Eine Frage, die Claude schon selbst stellt, hat keinen wartenden Hook – sie wird dort beantwortet.
+        if !ask.isQuestion || ask.live { self.reply(ask, reply) }
+        if ask.early, reply == "pass" {
+            // Bleibt leise in der kleinen Insel, bis sie in Claude beantwortet ist.
+            settle(ask.id)
+            if let i = model.asks.firstIndex(where: { $0.id == ask.id }) { model.asks[i].later = true }
+            if model.peekNotice?.sessionID == ask.sessionID { model.dismissPeek() }
+            return
         }
         model.asks.removeAll { $0.id == ask.id }
+        let open = model.asks.first { $0.sessionID == ask.sessionID }      // daneben wartet noch eine Frage dieser Session
         if let i = model.sessions.firstIndex(where: { $0.id == ask.sessionID }) {
-            model.sessions[i].status = reply == "pass" ? .waiting : .working
-            model.sessions[i].message = reply == "pass" ? "wartet auf dich" : ""
+            model.sessions[i].status = reply == "pass" || open != nil ? .waiting : .working
+            model.sessions[i].message = open != nil ? "hat eine Frage" : reply == "pass" ? "wartet auf dich" : ""
         }
         if model.peekNotice?.sessionID == ask.sessionID { model.dismissPeek() }
         // Kurz bestätigen, was gerade entschieden wurde.
         if reply != "pass" {
             let first = ask.detail.components(separatedBy: "\n").first ?? ""
-            let what = !ask.summary.isEmpty ? ask.summary : (first.isEmpty ? Self.readable(ask.tool) : first)
+            let what = picked ?? (!ask.summary.isEmpty ? ask.summary : (first.isEmpty ? Self.readable(ask.tool) : first))
             model.post(Notice(kind: .info, appID: ask.agent.bundle, appName: ask.project,
-                              title: reply == "allow" ? "Erlaubt" : "Abgelehnt", body: what, brief: true))
+                              title: picked != nil ? "Beantwortet" : reply == "allow" ? "Erlaubt" : "Abgelehnt", body: what, brief: true))
         }
     }
 
@@ -697,7 +779,8 @@ final class ClaudeSource {
         model.sessions.removeAll {
             now.timeIntervalSince($0.updated) > ($0.status == .done ? 15 * 60 : 45 * 60)
         }
-        model.asks.removeAll { now.timeIntervalSince($0.date) > 90 }
+        // Eine Frage bleibt länger: solange ihr Hook wartet (höchstens 10 Minuten nach „Später“), danach eine Stunde, bis sie in Claude beantwortet ist.
+        model.asks.removeAll { now.timeIntervalSince($0.date) > ($0.live ? 11 * 60 : $0.early ? 60 * 60 : 90) }
     }
 }
 

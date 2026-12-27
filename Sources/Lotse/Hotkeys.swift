@@ -44,10 +44,12 @@ final class Hotkeys {
         // Y/N nur belegen, solange wirklich eine Freigabe wartet – sonst bleiben die Tasten frei für andere Apps.
         // 0 = nichts wartet, 1 = unauffällige Freigabe, 2 = riskanter Befehl (dann kein ⌃⌥Y).
         // Y und N bleiben belegt, solange irgendeine Freigabe wartet. Beantwortet wird aber nur die sichtbare.
-        watch = model.$asks.map { !$0.isEmpty }.removeDuplicates().sink { [weak self] waiting in
+        // Eine Frage lehnt niemand ab (kein N), und mit „Später“ zurückgestellt gibt sie auch Y wieder frei: Sie kann lange stehen bleiben.
+        watch = model.$asks.map { a in [a.contains { !$0.later }, a.contains { !$0.isQuestion }] }.removeDuplicates().sink { [weak self] waiting in
             guard let self else { return }
-            if waiting {
-                self.register(1, kVK_ANSI_Y); self.register(2, kVK_ANSI_N)
+            if waiting[0] {
+                self.register(1, kVK_ANSI_Y)
+                if waiting[1] { self.register(2, kVK_ANSI_N) } else { self.unregister(2) }
                 self.seenTimer?.invalidate()
                 self.seenTimer = Timer.scheduledTimer(withTimeInterval: 0.2, repeats: true) { [weak self] _ in self?.track() }
             } else {
@@ -85,7 +87,7 @@ final class Hotkeys {
         guard let ask = model.visibleAsk else { model.resurfaceAsk(); return }
         // Fragen lassen sich nicht per Kürzel beantworten – ⌃⌥Y springt stattdessen zur Session.
         if ask.isQuestion {
-            if reply == "allow" { jump() }
+            if reply == "allow" { if ask.early { model.askInApp(ask) } else { jump() } }
             return
         }
         // Eine Freigabe muss knapp eine Sekunde zu sehen gewesen sein (schützt vor Wechsel im letzten Moment und Doppeltipper).

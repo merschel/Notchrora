@@ -158,6 +158,10 @@ final class Driver {
             case "clear": act.clearNotices()
             case "undo": act.restoreNotices()
             case "peek-later": act.dismissPeek()
+            case "option-1", "ask-later":
+                // Nur an der erfundenen Frage. „In Claude beantworten“ öffnet eine App und bleibt außen vor.
+                guard let a = model.asks.first(where: { $0.sessionID.hasPrefix(Self.testSession) && $0.isQuestion }) else { return fail("keine Testfrage") }
+                if arg == "ask-later" { model.askLater(a) } else { model.pickOption(a, a.questions[0].options[0]) }
             case "to-claude": model.prepareForClaude([temp()])
             case "to-claude-cancel": model.cancelForClaude()
             default: return fail("unbekannter Knopf \(arg)")
@@ -244,6 +248,7 @@ final class Driver {
             "key": "\(controller.panel.isKeyWindow)",
             "needsKey": "\((controller.panel.contentView as? IslandStage)?.host.needsPanelToBecomeKey ?? false)",
             "systemNeedsKey": "\((controller.panel.contentView as? IslandStage)?.host.systemNeedsKey ?? false)",
+            "live": "\(m.asks.contains { $0.live && $0.sessionID.hasPrefix(Self.testSession) })",
             "asks": "\(m.asks.filter { $0.sessionID.hasPrefix(Self.testSession) }.count)",
         ]
     }
@@ -317,6 +322,10 @@ final class Driver {
         switch kind {
         case "ask": hookAsk += 1; j["hook_event_name"] = "PermissionRequest"; j["tool_name"] = "Bash"; j["tool_input"] = bash
         case "question": hookAsk += 1; j["hook_event_name"] = "PermissionRequest"; j["tool_name"] = "AskUserQuestion"; j["tool_input"] = question
+        // Dieselbe Frage auf dem neuen Weg: Der Hook wartet (hier wartet keiner), `free` gibt sie frei.
+        case "question-early": hookAsk += 1; j["hook_event_name"] = "PreToolUse"; j["lotse_question"] = true; j["tool_name"] = "AskUserQuestion"; j["tool_input"] = question
+            j["lotse_bundle"] = "local.lotse.probe"      // eine App, die nie vorn ist
+        case "free": src.injectFree("e2e-ask-\(hookAsk)"); return "Hook gibt die Frage frei"
         case "posttool": j["hook_event_name"] = "PostToolUse"; j["tool_name"] = "Bash"; j["tool_input"] = bash
         case "posttool-question": j["hook_event_name"] = "PostToolUse"; j["tool_name"] = "AskUserQuestion"; j["tool_input"] = question
         case "notification": j["hook_event_name"] = "Notification"; j["notification_type"] = "permission_prompt"; j["message"] = "Testmeldung"

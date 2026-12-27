@@ -113,7 +113,7 @@ import SwiftUI
                 check("zwei Sessions, \(project)", notch: notch) { m in one(.working)(m); m.sessions.append(ClaudeSession(id: "zwei", project: "Video", status: .working, message: "", updated: Date())) }
             }
             check("Musik", notch: notch) { $0.sessions = []; $0.track = Track(title: "Weightless", artist: "Marconi Union", isPlaying: true) }
-            for mode in ["peek", "peek-system", "peek-cal", "peek-cal-long", "ask", "ask-risk", "ask-long", "question", "done", "done-plain", "done-app", "mail", "brief", "leave"] {
+            for mode in ["peek", "peek-system", "peek-cal", "peek-cal-long", "ask", "ask-risk", "ask-long", "question", "question-one", "question-one-long", "question-released", "question-later", "done", "done-plain", "done-app", "mail", "brief", "leave"] {
                 check("Hinweis \(mode)", demo: mode, notch: notch)
             }
         }
@@ -368,7 +368,8 @@ import SwiftUI
     /// (Hinweise mit Maskottchen sind bewusst links eingerückt und schmaler als die Fläche).
     static let probeModes: [(mode: String, sides: Set<String>)] = [
         ("peek", ["oben", "unten"]), ("peek-system", ["oben", "unten", "links"]), ("peek-cal", ["oben", "unten", "links", "rechts", "Ecke unten rechts"]),
-        ("ask", ["oben", "unten", "rechts"]), ("question", ["oben", "unten", "rechts"]), ("card", ["oben", "unten", "links", "Ecke unten links"]),
+        ("ask", ["oben", "unten", "rechts"]), ("question", ["oben", "unten", "rechts"]),
+        ("question-one", ["oben", "unten"]), ("question-one-long", ["oben", "unten"]), ("question-released", ["oben", "unten", "rechts"]), ("home-question", ["oben", "unten", "links", "rechts"]), ("card", ["oben", "unten", "links", "Ecke unten links"]),
         ("mail", ["oben", "unten", "links", "Ecke unten links"]), ("done", ["oben", "unten"]),
         ("away", ["oben", "unten", "links", "rechts", "Ecke unten rechts"]), ("leave", ["oben", "unten", "links", "rechts", "Ecke unten rechts"]),
         ("setup", ["oben", "unten", "links", "rechts", "Ecke unten rechts"]), ("setup-one", ["oben", "unten", "links", "rechts", "Ecke unten rechts"]),

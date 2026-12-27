@@ -61,7 +61,9 @@ Wenn ein Knopf eine Funktion des Modells aufruft, ruft der Treiber genau diese F
 | Mitteilungen „Leeren“ / „Rückgängig“ | `clearNotices` / `restoreNotices` | S12, E19 |
 | Mitteilung ↗ / ✓ / „weitere zeigen“ | `open` / entfernen / aufklappen | – ↗ öffnet eine App; ✓ und „weitere“ sind reine Ansicht |
 | Freigabe „Erlauben“ / „Ablehnen“ / „In Claude ansehen“ | `answer` | G – keine echte Freigabe beantworten |
-| Frage „In Claude beantworten“ | `openSession` | G |
+| Frage, Klick auf eine Option | `pickOption` | S (Frage), E23b |
+| Frage „Später“ | `askLater` | S (Frage), E23c |
+| Frage „In Claude beantworten“ | `askInApp` | S (Frage), öffnet in echt eine App |
 
 ## Kurz-Hinweise (Peek)
 

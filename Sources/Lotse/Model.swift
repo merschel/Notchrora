@@ -195,6 +195,12 @@ struct PermissionAsk: Identifiable {
     var questions: [Question] = []
     var agent = Agent.claude
     var isQuestion: Bool { !questions.isEmpty }
+    /// Die Frage kam, bevor Claude sie selbst stellt: Sie bleibt in der Insel, bis sie beantwortet ist.
+    var early = false
+    /// Der Hook wartet noch auf einen Klick. Danach (Zeit um, App vorn) geht die Antwort nur noch in Claude.
+    var live = false
+    /// „Später“ gedrückt: kein Aufklappen mehr, die Frage bleibt in der kleinen Insel.
+    var later = false
 
     struct Question: Identifiable {
         let id = UUID()
@@ -202,6 +208,8 @@ struct PermissionAsk: Identifiable {
         var text: String
         var options: [String]
         var multi: Bool
+        /// Erklärung je Option (gleiche Reihenfolge), erscheint als Tooltip.
+        var hints: [String] = []
     }
     var date = Date()
 }
@@ -827,6 +835,30 @@ final class IslandModel: ObservableObject {
     /// Dateien für eine neue Claude-Session vormerken (Ablage → „An Claude“, ✦ an einer Datei).
     func prepareForClaude(_ urls: [URL]) { withAnimation(Motion.content) { claudeFiles = urls } }
     func cancelForClaude() { withAnimation(Motion.content) { claudeFiles = [] } }
+
+    /// Klick auf eine Option: Die Antwort geht an den wartenden Hook, Claude macht damit weiter.
+    func pickOption(_ ask: PermissionAsk, _ option: String) {
+        guard let now = asks.first(where: { $0.id == ask.id }), now.live, now.questions.first?.options.contains(option) == true else { return }
+        answer?(now, "answer:" + option)
+    }
+    /// „Später“ an einer Frage: Die Insel klappt zu, Ring und „Frage“ bleiben in der kleinen Insel.
+    func askLater(_ ask: PermissionAsk) {
+        guard let i = asks.firstIndex(where: { $0.id == ask.id }) else { return }
+        if asks[i].live, !asks[i].later { answer?(asks[i], "later") }
+        asks[i].later = true
+        closeAsk()
+    }
+    /// „In Claude beantworten“: Der Hook gibt die Frage frei, die Session kommt nach vorn.
+    func askInApp(_ ask: PermissionAsk) {
+        answer?(ask, "pass")
+        if let s = sessions.first(where: { $0.id == ask.sessionID }) { openSession?(s) }
+    }
+    private func closeAsk() {
+        if mode == .peek { dismissPeek() } else if mode == .expanded {
+            hoverWork?.cancel()
+            withAnimation(Motion.size(Self.spring)) { mode = .compact }
+        }
+    }
 
     /// Wie lange die vom Dock geöffnete Woche auf die Maus wartet.
     var dockWeekTimeout: TimeInterval = 6
