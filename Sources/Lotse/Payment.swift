@@ -340,9 +340,9 @@ struct PaymentView: View {
         }
     }
 
-    /// „PRIVAT · FÄLLIG 15.01.2027 · NOCH 3“
+    /// „PRIVAT · BIS 15.01.2027 · NOCH 3“. Nicht „FÄLLIG“: Die Punkte auf dem Ä ragen 3 pt in den oberen Rand (`LayoutCheck.probeTest`).
     static func kicker(_ p: Payment, count: Int) -> String {
-        [p.sphere.isEmpty ? "Zahlung" : p.sphere, p.due.map { "fällig " + Payment.shortDay.string(from: $0) }, count > 1 ? "noch \(count)" : nil]
+        [p.sphere.isEmpty ? "Zahlung" : p.sphere, p.due.map { "bis " + Payment.shortDay.string(from: $0) }, count > 1 ? "noch \(count)" : nil]
             .compactMap { $0 }.joined(separator: " · ").uppercased()
     }
 }
