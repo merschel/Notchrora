@@ -574,15 +574,17 @@ final class IslandModel: ObservableObject {
     private var loaded = false
 
     /// Wie im Referenzfilm: zügig, aber ohne Nachfedern.
-    static let spring = Animation.spring(response: 0.42, dampingFraction: 0.95)
+    static let spring = Animation.spring(response: openSpring.response, dampingFraction: openSpring.damping)
     /// Dieselben Federn für den Fensterserver (`IslandStage`).
-    static let openCurve = IslandStage.Curve.spring(response: 0.42, damping: 0.95), closeCurve = IslandStage.Curve.spring(response: 0.3, damping: 1)
+    static let openCurve = IslandStage.Curve.spring(response: openSpring.response, damping: openSpring.damping)
+    static let closeCurve = IslandStage.Curve.spring(response: shutSpring.response, damping: shutSpring.damping)
+    private static let openSpring = (response: 0.42, damping: 0.95), shutSpring = (response: 0.3, damping: 1.0)
     /// Führt das Auf- und Zuklappen; ohne sie (Probebilder) bewegt SwiftUI die Größe selbst.
     weak var stage: IslandStage?
     /// Die Form wandert gerade in `IslandStage`: Der Aufbau steht schon in Endgröße, die Fläche malt so lange nicht SwiftUI.
     @Published var morphing = false
     /// Zuklappen außerhalb des Hovers (Hinweise, Tastenkürzel …): kürzere Feder ohne Nachschwingen.
-    static let closeSpring = Animation.spring(response: 0.3, dampingFraction: 1.0)
+    static let closeSpring = Animation.spring(response: shutSpring.response, dampingFraction: shutSpring.damping)
 
     // Auf- und Zuklappen per Maus – gemeinsam für Insel und Musik-Lippe, damit beide sich gleich anfühlen (wie das Dock):
     /// Verweilen bis zum Aufklappen (Vorgabe; die Insel nimmt den Regler `hoverDelay`).

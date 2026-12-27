@@ -66,7 +66,10 @@ final class IslandStage: NSView {
     required init?(coder: NSCoder) { fatalError() }
     override var isFlipped: Bool { true }
     /// Fläche und Kante sind nur Bild: Klicks gehen an den Inhalt oder ans Fenster darunter.
-    override func hitTest(_ point: NSPoint) -> NSView? { clip.hitTest(superview.map { convert(point, from: $0) } ?? point) }
+    override func hitTest(_ point: NSPoint) -> NSView? {
+        let hit = clip.hitTest(superview.map { convert(point, from: $0) } ?? point)
+        return hit === clip ? nil : hit
+    }
 
     /// Modell anschließen (auch das der Testbühne).
     func show(_ model: IslandModel) {
@@ -77,8 +80,10 @@ final class IslandStage: NSView {
 
     /// Kann die Bewegung hier laufen? Sonst führt sie SwiftUI wie bisher (Probebilder, andere Glasarten, „Bewegung reduzieren“).
     private func able(_ m: IslandModel) -> Bool {
-        guard #available(macOS 26.0, *) else { return false }
-        return m.glass == .liquid && !Motion.reduced && LightRing.live && window != nil && !LayoutProbe.active && last != nil
+        guard #available(macOS 26.0, *), !UserDefaults.standard.bool(forKey: "inselSwiftUI") else { return false }
+        // Niedriger als die Ohren hat die Form andere Stücke, Core Animation zöge die Punkte dann quer durch die Fläche.
+        guard let last, last.size.height > 2 * NotchShape.earWidth else { return false }
+        return m.glass == .liquid && !Motion.reduced && LightRing.live && window != nil && !LayoutProbe.active
     }
 
     /// Letzter gemeldeter Stand in Ruhe oder das Ziel der laufenden Bewegung.
@@ -181,6 +186,15 @@ final class IslandStage: NSView {
         var out: [String] = []
         func check(_ ok: Bool, _ what: String) { if !ok { out.append("Bewegung der Insel: \(what)") } }
         func wait(_ s: Double) { RunLoop.main.run(until: Date().addingTimeInterval(s)) }
+        // Core Animation kann nur zwischen Pfaden aus denselben Stücken wandern.
+        func parts(_ w: CGFloat, _ h: CGFloat, _ r: CGFloat) -> [Int32] {
+            var n: [Int32] = []
+            NotchShape(bottomRadius: r).path(in: CGRect(x: 0, y: 0, width: w, height: h)).cgPath.applyWithBlock { n.append($0.pointee.type.rawValue) }
+            return n
+        }
+        for (w, h, r) in [(80, 26, 11), (425, 39, 11), (344, 66, 33), (560, 172, 29), (774, 512, 33)] as [(CGFloat, CGFloat, CGFloat)] {
+            check(parts(w, h, r) == parts(120, 34, 11), "Form \(w) × \(h) hat andere Stücke")
+        }
         let live = LightRing.live
         LightRing.live = true
         defer { LightRing.live = live }
@@ -197,6 +211,7 @@ final class IslandStage: NSView {
         }
         resting("vor dem ersten Öffnen")
         func go(_ to: IslandMode) { withAnimation(Motion.size(IslandModel.spring)) { m.mode = to } }
+        check(stage.hitTest(CGPoint(x: 5, y: 5)) == nil, "Klick neben der Insel trifft sie")
         go(.expanded)
         check(m.morphing && stage.clip.layer?.mask != nil && !stage.under.isHidden, "Öffnen läuft nicht im Fensterserver")
         wait(0.1)
