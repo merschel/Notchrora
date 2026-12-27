@@ -872,6 +872,8 @@ struct TopRow: View {
     }
 
     private var status: Status { Self.status(for: model) }
+    /// So weit darf der Lichthof des Punkts (`Dot`: 6 pt, mal 2,6) über den linken Flügel hinausragen.
+    private static let glow: CGFloat = 6
 
     static func status(for model: IslandModel) -> Status {
         if model.mode == .peek, let n = model.peekNotice, !n.small {
@@ -956,8 +958,10 @@ struct TopRow: View {
                 if model.hasNotch {
                     // Am Notch: zwei gleich breite Flügel, dazwischen die Aussparung. Was nicht in einen Flügel
                     // passt, wird gekürzt – hinter der Aussparung könnte es niemand lesen.
+                    // Links 6 pt weiter offen: Der Lichthof des Punkts ragt über dessen Rahmen hinaus und wäre sonst gerade abgeschnitten.
                     HStack(spacing: 8) { if model.mode == .expanded { tabs } else { lead } }
-                        .frame(maxWidth: .infinity, alignment: .leading).clipped()
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.leading, Self.glow).clipped().padding(.leading, -Self.glow)
                     Color.clear.frame(width: max(0, model.notchWidth + 12 - 16))      // 6 Punkte Luft je Seite, abzüglich der Abstände
                     HStack(spacing: 8) {
                         if model.mode == .compact, case .recording = model.recState { trail }      // der Mitschnitt bleibt immer sichtbar

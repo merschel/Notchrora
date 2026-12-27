@@ -173,7 +173,9 @@ final class IslandController {
             return
         }
         let h = min(Self.size.height, s.frame.height)      // nie höher als der Bildschirm
-        panel.setFrame(NSRect(x: (s.frame.midX + notchShift - Self.size.width / 2).rounded(), y: s.frame.maxY - h,
+        // Auf ganze Pixel, nicht auf ganze Punkte: Am MacBook liegt die Mitte der Aussparung auf einem halben Punkt.
+        let px = s.backingScaleFactor
+        panel.setFrame(NSRect(x: ((s.frame.midX + notchShift - Self.size.width / 2) * px).rounded() / px, y: s.frame.maxY - h,
                               width: Self.size.width, height: h), display: true)
         panel.orderFrontRegardless()
     }

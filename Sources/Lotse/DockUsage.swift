@@ -147,7 +147,7 @@ struct UsagePlan: Equatable {
     func columns(height: CGFloat) -> [CGFloat] {
         let fit = UsageFit(height: height, narrow: false)
         return slots.map { s in
-            let text = max(Theme.textWidth(s.name, 12, 500), Theme.textWidth(s.left, TypeScale.small, mono: true),
+            let text = max(Theme.textWidth(s.name, TypeScale.small, 500), Theme.textWidth(s.left, TypeScale.small, mono: true),
                            fit.reset ? s.reset.map { Theme.textWidth($0, TypeScale.caption) } ?? 0 : 0)
             return fit.ring + UsageFit.text + (text * 2).rounded() / 2
         }
@@ -288,7 +288,7 @@ struct DockUsageView: View {
 
     private func details(_ s: UsagePlan.Slot, reset: Bool) -> some View {
         VStack(alignment: .leading, spacing: reset ? 0 : -0.5) {
-            Text(s.name).font(Theme.font(12, .medium)).foregroundStyle(DockInk.primary).fixedSize()
+            Text(s.name).font(Theme.font(TypeScale.small, .medium)).foregroundStyle(DockInk.primary).fixedSize()
             Text(s.left).font(Theme.font(TypeScale.small)).monospacedDigit().foregroundStyle(DockInk.second)
             if reset, let r = s.reset {
                 // Alt und Neu liegen beim Wechsel übereinander, die Zeile behält ihre Höhe.

@@ -115,7 +115,8 @@ struct DockEventView: View {
                             let l = DockEvent.line(e, now: model.now)
                             // Schmal reicht bei Einträgen über Tage das Ende („bis 3. Jan.“).
                             Text(narrow ? DockEvent.narrowLine(e, l.text) : l.text).font(Theme.font(TypeScale.small)).monospacedDigit()
-                                .foregroundStyle(l.urgent ? Theme.accent : DockInk.second)
+                                // Gleich so weit: kräftiger statt farbig, die Akzentfarbe ist auf dem Glas nicht lesbar (3,7 : 1, vor Hellem 1,6 : 1).
+                                .fontWeight(l.urgent ? .semibold : .regular).foregroundStyle(l.urgent ? DockInk.primary : DockInk.second)
                         }
                         .lineLimit(1)
                     } else {
