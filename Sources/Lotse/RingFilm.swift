@@ -187,7 +187,7 @@ import SwiftUI
                 }
                 let pace = Double(ProcessInfo.processInfo.environment["LOTSE_FILM_PACE"] ?? "") ?? 1.5
                 for (k, s) in steps.dropFirst().enumerated() { DispatchQueue.main.asyncAfter(deadline: .now() + pace * Double(k)) { [weak self] in self?.set(s) } }
-                // `LOTSE_FILM_ACTS=hint-later,solve`: Knöpfe der Freigabe-Hinweise, der erste nach 1,5 s, dann im selben Abstand (`LOTSE_FILM_PACE`).
+                // `LOTSE_FILM_ACTS=hint-later,solve,question-free`: Knöpfe der Freigabe-Hinweise, Claude stellt die Frage selbst; der erste nach 1,5 s, dann im selben Abstand (`LOTSE_FILM_PACE`).
                 for (k, a) in (env["LOTSE_FILM_ACTS"] ?? "").split(separator: ",").map(String.init).enumerated() {
                     DispatchQueue.main.asyncAfter(deadline: .now() + pace * Double(k + 1)) { [weak self] in self?.act(a) }
                 }
@@ -283,6 +283,7 @@ import SwiftUI
         case "hint-later": if let g = model.hint { model.hintLater(g) }
         case "solve": if let g = model.mode == .peek ? model.cardGaps.first : model.hint { model.gapSolved(g) }
         case "date": model.toggleWeek()
+        case "question-free": if !model.asks.isEmpty { withAnimation(Motion.content) { model.asks[0].live = false } }      // wie `ClaudeSource.freeAsk`
         default: print("unbekannter Schritt \(what)")
         }
     }

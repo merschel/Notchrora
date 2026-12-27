@@ -1686,7 +1686,7 @@ struct AskScene: View {
                 }
                 .modifier(SlideIn(step: 0, active: staged))
                 if ask.live, let q = ask.questions.first {
-                    choices(q).transition(.opacity)
+                    choices(q).transition(Motion.swap)      // gibt Lotse die Frage frei, ist das Alte weg, bevor das Neue kommt
                 } else if ask.isQuestion {
                     VStack(alignment: .leading, spacing: 8) {
                         questions.modifier(SlideIn(step: 1, active: staged))
@@ -1698,7 +1698,7 @@ struct AskScene: View {
                         }
                         .modifier(SlideIn(step: 3, active: staged))
                     }
-                    .transition(.opacity)
+                    .transition(Motion.swap)
                 }
                 if !ask.isQuestion, !ask.summary.isEmpty {
                     Text(ask.summary).font(Theme.font(TypeScale.body)).foregroundStyle(Theme.text)
