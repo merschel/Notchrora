@@ -73,9 +73,12 @@ tmp=$(mktemp -d); mkdir -p "$tmp/bin" "$tmp/Library/Application Support/Lotse/ev
 base="$tmp/Library/Application Support/Lotse"
 sleep 60 & lotse=$!
 trap 'kill $lotse 2>/dev/null; rm -rf "$tmp"' EXIT
+# shellcheck disable=SC2016  # $1 gehört ins erzeugte Skript
 printf '#!/bin/sh\n[ "$1" = -xo ] && echo %s\nexit 0\n' "$lotse" > "$tmp/bin/pgrep"; chmod +x "$tmp/bin/pgrep"
 sed -n '/static let ask = """/,/^    """/p' "$here/../Sources/Lotse/HookScripts.swift" | sed '1d;$d;s/limit=45;/limit=1;/;s/limit=600;/limit=3;/;s/cap=650;/cap=4;/' > "$tmp/ask.sh"
 frage='{"hook_event_name":"PreToolUse","session_id":"s","tool_name":"AskUserQuestion","tool_input":{"questions":[{"question":"Welche?","multiSelect":false,"options":[{"label":"Rot"},{"label":"Blau"}]}]}}'
+# ende: wie der Hook die Frage beendet hat, end (beantwortet), free (an Claude abgegeben) oder leer
+ende() { for e in end free; do for f in "$base"/events/*."$e"; do [ -e "$f" ] && { echo "$e"; return; }; done; done; }
 # ask <name> <eingabe> <inhalt der antwort|-> <später?> <jq-bedingung für die ausgabe> <erwartete endung|->
 ask() {
     rm -f "$base"/events/* "$base"/answers/*
@@ -83,11 +86,11 @@ ask() {
     n=0; while [ $n -lt 40 ] && kill -0 $p 2>/dev/null; do set -- "$1" "$2" "$3" "$4" "$5" "$6" "$base"/events/*.json; [ -f "$7" ] && break; sleep 0.05; n=$((n+1)); done
     id=$(basename "$7" .json)
     [ "$4" = ja ] && { : > "$base/answers/$id.later"; sleep 1.6; }
-    [ "$4" = zeiger ] && { : > "$base/answers/$id.hold"; sleep 2.4; kill -0 $p 2>/dev/null && [ -z "$(ls "$base/events" | grep free)" ] || { echo "✗ $1: gibt unter dem Zeiger frei"; bad=1; }; rm -f "$base/answers/$id.hold"; }
+    [ "$4" = zeiger ] && { : > "$base/answers/$id.hold"; sleep 2.4; kill -0 $p 2>/dev/null && [ "$(ende)" != free ] || { echo "✗ $1: gibt unter dem Zeiger frei"; bad=1; }; rm -f "$base/answers/$id.hold"; }
     [ "$4" = bleibt ] && : > "$base/answers/$id.hold"
     [ "$3" = - ] || printf '%s' "$3" > "$base/answers/$id"
     wait $p
-    end=$(ls "$base/events" | sed -n 's/.*\.end$/end/p;s/.*\.free$/free/p' | head -1)
+    end=$(ende)
     out=$(cat "$tmp/out")
     if printf '%s' "${out:-null}" | jq -e "$5" >/dev/null && [ "${end:--}" = "$6" ]; then echo "✓ $1"; else echo "✗ $1: ${out:-ohne Ausgabe}, Ende ${end:--}"; bad=1; fi
 }
@@ -95,7 +98,7 @@ ask "Frage: Antwort" "$frage" "answer:Blau" nein '.hookSpecificOutput | .permiss
 ask "Frage: ungültige Antwort" "$frage" "answer:Gelb" nein '. == null' free
 ask "Frage: freigegeben" "$frage" "pass" nein '. == null' free
 ask "Frage: Zeit abgelaufen" "$frage" - nein '. == null' free
-ask "Frage: Antwort nach „Später“" "$frage" "answer:Rot" ja '.hookSpecificOutput.updatedInput.answers == {"Welche?": "Rot"}' end
+ask 'Frage: Antwort nach „Später“' "$frage" "answer:Rot" ja '.hookSpecificOutput.updatedInput.answers == {"Welche?": "Rot"}' end
 ask "Frage: Zeiger auf der Karte hält, danach frei" "$frage" - zeiger '. == null' free
 ask "Frage: Antwort nach dem Ablauf unter dem Zeiger" "$frage" "answer:Blau" zeiger '.hookSpecificOutput.updatedInput.answers == {"Welche?": "Blau"}' end
 ask "Frage: Zeiger bleibt liegen, Obergrenze greift" "$frage" - bleibt '. == null' free
