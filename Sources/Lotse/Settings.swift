@@ -405,7 +405,7 @@ private struct HelpPane: View {
     private static let keys: [(String, String)] = [
         ("⌃⌥I", "Insel öffnen und offen halten"), ("Esc", "Insel wieder schließen"),
         ("⌃⌥J", "Zur Claude-Session springen, die dich braucht"),
-        ("⌃⌥Y", "Sichtbare Claude-Freigabe erlauben (nicht bei riskanten Befehlen)"),
+        ("⌃⌥Y", "Sichtbare Claude-Freigabe erlauben (nicht, wenn sie riskant oder nicht ganz zu sehen ist)"),
         ("⌃⌥N", "Sichtbare Claude-Freigabe ablehnen"),
     ]
     private static let tricks: [(String, String)] = [

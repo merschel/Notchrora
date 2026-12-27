@@ -297,7 +297,11 @@ import SwiftUI
     private static func ok(_ v: Int) -> Bool { v >= Int(Raster.edge) && v <= Int(Raster.edge) + 1 }
 
     /// Messwerte einer Ansicht in pt (häufigster Wert je Seite, Ecken diagonal).
-    struct Values { var left: Int?, right: Int?, bottom: Int?, cornerL: Double?, cornerR: Double?, width: Int, height: Int }
+    struct Values {
+        var left: Int?, right: Int?, bottom: Int?, cornerL: Double?, cornerR: Double?
+        // Kept apart from the optionals: Swift 6.4 fails to initialize non-optionals declared in the same `var` list.
+        var width: Int, height: Int
+    }
 
     /// Für `--layout-report`: misst alle Insel-Ansichten und gibt die Werte aus, ohne zu bewerten.
     static func report(_ modes: [String]) {

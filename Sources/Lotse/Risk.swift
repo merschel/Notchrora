@@ -40,11 +40,41 @@ enum Risk {
     private static let longText = 2000
     private static let hiding = #"[\x00-\x08\x0B-\x1F\x7F\u200B\u2060\uFEFF\u202A-\u202E\u2066-\u2069]"#
 
+    private static let editTools = ["Edit", "Write", "MultiEdit", "NotebookEdit"]
+    private static let agentTools = ["Task", "Agent"]
+
+    // Reasons that mean "the island does not show everything". The advice next to them points to the AI itself (`isConcealed`).
+    private static let partlyShown = "lässt sich hier nicht vollständig anzeigen"
+    private static let editConcealed = "zeigt hier nur den Pfad, nicht die Änderung"
+    private static let agentConcealed = "zeigt hier nur die Kurzbeschreibung, nicht den Auftrag"
+    static func isConcealed(_ reason: String) -> Bool { [partlyShown, editConcealed, agentConcealed].contains(reason) }
+
+    /// Parameters that are either visible in the island or cannot change what gets approved. Anything else counts as concealed,
+    /// so parameters added by future versions warn by default. Tools not listed here show all their parameters (`ToolText`).
+    private static let knownKeys: [String: Set<String>] = [
+        "Bash": ["command", "description", "timeout", "run_in_background", "dangerouslyDisableSandbox"],
+        "Read": ["file_path", "offset", "limit", "pages"],
+        "Grep": ["pattern", "output_mode", "head_limit", "offset", "multiline", "type", "glob", "context", "-i", "-n", "-o", "-A", "-B", "-C"],
+        "Glob": ["pattern"],
+        "WebFetch": ["url"],
+        "WebSearch": ["query"],
+    ]
+
+    private static func concealsParameters(_ tool: String, _ input: [String: Any]) -> Bool {
+        guard let known = knownKeys[tool] else { return false }
+        return !known.isSuperset(of: input.keys)
+    }
+
     static func assess(tool: String, input: [String: Any], cwd: String, detail: String) -> String {
         // Was nicht ganz zu sehen ist, geht nie blind per Kürzel: leere Anzeige, verschwiegene Angaben, Steuerzeichen, die Text verstecken oder umdrehen.
-        if detail.isEmpty || input["more"] as? Bool == true { return "lässt sich hier nicht vollständig anzeigen" }
+        if detail.isEmpty || input["more"] as? Bool == true { return partlyShown }
         if detail.range(of: hiding, options: .regularExpression) != nil { return "enthält unsichtbare Zeichen" }
-        let reason = rule(tool: tool, input: input, cwd: cwd, detail: detail)
+        var reason = rule(tool: tool, input: input, cwd: cwd, detail: detail)
+        // Leaving the sandbox is named even if the command itself is already risky. Anything but an explicit `false` counts.
+        if tool == "Bash", let off = input["dangerouslyDisableSandbox"], off as? Bool != false {
+            reason = "läuft ohne Sandbox" + (reason.isEmpty ? "" : " und \(reason)")
+        }
+        if reason.isEmpty, concealsParameters(tool, input) { return partlyShown }
         return reason.isEmpty && detail.count > longText ? "ist sehr lang, bitte erst ganz lesen" : reason
     }
 
@@ -57,7 +87,8 @@ enum Risk {
             }
             return ""
         }
-        if ["Edit", "Write", "MultiEdit", "NotebookEdit"].contains(tool) {
+        if agentTools.contains(tool) { return agentConcealed }
+        if editTools.contains(tool) {
             if input["deletes"] as? Bool == true { return "löscht Dateien" }
             let home = NSHomeDirectory(), project = (cwd as NSString).standardizingPath
             let sensitive = ["/.claude/", "/.ssh/", "/Library/LaunchAgents/", "/.config/", "/.aws/", "/.gnupg/", "/.git/",
@@ -71,7 +102,8 @@ enum Risk {
                 if dotInHome || sensitive.contains(where: { path.range(of: $0, options: .caseInsensitive) != nil }) { return "ändert eine Einstellungsdatei" }
             }
             if !cwd.isEmpty, !paths.allSatisfy({ $0.hasPrefix(project + "/") }) { return "ändert eine Datei außerhalb des Projekts" }
-            return ""
+            // The hook drops file contents on purpose, so nobody can judge the change from here.
+            return editConcealed
         }
         return ""
     }
@@ -96,11 +128,12 @@ enum Risk {
         func edit(_ files: String, deletes: Bool = false) -> String {
             assess(tool: "Edit", input: ["file_path": files, "deletes": deletes], cwd: "/Users/x/p", detail: files)
         }
-        if !edit("/Users/x/p/a.swift\n/Users/x/p/b.swift").isEmpty { out.append("FALSCH ERKANNT: zwei Dateien im Projekt") }
-        if edit("/Users/x/p/a.swift\n/Users/x/q/b.swift").isEmpty { out.append("NICHT ERKANNT: zweite Datei außerhalb des Projekts") }
-        if edit("/Users/x/p/../q/b.swift").isEmpty { out.append("NICHT ERKANNT: Pfad mit ..") }
-        if edit("/Users/x/p/a.swift", deletes: true).isEmpty { out.append("NICHT ERKANNT: Patch löscht eine Datei") }
-        for path in ["/Users/x/p/.codex/hooks.json", "/Users/x/p/.Claude/settings.json", "/Users/x/p/.git/hooks/pre-commit"] where edit(path).isEmpty {
+        // Every edit warns now, so the specific cases must be told apart from the general "change not shown".
+        if edit("/Users/x/p/a.swift\n/Users/x/p/b.swift") != editConcealed { out.append("FALSCH ERKANNT: zwei Dateien im Projekt") }
+        if edit("/Users/x/p/a.swift\n/Users/x/q/b.swift") != "ändert eine Datei außerhalb des Projekts" { out.append("NICHT ERKANNT: zweite Datei außerhalb des Projekts") }
+        if edit("/Users/x/p/../q/b.swift") != "ändert eine Datei außerhalb des Projekts" { out.append("NICHT ERKANNT: Pfad mit ..") }
+        if edit("/Users/x/p/a.swift", deletes: true) != "löscht Dateien" { out.append("NICHT ERKANNT: Patch löscht eine Datei") }
+        for path in ["/Users/x/p/.codex/hooks.json", "/Users/x/p/.Claude/settings.json", "/Users/x/p/.git/hooks/pre-commit"] where edit(path) != "ändert eine Einstellungsdatei" {
             out.append("NICHT ERKANNT: \(path)")
         }
         func shown(_ detail: String, _ input: [String: Any] = [:]) -> String { assess(tool: "Bash", input: input, cwd: "/Users/x/p", detail: detail) }
@@ -108,6 +141,24 @@ enum Risk {
         if shown("").isEmpty { out.append("NICHT ERKANNT: Befehl ohne Text") }
         if shown("make", ["more": true]).isEmpty { out.append("NICHT ERKANNT: verschwiegene Angaben") }
         if shown("ls \u{202E}fdsa").isEmpty { out.append("NICHT ERKANNT: umgedrehter Text") }
+        // Whatever Claude passes along but the island does not show has to be announced and must block the shortcut.
+        func full(_ tool: String, _ input: [String: Any]) -> String {
+            assess(tool: tool, input: input, cwd: "/Users/x/p", detail: ToolText.argument(tool, input))
+        }
+        for tool in ["Edit", "Write", "MultiEdit"] where !isConcealed(full(tool, ["file_path": "/Users/x/p/package.json"])) { out.append("NICHT ERKANNT: \(tool) ohne Inhalt") }
+        if !isConcealed(full("NotebookEdit", ["notebook_path": "/Users/x/p/a.ipynb"])) { out.append("NICHT ERKANNT: NotebookEdit ohne Inhalt") }
+        for tool in agentTools where !isConcealed(full(tool, ["description": "Suche"])) { out.append("NICHT ERKANNT: \(tool) ohne Auftrag") }
+        let unboxed = full("Bash", ["command": "make", "dangerouslyDisableSandbox": true])
+        if unboxed != "läuft ohne Sandbox" { out.append("NICHT ERKANNT: Befehl ohne Sandbox (\(unboxed))") }
+        let both = full("Bash", ["command": "rm -rf build", "dangerouslyDisableSandbox": true])
+        if both != "läuft ohne Sandbox und löscht Dateien" { out.append("NICHT ERKANNT: riskanter Befehl ohne Sandbox (\(both))") }
+        let concealed: [(String, [String: Any])] = [("Bash", ["command": "make", "allowed_domains": ["x.io"]]), ("Grep", ["pattern": "a", "path": "/etc"]),
+                                                    ("Glob", ["pattern": "*", "path": "/etc"]), ("WebFetch", ["url": "https://x.io", "prompt": "a"])]
+        for (tool, input) in concealed where !isConcealed(full(tool, input)) { out.append("NICHT ERKANNT: verschwiegene Angabe bei \(tool)") }
+        let open: [(String, [String: Any])] = [("Bash", ["command": "make", "description": "Baut", "timeout": 5, "run_in_background": true, "dangerouslyDisableSandbox": false]),
+                                               ("Read", ["file_path": "/Users/x/p/a", "offset": 1, "limit": 5]), ("Grep", ["pattern": "a", "-n": true]),
+                                               ("WebSearch", ["query": "a"])]
+        for (tool, input) in open where !full(tool, input).isEmpty { out.append("FALSCH ERKANNT: \(tool) (\(full(tool, input)))") }
         for c in harmless where !bash(c).isEmpty { out.append("FALSCH ERKANNT (\(bash(c))): \(c)") }
         // Externe Werkzeuge: Was lang ist, steht ganz da und lässt sich nicht mit dem Kürzel durchwinken.
         let long = ["query": String(repeating: "a", count: 5000) + "ENDE"]

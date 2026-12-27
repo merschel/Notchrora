@@ -1711,7 +1711,7 @@ struct AskScene: View {
                 if risky {
                     HStack(spacing: 8) {
                         Image(systemName: "exclamationmark.triangle.fill").font(.system(size: 11))
-                        Text("Vorsicht: \(ask.tool == "Bash" ? "Dieser Befehl" : "Diese Aktion") \(ask.risk). Bitte erst lesen.")
+                        Text("Vorsicht: \(ask.tool == "Bash" ? "Dieser Befehl" : "Diese Aktion") \(ask.risk). \(Risk.isConcealed(ask.risk) ? "Bitte erst in \(ask.agent.name) ansehen." : "Bitte erst lesen.")")
                             .font(Theme.font(TypeScale.small)).fixedSize(horizontal: false, vertical: true)
                     }
                     .foregroundStyle(Theme.warn)
