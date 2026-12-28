@@ -332,7 +332,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             RingLayerView.compare(dir); WaveLayerView.compare(dir); exit(0)
         }
         if args.contains("--selftest") {
-            let problems = IslandFlow.selfTest() + Risk.selfTest() + WindowSnap.selfTest() + ClaudeHooks.selfTest() + Agent.selfTest() + Leave.selfTest() + DockSpot.selfTest() + LipSpot.selfTest() + LipContrast.selfTest() + ResumePlan.selfTest() + UsageText.selfTest() + DockShelfLayout.selfTest() + DockEvent.selfTest() + SpotifyConnect.selfTest() + Sonos.selfTest() + RoomVolume.selfTest() + KnobTrack.selfTest() + LayoutCheck.selfTest() + IslandStage.selfTest() + DockCheck.selfTest() + RingLayerView.selfTest() + HookScripts.selfTest() + LogFile.selfTest() + Guard.selfTest() + SetupGap.selfTest() + Payment.selfTest()
+            let problems = IslandFlow.selfTest() + Risk.selfTest() + WindowSnap.selfTest() + ClaudeHooks.selfTest() + Agent.selfTest() + Leave.selfTest() + DockSpot.selfTest() + LipSpot.selfTest() + LipContrast.selfTest() + ResumePlan.selfTest() + UsageText.selfTest() + DockShelfLayout.selfTest() + DockEvent.selfTest() + SpotifyConnect.selfTest() + NowPlayingSource.selfTest() + Sonos.selfTest() + RoomVolume.selfTest() + KnobTrack.selfTest() + LayoutCheck.selfTest() + IslandStage.selfTest() + DockCheck.selfTest() + RingLayerView.selfTest() + HookScripts.selfTest() + LogFile.selfTest() + Guard.selfTest() + SetupGap.selfTest() + Payment.selfTest()
             print(problems.isEmpty ? "Selbsttest: Insel-Abläufe, Risiko-Regeln, Einrast-Zonen, Hooks aller Coding-KIs, Losgehen und Dock-Musik in Ordnung" : problems.joined(separator: "\n"))
             exit(problems.isEmpty ? 0 : 1)
         }
@@ -748,6 +748,7 @@ enum Demo {
            let p = Palette(rawValue: CommandLine.arguments[i + 1]) { Theme.palette = p }
         m.hasNotch = notch; m.notchWidth = notch ? 185 : 0; m.topInset = notch ? 32 : 28
         m.slimIsland = ProcessInfo.processInfo.environment["LOTSE_SLIM"] != nil
+        m.musicFrom = ProcessInfo.processInfo.environment["LOTSE_MUSIC"] == "system" ? .system : .spotify
         // LOTSE_TOP=30: Höhe der Kopfzeile wie die Menüleiste des echten Bildschirms.
         if let t = ProcessInfo.processInfo.environment["LOTSE_TOP"].flatMap({ Double($0) }) { m.topInset = CGFloat(t) }
         func ev(_ id: String, _ title: String, _ from: Double, _ mins: Double, join: Bool = false) -> CalEvent {

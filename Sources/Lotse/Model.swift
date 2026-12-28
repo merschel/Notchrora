@@ -233,6 +233,8 @@ struct Track {
     var position: Double? = nil
     var duration: Double? = nil
     var positionAt = Date()
+    /// Bundle id of the playing app; only set by `NowPlayingSource`.
+    var app: String? = nil
 }
 
 final class IslandModel: ObservableObject {
@@ -527,6 +529,10 @@ final class IslandModel: ObservableObject {
     var awayLater: (() -> Void)?
     /// „Losgehen": die Karte zum nächsten Aufbruch, die Erlaubnis-Karte und die Termine, deren 5-Minuten-Erinnerung entfällt.
     @Published var leave: LeaveCard?
+    /// Source of title and music keys (Settings → Dock), see `NowPlaying.swift`.
+    @Published var musicFrom = MusicFrom(rawValue: UserDefaults.standard.string(forKey: "musicFrom") ?? "") ?? .spotify {
+        didSet { if loaded { UserDefaults.standard.set(musicFrom.rawValue, forKey: "musicFrom") } }
+    }
     /// Musik-Lippe am rechten Bildschirmrand (Einstellungen → Dock).
     @Published var dockMusicOn: Bool = UserDefaults.standard.object(forKey: "dockMusicOn") as? Bool ?? true {
         didSet { if loaded { UserDefaults.standard.set(dockMusicOn, forKey: "dockMusicOn") } }

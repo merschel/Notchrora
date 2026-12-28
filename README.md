@@ -16,7 +16,7 @@ Lotse sitzt oben in der Mitte des Bildschirms, am Notch des MacBooks oder als Pi
 - **Andere Coding-KIs:** Codex, GitHub Copilot in VS Code, Grok Build (früher Cursor) und Antigravity erscheinen auf Wunsch genauso. Was dabei geht, steht [weiter unten](#andere-coding-kis).
 - **Kalender:** nächster Termin, Wochenübersicht, Erinnerungen, „Beitreten“ für Zoom, Teams und Meet. Auf Wunsch sagt Lotse, wann du losgehen musst.
 - **Mitteilungen:** spiegelt, was andere Apps melden (Mail, Slack, Chrome und andere). Ein Filter legt fest, was die Insel aufklappen darf.
-- **Musik:** steuert Spotify von einer schmalen Lippe am rechten Bildschirmrand, auf Wunsch auch auf anderen Geräten im Haus.
+- **Musik:** steuert Spotify von einer schmalen Lippe am rechten Bildschirmrand, auf Wunsch auch auf anderen Geräten im Haus. Oder das, was sonst gerade läuft, zum Beispiel YouTube Music im Browser (Einstellungen → Dock → „Musik kommt von“).
 - **Neben dem Dock:** Nutzungsstände, nächster Termin und eine Ablage für Dateien.
 - **Zahlungen:** legt Claude eine geprüfte Rechnung bereit, zeigt die Insel den GiroCode zum Scannen mit der Banking-App. Lotse zahlt nichts und schickt nichts weg.
 - **Arbeitsplatz:** Fokus-Timer, Verlauf der Zwischenablage, Mitschnitt von Calls (nur Ton) mit Transkript auf dem Gerät.

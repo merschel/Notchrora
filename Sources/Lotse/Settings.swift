@@ -155,6 +155,13 @@ private struct GeneralPane: View {
                 Toggle("Musik-Lippe am rechten Bildschirmrand", isOn: $model.dockMusicOn)
                 Text("In der Mitte des rechten Bildschirmrands sitzt eine schmale Lippe mit ▶ – blau, wenn Musik läuft. Fahr mit der Maus darauf, dann kommt die Musik heraus. Oben bleibt nur das Cover.")
                     .font(.caption).foregroundStyle(.secondary)
+                Picker("Musik kommt von", selection: $model.musicFrom) {
+                    ForEach(MusicFrom.allCases, id: \.self) { Text($0.title).tag($0) }
+                }
+                Text(model.musicFrom == .spotify
+                     ? "Zeigt und steuert Spotify. Für YouTube Music „\(MusicFrom.system.title)“ wählen."
+                     : "Zeigt und steuert, was auf diesem Mac gerade läuft, zum Beispiel YouTube Music im Browser. Auch Videos erscheinen hier. Statt des Covers siehst du das Symbol der App.")
+                    .font(.caption).foregroundStyle(.secondary)
                 Toggle("Nächster Termin neben dem Dock", isOn: $model.dockEventOn)
                 Text("Zeigt den nächsten Termin links neben dem Dock, mit Knopf zum Beitreten oder Losgehen. Oben in der Insel steht er dann nicht noch einmal.")
                     .font(.caption).foregroundStyle(.secondary)
@@ -162,7 +169,7 @@ private struct GeneralPane: View {
                 Text("Zeigt geparkte Dateien links neben dem Dock, außen neben dem Termin. Erscheint nur, wenn etwas in der Ablage liegt oder du eine Datei ziehst.")
                     .font(.caption).foregroundStyle(.secondary)
             }
-            SpotifySection(model: model)
+            if model.musicFrom == .spotify { SpotifySection(model: model) }
             Section("Losgehen") {
                 Toggle("Rechtzeitig zum Aufbruch erinnern", isOn: $model.leaveOn)
                 Text(model.locationDenied

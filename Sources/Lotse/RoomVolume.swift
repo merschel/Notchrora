@@ -283,7 +283,7 @@ final class RoomVolumeSource {
 }
 
 extension IslandModel {
-    var volumeTarget: VolumeTarget { .pick(sonosActive: sonosActive, rooms: sonosRooms, devices: spotifyRemote.map { [$0] } ?? spotifyDevices) }
+    var volumeTarget: VolumeTarget { musicFrom == .system ? .mac : .pick(sonosActive: sonosActive, rooms: sonosRooms, devices: spotifyRemote.map { [$0] } ?? spotifyDevices) }
 
     /// Name über dem Regler.
     var volumeName: String {

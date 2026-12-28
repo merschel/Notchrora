@@ -1,4 +1,5 @@
 import AppKit
+import Combine
 import SwiftUI
 import EventKit
 import SQLite3
@@ -1093,14 +1094,25 @@ final class NotificationSource {
 final class MusicSource {
     private let model: IslandModel
     private let queue = DispatchQueue(label: "lotse.music")
+    private let system: NowPlayingSource
+    private var watch: AnyCancellable?
+    /// Everything about Spotify and Sonos rests while the music comes from other apps.
+    private var spotify: Bool { model.musicFrom == .spotify }
 
-    init(model: IslandModel) { self.model = model }
+    init(model: IslandModel) { self.model = model; system = NowPlayingSource(model: model) }
+
+    private func use(_ from: MusicFrom) {
+        model.track = nil; model.musicHint = nil; model.musicStarting = false
+        model.sonosActive = nil; model.spotifyRemote = nil
+        log("Musik: Quelle \(from.rawValue)")
+        if from == .system { system.start() } else { system.stop(); refresh() }
+    }
 
     func start() {
         DistributedNotificationCenter.default().addObserver(
             forName: Notification.Name("com.spotify.client.PlaybackStateChanged"), object: nil, queue: .main
         ) { [weak self] n in
-            guard let self, let info = n.userInfo else { return }
+            guard let self, self.spotify, let info = n.userInfo else { return }
             if self.model.sonosActive != nil {
                 // Spielt ein Sonos-Raum, zeigt das Widget ihn. Startet die Musik auf dem Mac wieder, gehört alles dem Mac.
                 guard info["Player State"] as? String == "Playing" else { return }
@@ -1127,10 +1139,11 @@ final class MusicSource {
             forName: NSWorkspace.didTerminateApplicationNotification, object: nil, queue: .main
         ) { [weak self] n in
             let app = n.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication
-            if app?.bundleIdentifier == Apps.spotify, self?.model.spotifyRemote == nil { self?.model.track = nil }
+            if app?.bundleIdentifier == Apps.spotify, self?.spotify == true, self?.model.spotifyRemote == nil { self?.model.track = nil }
         }
         model.musicAction = { [weak self] cmd in
             guard let self else { return }
+            if !self.spotify { self.system.command(cmd); return }
             if let id = self.model.sonosActive, let room = self.model.sonosRooms.first(where: { $0.id == id }) {
                 // Die Taste hat schon umgeschaltet (`musicCommand`): gesendet wird, was vorher galt.
                 let playing = cmd == "playpause" ? !(self.model.track?.isPlaying ?? true) : (self.model.track?.isPlaying ?? false)
@@ -1175,7 +1188,8 @@ final class MusicSource {
         model.musicPoll = { [weak self] in self?.pollSpotify(force: true) }
         // Spielt ein Sonos-Raum, holt Lotse Titel und Zustand alle drei Sekunden von dort, sonst fragt es Spotify.
         Timer.scheduledTimer(withTimeInterval: 3, repeats: true) { [weak self] _ in self?.pollSonos() }
-        refresh()
+        // Delivered after the change, so `model.musicFrom` already holds the new value.
+        watch = model.$musicFrom.removeDuplicates().receive(on: DispatchQueue.main).sink { [weak self] in self?.use($0) }
     }
 
     private var lastAsk = Date.distantPast, lastCommand = Date.distantPast
@@ -1183,6 +1197,7 @@ final class MusicSource {
     private var sonosSeen: String?, sonosSince = Date.distantPast
 
     private func pollSonos() {
+        guard spotify else { return }
         if model.sonosActive != sonosSeen { sonosSeen = model.sonosActive; sonosSince = Date() }
         pollSpotify()
         guard let id = model.sonosActive, let room = model.sonosRooms.first(where: { $0.id == id }) else { return }
@@ -1204,7 +1219,7 @@ final class MusicSource {
     /// Spielt Spotify auf einem anderen Gerät, zeigt Lotse das und steuert es über Spotify – auch wenn die Musik
     /// nicht über Lotse dorthin kam. Spielende Sonos-Räume übernimmt Lotse nicht von selbst.
     private func pollSpotify(force: Bool = false) {
-        guard model.spotifyConnected, !asking else { return }
+        guard spotify, model.spotifyConnected, !asking else { return }
         let menu = model.dockMusicShown, remote = model.spotifyRemote != nil
         let every = Self.interval(remote: remote, playing: model.track?.isPlaying ?? false, menu: menu)
         guard force || Date().timeIntervalSince(lastAsk) >= every, Date().timeIntervalSince(lastCommand) > 1.5 else { return }
@@ -1215,6 +1230,7 @@ final class MusicSource {
             defer { self.asking = false }
             guard menu || SpotifyConnect.shared.silent else { return }
             let answer = await SpotifyConnect.shared.player()
+            guard self.spotify else { return }
             // Inzwischen eine Taste gedrückt: Die Antwort ist überholt.
             guard self.lastCommand < asked else { return }
             if self.model.sonosActive != nil {
@@ -1281,7 +1297,7 @@ final class MusicSource {
         end tell
         """
         run(script) { [weak self] out in
-            guard let self, let parts = out?.components(separatedBy: "\n"), parts.count >= 4 else { return }
+            guard let self, self.spotify, let parts = out?.components(separatedBy: "\n"), parts.count >= 4 else { return }
             if parts[2] == "stopped" { return }
             // Zahlen kommen je nach Sprache mit Komma.
             func num(_ i: Int) -> Double? { parts.count > i ? Double(parts[i].replacingOccurrences(of: ",", with: ".")) : nil }
