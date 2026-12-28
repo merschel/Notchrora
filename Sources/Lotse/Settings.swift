@@ -153,14 +153,14 @@ private struct GeneralPane: View {
                 Text("Zeigt rechts neben dem Dock, wie viel vom 5-Stunden- und vom Wochenlimit verbraucht ist und wann es wieder frei wird.")
                     .font(.caption).foregroundStyle(.secondary)
                 Toggle("Musik-Lippe am rechten Bildschirmrand", isOn: $model.dockMusicOn)
-                Text("In der Mitte des rechten Bildschirmrands sitzt eine schmale Lippe mit ▶ – blau, wenn Musik läuft. Fahr mit der Maus darauf, dann kommt die Musik heraus. Oben bleibt nur das Cover.")
+                Text("In der Mitte des rechten Bildschirmrands sitzt eine schmale Lippe mit ▶. Läuft Musik, ist sie farbig. Fahr mit der Maus darauf, dann kommt die Musik heraus.")
                     .font(.caption).foregroundStyle(.secondary)
                 Picker("Musik kommt von", selection: $model.musicFrom) {
                     ForEach(MusicFrom.allCases, id: \.self) { Text($0.title).tag($0) }
                 }
                 Text(model.musicFrom == .spotify
                      ? "Zeigt und steuert Spotify. Für YouTube Music „\(MusicFrom.system.title)“ wählen."
-                     : "Zeigt und steuert, was auf diesem Mac gerade läuft, zum Beispiel YouTube Music im Browser. Auch Videos erscheinen hier. Statt des Covers siehst du das Symbol der App.")
+                     : "Zeigt und steuert, was auf diesem Mac gerade läuft, zum Beispiel YouTube Music im Browser. Auch Videos erscheinen hier. Statt des Covers zeigt die Lippe das Symbol der App, in der Insel oben steht keins.")
                     .font(.caption).foregroundStyle(.secondary)
                 Toggle("Nächster Termin neben dem Dock", isOn: $model.dockEventOn)
                 Text("Zeigt den nächsten Termin links neben dem Dock, mit Knopf zum Beitreten oder Losgehen. Oben in der Insel steht er dann nicht noch einmal.")

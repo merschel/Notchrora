@@ -694,15 +694,25 @@ struct LipShape: InsettableShape {
     }
 }
 
-/// Das ▶ in der Lippe: gedämpft grau ohne Musik, blau, wenn Musik läuft.
+/// Colour of the closed lip while something plays: the accent colour over the glass. Not used in the open menu.
+fileprivate struct LipTone: View {
+    @ObservedObject var model: IslandModel
+    static let strength = 0.88
+    var body: some View {
+        Theme.accent.opacity(model.track?.isPlaying == true ? Self.strength : 0)
+            .animation(Motion.fade, value: model.track?.isPlaying == true)
+            .allowsHitTesting(false).accessibilityHidden(true)
+    }
+}
+
+/// Das ▶ in der Lippe: gedämpft grau ohne Musik, dunkel auf der farbigen Lippe, wenn Musik läuft.
 fileprivate struct LipGlyph: View {
     @ObservedObject var model: IslandModel
     var body: some View {
         let playing = model.track?.isPlaying == true
         Image(systemName: "play.fill")
             .font(.system(size: 5.5, weight: .bold))
-            .foregroundStyle(playing ? Theme.accent : DockInk.faint)
-            .shadow(color: playing ? Theme.accent.opacity(0.6) : .clear, radius: 1.5)
+            .foregroundStyle(playing ? Theme.onIce : DockInk.faint)
             .frame(width: LipSpot.depth, height: LipSpot.length)
             .accessibilityLabel(playing ? "Musik läuft" : "Musik")
     }
@@ -714,6 +724,7 @@ struct MusicLipView: View {
     var glyph = true
     var body: some View {
         LipGlyph(model: model).opacity(glyph ? 1 : 0).accessibilityHidden(!glyph).padding(.vertical, LipSpot.lipEar)
+            .background(LipTone(model: model))
             .modifier(LipSkin(radius: LipSpot.depth / 2, ear: LipSpot.lipEar))
             .frame(height: LipSpot.length + 2 * LipSpot.ear)
     }
@@ -757,7 +768,7 @@ final class LipMorphView: NSView {
 
     private(set) var open = false
     private let stage = NSView(), shape = CAShapeLayer(), rim = CAShapeLayer(), rimInner = CAShapeLayer(), edges = NSView()
-    private let glass: NSHostingView<Surface>, shade: NSHostingView<Shade>, card: LipHost<Content>, glyph: NSHostingView<AnyView>
+    private let glass: NSHostingView<Surface>, shade: NSHostingView<Shade>, tone: NSHostingView<LipTone>, card: LipHost<Content>, glyph: NSHostingView<AnyView>
     /// Die stehende Lippe. Mit `apart` gehört sie in ein eigenes Fenster: Ihr Glas nimmt den Ton seiner Umgebung im Fenster an und wäre
     /// im großen des Menüs heller.
     let lip: NSHostingView<MusicLipView>
@@ -769,6 +780,7 @@ final class LipMorphView: NSView {
         self.apart = apart
         glass = NSHostingView(rootView: Surface(model: model))
         shade = NSHostingView(rootView: Shade(model: model))
+        tone = NSHostingView(rootView: LipTone(model: model))
         card = LipHost(rootView: Content(model: model, mount: mount))
         lip = NSHostingView(rootView: MusicLipView(model: model, glyph: false))
         glyph = NSHostingView(rootView: Self.mark(model))
@@ -778,9 +790,9 @@ final class LipMorphView: NSView {
         addSubview(stage)
         lip.wantsLayer = true
         if !apart { stage.addSubview(lip) }
-        for v in [glass, shade, edges, glyph, card] as [NSView] { v.wantsLayer = true; stage.addSubview(v) }
-        glass.sizingOptions = []; shade.sizingOptions = []; card.sizingOptions = []; lip.sizingOptions = []; glyph.sizingOptions = []
-        glass.safeAreaRegions = []; shade.safeAreaRegions = []; card.safeAreaRegions = []; lip.safeAreaRegions = []; glyph.safeAreaRegions = []
+        for v in [glass, shade, tone, edges, glyph, card] as [NSView] { v.wantsLayer = true; stage.addSubview(v) }
+        glass.sizingOptions = []; shade.sizingOptions = []; tone.sizingOptions = []; card.sizingOptions = []; lip.sizingOptions = []; glyph.sizingOptions = []
+        glass.safeAreaRegions = []; shade.safeAreaRegions = []; tone.safeAreaRegions = []; card.safeAreaRegions = []; lip.safeAreaRegions = []; glyph.safeAreaRegions = []
         for (l, a) in [(rim, DockGlass.rim), (rimInner, DockGlass.rimInner)] {
             l.fillColor = nil; l.lineWidth = 1; l.strokeColor = CGColor(gray: 1, alpha: a); edges.layer?.addSublayer(l)
         }
@@ -793,7 +805,7 @@ final class LipMorphView: NSView {
 
     /// Anderes Modell zeigen (Testbühne).
     func show(_ m: IslandModel) {
-        glass.rootView = Surface(model: m); shade.rootView = Shade(model: m); card.rootView = Content(model: m, mount: mount); lip.rootView = MusicLipView(model: m, glyph: false); glyph.rootView = Self.mark(m)
+        glass.rootView = Surface(model: m); shade.rootView = Shade(model: m); tone.rootView = LipTone(model: m); card.rootView = Content(model: m, mount: mount); lip.rootView = MusicLipView(model: m, glyph: false); glyph.rootView = Self.mark(m)
         follow(m)
     }
 
@@ -811,7 +823,7 @@ final class LipMorphView: NSView {
         for l in [shape, rim, rimInner] { l.contentsScale = window?.backingScaleFactor ?? 2 }
     }
     private func frames() {
-        stage.frame = bounds; glass.frame = bounds; shade.frame = bounds; card.frame = bounds; edges.frame = bounds
+        stage.frame = bounds; glass.frame = bounds; shade.frame = bounds; tone.frame = bounds; card.frame = bounds; edges.frame = bounds
         let small = CGRect(x: bounds.maxX - LipSpot.depth, y: bounds.midY - LipSpot.length / 2 - LipSpot.ear, width: LipSpot.depth, height: LipSpot.length + 2 * LipSpot.ear)
         if !apart { lip.frame = small }
         glyph.frame = small.insetBy(dx: 0, dy: LipSpot.ear)
@@ -838,6 +850,7 @@ final class LipMorphView: NSView {
     private static let hush = CGFloat(0.004)
     /// Deckkräfte in Ruhe. Zu: nur die echte Lippe, offen: Glas in Endgröße mit eigener Kante; die wandernde Kante gibt es nur unterwegs.
     private func rest() {
+        tone.alphaValue = 0
         glass.alphaValue = open ? 1 : asleep; shade.alphaValue = open ? 1 : 0; card.alphaValue = open ? 1 : 0; lip.alphaValue = open ? asleep : 1; glyph.alphaValue = open ? 0 : 1; edges.alphaValue = 0
     }
 
@@ -865,7 +878,16 @@ final class LipMorphView: NSView {
         s.duration = seconds; s.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
         shade.alphaValue = open ? 1 : 0
         shade.layer?.add(s, forKey: "move")
+        // The colour of the closed lip exists here only on the way: it leaves right after opening and arrives before the lip takes over,
+        // otherwise the lip would change its colour in a single frame. At rest it is off, the lip carries its own (`LipTone`).
+        let c = CAKeyframeAnimation(keyPath: "opacity")
+        c.values = open ? [1, 0, 0] : [tone.layer?.presentation()?.opacity ?? 0, 0, 1]; c.keyTimes = open ? [0, 0.4, 1] : [0, 0.45, 1]
+        c.duration = open ? seconds : seconds - Self.early
+        tone.alphaValue = 0
+        tone.layer?.add(c, forKey: "move")
     }
+    /// For the self-test: opacity of the colour at rest, and whether it is on its way.
+    var toneState: (rest: CGFloat, moving: Bool) { (tone.alphaValue, tone.layer?.animation(forKey: "move") != nil) }
     private func fade(_ v: NSView, _ to: CGFloat, _ seconds: Double, after: Double = 0) {
         guard let l = v.layer else { return }
         let a = CABasicAnimation(keyPath: "opacity")
@@ -896,7 +918,7 @@ final class LipMorphView: NSView {
         if !animated || Motion.reduced {
             // „Bewegung reduzieren“: Lippe und Menü wechseln ohne Wachsen, die Fläche blendet nur ein.
             mount.on = on; move(0)
-            for v in [glass, shade, card, lip, glyph, edges] as [NSView] { v.layer?.removeAllAnimations() }
+            for v in [glass, shade, tone, card, lip, glyph, edges] as [NSView] { v.layer?.removeAllAnimations() }
             rest()
             if animated {
                 let a = CABasicAnimation(keyPath: "opacity")
@@ -952,6 +974,7 @@ struct MusicLipShape: View {
                 MusicLipMenu(model: model).opacity(menuOpacity)
                 LipGlyph(model: model).opacity(glyphOpacity)
             }
+            .background(LipTone(model: model).padding(-LipSpot.lipEar).opacity(max(0, 1 - progress * 4)))
             .modifier(LipForm(progress: progress, height: LipSpot.menuHeight(music: model.track != nil)))
         }
         .frame(width: LipSpot.menuSize.width, height: LipSpot.menuSize.height + 2 * LipSpot.ear)

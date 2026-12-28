@@ -202,6 +202,16 @@ final class NowPlayingSource {
         check(m.track?.isPlaying == true, "Taste springt nicht zurück, wenn macOS ablehnt")
         s.show(.nothing)
         check(m.track == nil, "Titel bleibt stehen, obwohl nichts mehr läuft")
+        check(!m.islandCover, "Insel zeigt das Symbol der App")
+        // In a window that never reaches the screen: without one, Core Animation drops the animations at once.
+        let v = LipMorphView(model: m, apart: true)
+        let win = NSWindow(contentRect: CGRect(origin: CGPoint(x: -4000, y: -4000), size: v.frame.size), styleMask: .borderless, backing: .buffered, defer: false)
+        win.isReleasedWhenClosed = false; win.contentView = v
+        defer { win.contentView = nil; win.close() }
+        v.setOpen(true)
+        check(v.toneState.moving && v.toneState.rest == 0, "Farbe der Lippe blendet beim Öffnen nicht aus")
+        v.setOpen(false, animated: false)
+        check(!v.toneState.moving && v.toneState.rest == 0, "Farbe der Lippe bleibt am Menü stehen")
         s.show(.broken)
         check(m.musicHint == closed, "gesperrte Abfrage wird verschwiegen")
         return out
@@ -211,6 +221,8 @@ final class NowPlayingSource {
 extension IslandModel {
     /// The app behind the title: Spotify, or the one macOS names.
     var musicApp: String { musicFrom == .spotify ? Apps.spotify : track?.app ?? "" }
+    /// Covers belong into the island, the icon of a browser does not: it says nothing about the music. The lip still shows it.
+    var islandCover: Bool { musicFrom == .spotify }
     func openMusicApp() { if !musicApp.isEmpty { Apps.activate(musicApp) } }
     func openYouTubeMusic() { NSWorkspace.shared.open(URL(string: "https://music.youtube.com")!) }
 }

@@ -1058,7 +1058,7 @@ struct TopRow: View {
     @ViewBuilder private var lead: some View {
         let s = status
         let alone = !model.hasNotch && s.text.isEmpty && !Self.hasTrail(model)
-        if model.mode == .compact, !alone, let t = model.track, t.isPlaying, !s.pulsing {
+        if model.mode == .compact, !alone, model.islandCover, let t = model.track, t.isPlaying, !s.pulsing {
             Cover(image: t.artwork, size: 16, radius: 4)
         } else if model.mode == .compact {
             // Das Leuchtfeuer ist die Statusanzeige der Ruhe-Pille: Punkt läuft um = Claude arbeitet, goldene Wellen = braucht dich.
@@ -2027,7 +2027,7 @@ struct StripMusic: View {
         StripTile {
             if let t = model.track {
                 HStack(spacing: 12) {
-                    Cover(image: t.artwork, size: 52, radius: 9)
+                    if model.islandCover { Cover(image: t.artwork, size: 52, radius: 9) }
                     VStack(alignment: .leading, spacing: 4) {
                         Text(t.title).font(Theme.font(TypeScale.body, .semibold)).foregroundStyle(Theme.text).lineLimit(1)
                         Text(t.artist).font(Theme.font(TypeScale.small)).foregroundStyle(Theme.muted).lineLimit(1)
@@ -2735,7 +2735,7 @@ struct MusicTile: View {
     var body: some View {
         if let t = model.track {
             HStack(spacing: 12) {
-                Cover(image: t.artwork, size: 34, radius: 9)
+                if model.islandCover { Cover(image: t.artwork, size: 34, radius: 9) }
                 VStack(alignment: .leading, spacing: 4) {
                     Text(t.title).font(Theme.font(TypeScale.body)).foregroundStyle(Theme.text).lineLimit(1)
                     Text(t.artist).font(Theme.font(TypeScale.small)).foregroundStyle(Theme.faint).lineLimit(1)
@@ -3424,7 +3424,7 @@ struct MixerView: View {
     /// Was gerade läuft – mit Cover und Steuerung.
     private func playing(_ t: Track) -> some View {
         HStack(spacing: 12) {
-            Cover(image: t.artwork, size: 40, radius: 9)
+            if model.islandCover { Cover(image: t.artwork, size: 40, radius: 9) }
             VStack(alignment: .leading, spacing: 4) {
                 Text(t.title).font(Theme.font(TypeScale.body, .semibold)).foregroundStyle(Theme.text).lineLimit(1)
                 Text(t.artist).font(Theme.font(TypeScale.small)).foregroundStyle(Theme.muted).lineLimit(1)
