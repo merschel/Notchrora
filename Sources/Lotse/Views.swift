@@ -718,7 +718,6 @@ struct IslandView: View {
                     switch model.tab {
                     case .home: HomeView(model: model)
                     case .work: WorkView(model: model)
-                    case .mix: MixerView(model: model)
                     case .stow: StowView(model: model)
                     }
                 }
@@ -1185,7 +1184,6 @@ struct TopRow: View {
         HStack(spacing: 4) {
             tab(.home, "house.fill", "Überblick")
             if model.shows("tab.work") { tab(.work, "timer", "Fokus, Zwischenablage, Termine") }
-            if model.shows("tab.mix") { tab(.mix, "slider.horizontal.3", "Lautstärke") }
             if model.shows("tab.stow") { tab(.stow, "tray.and.arrow.down.fill", "Ablage") }
         }
     }
@@ -1630,8 +1628,8 @@ struct SlideIn: ViewModifier {
     }
 }
 
-/// Rundes Zeichen in derselben Glaslinse wie das Leuchtfeuer: Mail, Kopfhörer. Ein SF-Symbol im cremefarbenen Licht, im Kurz-Hinweis am
-/// Rand der Lichtpunkt für „neu“ bzw. „verbunden“. Wirft kein Licht auf die Fläche, das bleibt dem Ring vorbehalten.
+/// Rundes Zeichen in derselben Glaslinse wie das Leuchtfeuer, für Mail. Ein SF-Symbol im cremefarbenen Licht, im Kurz-Hinweis am
+/// Rand der Lichtpunkt für „neu“. Wirft kein Licht auf die Fläche, das bleibt dem Ring vorbehalten.
 struct LensIcon: View {
     var symbol: String
     var size: CGFloat = LensIcon.large
@@ -1667,12 +1665,10 @@ struct LensGlyph: View {
     var symbol: String
     var size: CGFloat
     private static let fine: CGFloat = 8
-    /// Der Umriss der Kopfhörer sitzt in seinem Rahmen etwas zu hoch: Anteil der Schriftgröße, bei jeder Auflösung gleich.
-    private static let drop: [String: CGFloat] = ["headphones": 0.0063]
     var body: some View {
         let point = (size * 0.42).rounded()
         Canvas { g, sz in
-            g.translateBy(x: sz.width / 2, y: sz.height / 2 + point * (Self.drop[symbol] ?? 0))
+            g.translateBy(x: sz.width / 2, y: sz.height / 2)
             g.scaleBy(x: 1 / Self.fine, y: 1 / Self.fine)
             var image = g.resolve(Image(systemName: symbol))
             image.shading = .color(Theme.cream)
@@ -1683,15 +1679,15 @@ struct LensGlyph: View {
     }
 }
 
-/// Karte für neue Mails und verbundene Kopfhörer: Linse mit Zeichen, daneben zwei Zeilen. Der Text beginnt an derselben Stelle wie in
+/// Karte für neue Mails: Linse mit Zeichen, daneben zwei Zeilen. Der Text beginnt an derselben Stelle wie in
 /// jedem anderen Hinweis (`FinishedText.textInset`). Der Inhalt kommt mit der Form, danach läuft einmal der Lichtpunkt um die Linse.
 struct DeviceCard: View {
-    var kind = "headphones"
+    var kind = "mail"
     var title: String
     var subtitle: String
     /// Ecke der Insel um die Karte: konzentrisch zur Linse.
     static let islandRadius: CGFloat = LensIcon.large / 2 + Raster.edge
-    static func symbol(_ card: String?) -> String? { ["mail": "envelope", "headphones": "headphones"][card ?? ""] }
+    static func symbol(_ card: String?) -> String? { ["mail": "envelope"][card ?? ""] }
 
     var body: some View {
         HStack(spacing: FinishedText.symbolGap) {
@@ -3355,225 +3351,5 @@ struct StowView: View {
             withAnimation(.easeOut(duration: 0.15)) { if h { hovered = title } else if hovered == title { hovered = nil } }
         }
         .accessibilityLabel("\(title): \(result)")
-    }
-}
-
-
-// MARK: - Reiter „Lautstärke“
-
-/// Schlanker Regler: dünne Spur, helle Füllung, kleiner Knopf. Ziehen oder klicken setzt den Wert.
-struct LevelSlider: View {
-    var value: Double
-    var enabled = true
-    var onChange: (Double) -> Void
-
-    var body: some View {
-        GeometryReader { g in
-            let w = g.size.width
-            ZStack(alignment: .leading) {
-                Capsule().fill(Color.white.opacity(0.16)).frame(height: 2)
-                Capsule().fill(Color.white.opacity(enabled ? 0.92 : 0.3)).frame(width: max(0, w * value), height: 2)
-                Circle().fill(Color.white.opacity(enabled ? 1 : 0.4)).frame(width: 9, height: 9)
-                    .offset(x: min(max(0, w * value - 4.5), w - 9))
-            }
-            .frame(maxHeight: .infinity)
-            .contentShape(Rectangle())
-            .gesture(DragGesture(minimumDistance: 0).onChanged { d in
-                guard enabled, w > 0 else { return }
-                onChange(min(1, max(0, d.location.x / w)))
-            })
-        }
-        .frame(height: 16)
-        .accessibilityValue("\(Int((value * 100).rounded())) Prozent")
-    }
-}
-
-/// Drehscheibe mit Strichkranz und Zahl in der Mitte: die Gesamtlautstärke.
-struct VolumeDial: View {
-    var value: Double
-    var muted: Bool
-    var enabled = true
-    var onChange: (Double) -> Void = { _ in }
-
-    var body: some View {
-        ZStack {
-            Canvas { ctx, sz in
-                let c = CGPoint(x: sz.width / 2, y: sz.height / 2)
-                let outer = min(sz.width, sz.height) / 2 - 1
-                let lit = Int((value * 60).rounded())
-                for i in 0..<60 {
-                    let a = Double(i) / 60 * 2 * Double.pi - Double.pi / 2
-                    let on = i < lit && !muted
-                    let len: CGFloat = i % 5 == 0 ? 7 : 5
-                    var p = Path()
-                    p.move(to: CGPoint(x: c.x + CGFloat(cos(a)) * (outer - len), y: c.y + CGFloat(sin(a)) * (outer - len)))
-                    p.addLine(to: CGPoint(x: c.x + CGFloat(cos(a)) * outer, y: c.y + CGFloat(sin(a)) * outer))
-                    ctx.stroke(p, with: .color(on ? Color.white.opacity(0.9) : Color.white.opacity(0.16)),
-                               style: StrokeStyle(lineWidth: 1.4, lineCap: .round))
-                }
-            }
-            VStack(spacing: 0) {
-                Text(muted ? "–" : "\(Int((value * 100).rounded()))")
-                    .font(Theme.font(TypeScale.figureS, .light)).monospacedDigit().foregroundStyle(Theme.text)
-                    .contentTransition(.numericText())
-                Text(muted ? "stumm" : "gesamt").font(Theme.font(TypeScale.caption, .medium)).foregroundStyle(Theme.faint)
-            }
-        }
-        .frame(width: 104, height: 104)
-        .contentShape(Circle())
-        // Am Strichkranz drehen: oben ist 0, im Uhrzeigersinn bis 100.
-        .gesture(DragGesture(minimumDistance: 0).onChanged { d in
-            guard enabled else { return }
-            let a = atan2(Double(d.location.x - 52), Double(52 - d.location.y))
-            var v = (a < 0 ? a + 2 * Double.pi : a) / (2 * Double.pi)
-            if value < 0.15 && v > 0.85 { v = 0 } else if value > 0.85 && v < 0.15 { v = 1 }  // nicht über die Null springen
-            onChange(min(1, max(0, v)))
-        })
-        .help(enabled ? "Am Kranz drehen, um die Lautstärke zu ändern" : "")
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(muted ? "Ton aus" : "Gesamtlautstärke \(Int((value * 100).rounded())) Prozent")
-        .accessibilityAdjustableAction { dir in
-            guard enabled else { return }
-            onChange(min(1, max(0, value + (dir == .increment ? 0.05 : -0.05))))
-        }
-    }
-}
-
-struct MixerView: View {
-    @ObservedObject var model: IslandModel
-
-    var body: some View {
-        HStack(alignment: .top, spacing: Raster.gap) {
-            // Links: die Gesamtlautstärke
-            // Die Scheibe selbst ist der Regler, ein zweiter Schieber wäre doppelt.
-            VStack(spacing: 16) {
-                Spacer(minLength: 0)
-                VolumeDial(value: model.volume, muted: model.muted, enabled: model.volumeAdjustable) { model.setVolume?($0) }
-                Button { model.setMuted?(!model.muted) } label: {
-                    Image(systemName: model.muted ? "speaker.slash.fill" : "speaker.wave.2.fill")
-                }
-                .buttonStyle(RoundStyle(primary: model.muted, size: 28))
-                .help(model.muted ? "Ton einschalten" : "Ton ausschalten")
-                .accessibilityLabel(model.muted ? "Ton einschalten" : "Ton ausschalten")
-                Spacer(minLength: 0)
-            }
-            .padding(Raster.cardPad)
-            .frame(maxHeight: .infinity)
-            .modifier(GlassPiece(shape: RoundedRectangle(cornerRadius: Raster.cardRadius, style: .continuous)))
-            .modifier(Rise(index: 0))
-
-            // Rechts: was gerade Ton ausgibt
-            VStack(alignment: .leading, spacing: 12) {
-                HStack {
-                    Image(systemName: "slider.horizontal.3").font(.system(size: 10, weight: .semibold)).foregroundStyle(Theme.soft)
-                    Text("Apps").font(Theme.font(TypeScale.body, .medium)).foregroundStyle(Theme.text)
-                    Spacer()
-                    // Steht unten die Geräteauswahl, wäre der Name hier doppelt.
-                    if model.outputs.count <= 1 {
-                        Text(model.outputName).font(Theme.font(TypeScale.small)).foregroundStyle(Theme.faint).lineLimit(1)
-                    }
-                }
-                if !model.volumeAdjustable {
-                    Text("Dieses Ausgabegerät lässt sich nicht vom Mac aus regeln (z. B. ein Monitor über HDMI).")
-                        .font(Theme.font(TypeScale.small)).foregroundStyle(Theme.muted).fixedSize(horizontal: false, vertical: true)
-                }
-                if model.mixApps.isEmpty {
-                    Text("Gerade gibt keine App Ton aus.").font(Theme.font(TypeScale.small)).foregroundStyle(Theme.muted)
-                } else {
-                    ForEach(model.mixApps.prefix(4)) { app in row(app) }
-                }
-                Spacer(minLength: 4)
-                if let t = model.track { playing(t) }
-                if model.outputs.count > 1 { outputs }
-            }
-            .padding([.horizontal, .bottom], Raster.cardPad).padding(.top, Raster.cardTextTop)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-            .modifier(GlassPiece(shape: RoundedRectangle(cornerRadius: Raster.cardRadius, style: .continuous)))
-            .modifier(Rise(index: 1))
-        }
-        .frame(minHeight: 216)
-        .fixedSize(horizontal: false, vertical: true)
-    }
-
-    /// Was gerade läuft – mit Cover und Steuerung.
-    private func playing(_ t: Track) -> some View {
-        HStack(spacing: 12) {
-            if model.islandCover { Cover(image: t.artwork, size: 40, radius: 9) }
-            VStack(alignment: .leading, spacing: 4) {
-                Text(t.title).font(Theme.font(TypeScale.body, .semibold)).foregroundStyle(Theme.text).lineLimit(1)
-                Text(t.artist).font(Theme.font(TypeScale.small)).foregroundStyle(Theme.muted).lineLimit(1)
-            }
-            Spacer(minLength: 8)
-            HStack(spacing: 4) {
-                control("backward.fill", "previous track", "Vorheriger Titel")
-                control(t.isPlaying ? "pause.fill" : "play.fill", "playpause", t.isPlaying ? "Pause" : "Wiedergabe", big: true)
-                control("forward.fill", "next track", "Nächster Titel")
-            }
-        }
-        .padding(.horizontal, 12).padding(.vertical, 8)
-        .background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(Theme.raised))
-    }
-
-    private func control(_ icon: String, _ command: String, _ name: String, big: Bool = false) -> some View {
-        Button { model.musicCommand(command) } label: {
-            Image(systemName: icon).font(.system(size: big ? 14 : 11)).foregroundStyle(Theme.text)
-                .frame(width: 28, height: 28).contentShape(Rectangle())
-        }
-        .buttonStyle(.press).modifier(HoverGlow()).help(name).accessibilityLabel(name)
-    }
-
-    /// Wohin der Ton geht – ein Klick schaltet um.
-    private var outputs: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 8) {
-                Image(systemName: "hifispeaker.fill").font(.system(size: 10, weight: .semibold)).foregroundStyle(Theme.soft)
-                Text("Ausgabe").font(Theme.font(TypeScale.body, .medium)).foregroundStyle(Theme.text)
-            }
-            // Eine Zeile je Gerät, damit auch lange Namen ganz zu lesen sind.
-            VStack(spacing: 4) {
-                ForEach(model.outputs.prefix(4)) { o in
-                    Button { model.setOutput?(o) } label: {
-                        HStack(spacing: 8) {
-                            Image(systemName: o.symbol).font(.system(size: 10, weight: .medium)).frame(width: 14)
-                            Text(o.name).font(Theme.font(TypeScale.small, o.current ? .semibold : .regular)).lineLimit(1).truncationMode(.middle)
-                            Spacer(minLength: 0)
-                            if o.current { Image(systemName: "checkmark").font(.system(size: 9, weight: .bold)) }
-                        }
-                        .foregroundStyle(o.current ? Theme.onIce : Theme.soft)
-                        .padding(.horizontal, 12).frame(height: 26)
-                        .background(RoundedRectangle(cornerRadius: 9, style: .continuous)
-                            .fill(o.current ? AnyShapeStyle(Theme.ice) : AnyShapeStyle(Theme.raised)))
-                        .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .help(o.current ? "\(o.name) ist das aktuelle Ausgabegerät" : "Ton auf \(o.name) ausgeben")
-                    .accessibilityLabel(o.current ? "\(o.name), aktuelles Ausgabegerät" : "Ton auf \(o.name) ausgeben")
-                }
-            }
-        }
-    }
-
-    private func row(_ app: MixApp) -> some View {
-        HStack(spacing: 8) {
-            Group {
-                if let url = app.url { Image(nsImage: NSWorkspace.shared.icon(forFile: url.path)).resizable() }
-                else { Image(systemName: "app.fill").resizable().foregroundStyle(Theme.faint) }
-            }
-            .frame(width: 22, height: 22)
-            Text(app.name).font(Theme.font(TypeScale.body)).foregroundStyle(Theme.text).lineLimit(1).frame(width: 104, alignment: .leading)
-            if app.scriptable, let level = app.level {
-                LevelSlider(value: level) { model.setAppLevel?(app.id, $0) }
-                Text("\(Int((level * 100).rounded())) %").font(Theme.font(TypeScale.small)).monospacedDigit().foregroundStyle(Theme.soft)
-                    .frame(width: 40, alignment: .trailing)
-            } else {
-                // Ohne eigenen Regler: Lotse zeigt die App, kann sie aber (noch) nicht einzeln leiser machen.
-                LevelSlider(value: 1, enabled: false) { _ in }
-                Image(systemName: "lock.fill").font(.system(size: 9, weight: .semibold)).foregroundStyle(Theme.faint)
-                    .frame(width: 40, alignment: .trailing)
-                    .help("\(app.name) lässt sich nicht einzeln regeln und folgt der Gesamtlautstärke")
-                    .accessibilityLabel("folgt der Gesamtlautstärke")
-            }
-        }
-        .accessibilityElement(children: .combine)
     }
 }

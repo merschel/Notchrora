@@ -11,9 +11,8 @@ import ServiceManagement
 final class OnboardingWindow: NSObject, NSWindowDelegate {
     private var window: NSWindow?
     private let model: IslandModel
-    private let snap: WindowSnap
 
-    init(model: IslandModel, snap: WindowSnap) { self.model = model; self.snap = snap }
+    init(model: IslandModel) { self.model = model }
 
     static var done: Bool {
         get { UserDefaults.standard.bool(forKey: "onboarded") }
@@ -27,7 +26,7 @@ final class OnboardingWindow: NSObject, NSWindowDelegate {
             w.title = "Lotse einrichten"
             w.isReleasedWhenClosed = false
             w.delegate = self
-            w.contentView = NSHostingView(rootView: OnboardingView(model: model, snap: snap) { [weak self] in self?.finish() })
+            w.contentView = NSHostingView(rootView: OnboardingView(model: model) { [weak self] in self?.finish() })
             w.center()
             window = w
         }
@@ -64,14 +63,14 @@ struct SetupStatus: Equatable {
     /// Zahl der Kalender, die macOS kennt; nil = noch nicht gelesen.
     var calendars: Int?
 
-    static func read(model: IslandModel, snap: WindowSnap) -> SetupStatus {
+    static func read(model: IslandModel) -> SetupStatus {
         SetupStatus(hooks: ClaudeHooks.state(),
                     others: Dictionary(uniqueKeysWithValues: Agent.others.filter(\.found).map { ($0, ClaudeHooks.state($0)) }),
                     claudeApp: Apps.url(Apps.claude) != nil,
                     calendar: EKEventStore.authorizationStatus(for: .event),
                     notices: !model.notificationsDenied,
                     chrome: Apps.url("com.google.Chrome") != nil,
-                    accessibility: snap.trusted,
+                    accessibility: Accessibility.trusted,
                     claudeCode: FileManager.default.fileExists(atPath: NSHomeDirectory() + "/.claude"),
                     calendars: model.calendarsRead ? model.calendars.count : nil)
     }
@@ -91,21 +90,19 @@ struct SetupStatus: Equatable {
                  ? "erteilt, aber kein Konto gefunden: Systemeinstellungen → Internetaccounts → Konto hinzufügen, „Kalender“ einschalten"
                  : "im Assistenten erlauben oder Systemeinstellungen → Datenschutz & Sicherheit → Kalender → Lotse: Vollzugriff"),
             line(notices, "Mitteilungen anderer Apps lesbar", "Systemeinstellungen → Datenschutz & Sicherheit → Festplattenvollzugriff → Lotse einschalten, dann Lotse neu starten"),
-            line(accessibility, "Fenster einrasten (optional)", "Systemeinstellungen → Datenschutz & Sicherheit → Bedienungshilfen → Lotse einschalten"),
+            line(accessibility, "Bedienungshilfen (optional, für Anzeigen am Dock)", "Systemeinstellungen → Datenschutz & Sicherheit → Bedienungshilfen → Lotse einschalten"),
         ]).joined(separator: "\n")
     }
 }
 
 private struct OnboardingView: View {
     @ObservedObject var model: IslandModel
-    let snap: WindowSnap
     let close: () -> Void
     @State var step = Probe.setupStep
     @State private var status = SetupStatus()
     @State private var hookError = ""
     @State private var city = ""
     @State private var login = SMAppService.mainApp.status == .enabled
-    @State private var snapping = false
     @State private var copied = ""
     private let tick = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
 
@@ -177,12 +174,11 @@ private struct OnboardingView: View {
         }
         .frame(width: 760, height: 540)
         .onAppear {
-            status = .read(model: model, snap: snap)
+            status = .read(model: model)
             city = model.weatherCity
-            snapping = snap.enabled
         }
         .onReceive(tick) { _ in
-            let now = SetupStatus.read(model: model, snap: snap)
+            let now = SetupStatus.read(model: model)
             if now != status { status = now }
         }
     }
@@ -265,7 +261,7 @@ private struct OnboardingView: View {
         if status.hooks != .connected, status.hooks != .unreadable {
             Button("Mit Claude verbinden") {
                 do { try ClaudeHooks.install(); hookError = "" } catch { hookError = error.localizedDescription }
-                status = .read(model: model, snap: snap)
+                status = .read(model: model)
             }
             .controlSize(.large)
         }
@@ -303,7 +299,7 @@ private struct OnboardingView: View {
                             if now == .connected { try ClaudeHooks.remove(a) } else { try ClaudeHooks.install(a) }
                             hookError = ""
                         } catch { hookError = error.localizedDescription }
-                        status = .read(model: model, snap: snap)
+                        status = .read(model: model)
                     }
                     .accessibilityLabel("\(a.name) \(now == .connected ? "trennen" : "verbinden")")
                 }
@@ -398,19 +394,6 @@ private struct OnboardingView: View {
 
     @ViewBuilder private var extras: some View {
         title("Extras", "Alles hier ist freiwillig und lässt sich später in den Einstellungen ändern.")
-        Toggle("Fenster beim Ziehen an den Bildschirmrand einrasten", isOn: $snapping)
-            .onChange(of: snapping) { _, on in if on != snap.enabled { snap.enabled = on } }
-        if snapping {
-            if status.accessibility {
-                state(true, "Freigabe „Bedienungshilfen“ erteilt.", "")
-            } else {
-                HStack {
-                    state(false, "", "Dafür fehlt die Freigabe „Bedienungshilfen“.")
-                    Button("Freigabe öffnen") { open("x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility") }
-                }
-            }
-        }
-        Divider().padding(.vertical, 2)
         HStack {
             Text("Wetter-Ort").font(.system(size: 13))
             TextField("Ort", text: $city, prompt: Text("z. B. Berlin")).frame(width: 200)
@@ -449,7 +432,7 @@ extension Demo {
         m.calendars = [CalendarChoice(id: "1", title: "Arbeit", account: "Google", enabled: true),
                        CalendarChoice(id: "2", title: "Privat", account: "Google", enabled: true),
                        CalendarChoice(id: "3", title: "Feiertage in Deutschland", account: "Google", enabled: false)]
-        let host = NSHostingView(rootView: OnboardingView(model: m, snap: WindowSnap()) {})
+        let host = NSHostingView(rootView: OnboardingView(model: m) {})
         host.frame = NSRect(x: 0, y: 0, width: 760, height: 540)
         let w = NSWindow(contentRect: host.frame, styleMask: [.titled], backing: .buffered, defer: false)
         w.contentView = host

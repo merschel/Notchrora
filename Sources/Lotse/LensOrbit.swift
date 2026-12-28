@@ -2,7 +2,7 @@ import AppKit
 import QuartzCore
 import SwiftUI
 
-/// Der Lichtpunkt an der Glaslinse von Mail und Kopfhörer: Er geht oben rechts an, läuft einmal im Uhrzeigersinn um die Glaskante und bleibt
+/// Der Lichtpunkt an der Glaslinse von Mail: Er geht oben rechts an, läuft einmal im Uhrzeigersinn um die Glaskante und bleibt
 /// oben rechts stehen. Hinter ihm läuft ein Schweif, so lang wie das Tempo, am Ziel ist er weg. Danach ruht alles; Dauerkreisen heißt beim
 /// Leuchtfeuer „Claude arbeitet“. Den Lauf bewegt der Fensterserver, Lotse zeichnet dabei kein Bild.
 struct LensOrbit: NSViewRepresentable {

@@ -20,7 +20,7 @@ Lotse sitzt oben in der Mitte des Bildschirms, am Notch des MacBooks oder als Pi
 - **Unten am Bildschirm:** der nächste Termin in der linken und die Claude-Nutzung in der rechten Ecke, auf Wunsch neben dem Dock. Dazu eine Ablage für Dateien.
 - **Zahlungen:** legt Claude eine geprüfte Rechnung bereit, zeigt die Insel den GiroCode zum Scannen mit der Banking-App. Lotse zahlt nichts und schickt nichts weg.
 - **Arbeitsplatz:** Fokus-Timer, Verlauf der Zwischenablage, Mitschnitt von Calls (nur Ton) mit Transkript auf dem Gerät.
-- **Kleinigkeiten:** Wetter, Ausgabegerät wechseln, Fenster am Bildschirmrand einrasten, Besprechungsmodus.
+- **Kleinigkeiten:** Wetter, Besprechungsmodus.
 
 <p align="center"><img src="docs/bilder/freigabe.webp" width="840" alt="Claude bittet um eine Freigabe: Der Ring leuchtet golden, darunter stehen der Befehl npm test und die Knöpfe Ablehnen und Erlauben"></p>
 
@@ -55,7 +55,7 @@ Alles ist freiwillig und lässt sich später nachholen: Zahnrad oben rechts in d
 | Weitere KIs | Codex, Copilot, Grok Build, Antigravity in der Insel | „Verbinden“ klicken, bei Codex danach die Hooks bestätigen |
 | Kalender | Termine und Erinnerungen | „Vollzugriff erlauben“ im Dialog von macOS |
 | Mitteilungen | Mitteilungen anderer Apps | Festplattenvollzugriff für Lotse einschalten, Lotse neu starten |
-| Extras | Fenster einrasten, Wetter-Ort, Farben | nach Geschmack |
+| Extras | Wetter-Ort, Farben | nach Geschmack |
 
 Weitere Freigaben (Standort, Mikrofon, Systemaudio, Steuerung von Spotify) fragt macOS erst ab, wenn du die Funktion benutzt.
 

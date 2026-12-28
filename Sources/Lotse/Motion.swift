@@ -25,7 +25,7 @@ enum Motion {
     static let drawDelay: TimeInterval = 0.28, draw: TimeInterval = 0.65
     static var build: Animation? { reduced ? nil : .easeInOut(duration: draw).delay(drawDelay) }
 
-    /// Ein Umlauf des Lichtpunkts um die Linse von Mail und Kopfhörer (`LensOrbit`), beginnt wie der Ring nach `drawDelay`.
+    /// Ein Umlauf des Lichtpunkts um die Linse von Mail (`LensOrbit`), beginnt wie der Ring nach `drawDelay`.
     static let orbit: TimeInterval = 0.8
 
     /// Kleines, das an seinem Platz ein- oder ausblendet; bleibt auch mit „Bewegung reduzieren“.

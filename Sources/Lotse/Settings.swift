@@ -7,9 +7,8 @@ import ServiceManagement
 final class SettingsWindow {
     private var window: NSWindow?
     private let model: IslandModel
-    private let snap: WindowSnap
 
-    init(model: IslandModel, snap: WindowSnap) { self.model = model; self.snap = snap }
+    init(model: IslandModel) { self.model = model }
 
     func show() {
         if window == nil {
@@ -17,7 +16,7 @@ final class SettingsWindow {
                              styleMask: [.titled, .closable, .miniaturizable], backing: .buffered, defer: false)
             w.title = "Lotse – Einstellungen"
             w.isReleasedWhenClosed = false
-            w.contentView = NSHostingView(rootView: SettingsView(model: model, snap: snap))
+            w.contentView = NSHostingView(rootView: SettingsView(model: model))
             w.center()
             window = w
         }
@@ -31,12 +30,11 @@ final class SettingsWindow {
 
 struct SettingsView: View {
     @ObservedObject var model: IslandModel
-    let snap: WindowSnap
 
     @State var tab = 0
     private static let tabs: [(String, String)] = [
         ("Allgemein", "gearshape"), ("Mitteilungen", "bell"), ("Kalender", "calendar"),
-        ("Schnellzugriff und Ablage", "folder"), ("Fenster", "macwindow"), ("Hilfe", "questionmark.circle"),
+        ("Schnellzugriff und Ablage", "folder"), ("Hilfe", "questionmark.circle"),
     ]
 
     var body: some View {
@@ -66,7 +64,6 @@ struct SettingsView: View {
                 case 1: NoticesPane(model: model)
                 case 2: CalendarPane(model: model)
                 case 3: QuickPane(model: model)
-                case 4: WindowsPane(model: model, snap: snap)
                 default: HelpPane(model: model)
                 }
             }
@@ -125,7 +122,6 @@ private struct GeneralPane: View {
             }
             Section("Was die Insel zeigt") {
                 part("Reiter „Fokus, Zwischenablage, Termine“", "tab.work")
-                part("Reiter „Lautstärke“", "tab.mix")
                 part("Reiter „Ablage“", "tab.stow")
                 part("Überblick: Musik", "home.music")
                 part("Überblick: Wetter", "home.weather")
@@ -340,37 +336,6 @@ private struct CalendarPane: View {
     }
 }
 
-// MARK: Fenster & Ordner
-
-private struct WindowsPane: View {
-    @ObservedObject var model: IslandModel
-    let snap: WindowSnap
-    @State private var snapping = false
-    @State private var trusted = false
-
-    var body: some View {
-        Form {
-            Section("Fenster anordnen") {
-                Toggle("Fenster beim Ziehen an den Bildschirmrand einrasten", isOn: $snapping)
-                    .onChange(of: snapping) { _, on in if on != snap.enabled { snap.enabled = on }; trusted = snap.trusted }
-                if snapping, !trusted {
-                    LabeledContent("Dafür fehlt die Freigabe „Bedienungshilfen“.") {
-                        Button("Freigabe öffnen") {
-                            NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility")!)
-                        }
-                    }
-                }
-                Text("Links und rechts: Hälfte · oben: ganzer Bildschirm · Ecken: Viertel · unten: Drittel, je nach Stelle.")
-                    .font(.caption).foregroundStyle(.secondary)
-            }
-        }
-        .formStyle(.grouped)
-        .onAppear {
-            snapping = snap.enabled; trusted = snap.trusted
-        }
-    }
-}
-
 // MARK: Schnellzugriff und Ablage
 
 private struct QuickPane: View {
@@ -446,9 +411,7 @@ private struct HelpPane: View {
     private static let tricks: [(String, String)] = [
         ("Dateien parken", "Dateien auf die Insel ziehen. Im Reiter „Ablage“ liegen sie bereit und lassen sich in jede App herausziehen."),
         ("Bilder umwandeln", "In der Ablage auf „Bilder umwandeln“ klicken – die Kopie landet neben dem Original."),
-        ("Fenster in Drittel", "Ein Fenster an den unteren Bildschirmrand ziehen: links, Mitte oder rechts."),
         ("Früher Kopiertes wieder einfügen", "Im Reiter mit der Uhr steht der Verlauf der Zwischenablage – anklicken, dann wie gewohnt einfügen."),
-        ("Ton umschalten", "Im Reiter „Lautstärke“ unten ein Ausgabegerät anklicken."),
         ("Kalender und Wetter", "Ein Klick auf die Kachel öffnet die jeweilige App."),
         ("Hinweis später lesen", "„Später“ schließt die Karte, der Hinweis bleibt in der Liste."),
     ]
@@ -519,7 +482,7 @@ extension Demo {
         // LOTSE_ISLAND=light: as at a notch with „Nur Licht“; LOTSE_SCROLL=600 shows what lies further down.
         let env = ProcessInfo.processInfo.environment
         if let size = env["LOTSE_ISLAND"].flatMap(IslandSize.init) { m.hasNotch = true; m.notchWidth = 185; m.islandSize = size }
-        let host = NSHostingView(rootView: SettingsView(model: m, snap: WindowSnap(), tab: tab))
+        let host = NSHostingView(rootView: SettingsView(model: m, tab: tab))
         host.frame = NSRect(x: 0, y: 0, width: 760, height: 540)
         let w = NSWindow(contentRect: host.frame, styleMask: [.titled], backing: .buffered, defer: false)
         w.appearance = NSAppearance(named: ProcessInfo.processInfo.environment["LOTSE_LIGHT"] == "1" ? .aqua : .darkAqua)

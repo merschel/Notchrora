@@ -358,7 +358,6 @@ final class Driver {
             ("musicAction", m.musicAction != nil), ("answer", m.answer != nil), ("openSession", m.openSession != nil),
             ("openSessionRoute", m.openSessionRoute != nil), ("toggleRecording", m.toggleRecording != nil),
             ("transcribe", m.transcribe != nil), ("askClaude", m.askClaude != nil), ("setVolume", m.setVolume != nil),
-            ("setMuted", m.setMuted != nil), ("setOutput", m.setOutput != nil), ("setAppLevel", m.setAppLevel != nil),
             ("copyClip", m.copyClip != nil), ("askWeatherCity", m.askWeatherCity != nil), ("setWeatherCity", m.setWeatherCity != nil),
             ("showFolders", m.showFolders != nil), ("openSettings", m.openSettings != nil), ("openSetup", m.openSetup != nil),
             ("toggleCalendar", m.toggleCalendar != nil), ("requestCalendar", m.requestCalendar != nil),
@@ -504,7 +503,7 @@ enum IslandFlow {
 
         // 1. Maus auf die Pille: klappt auf, Überblick.
         var m = fresh()
-        m.tab = .mix
+        m.tab = .work
         m.setHover(true); spin(open)
         check(m.mode == .expanded && m.tab == .home, "Hover öffnet nicht den Überblick (\(m.mode), \(m.tab))")
 

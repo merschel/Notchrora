@@ -6,7 +6,7 @@ import SwiftUI
 /// Inhalt `Raster.edge` vom Rand der Fläche halten. Diagonal zählt, weil zu kleine oder zu große Radien genau dort
 /// auffallen: Karten- und Inselecken müssen konzentrisch sein. Teil von `--selftest`.
 @MainActor enum LayoutCheck {
-    static let modes = ["multi", "work", "week", "forecast", "mix", "stow", "transcript", "rec", "home-ask", "hint-calendar", "hint-accessibility"]
+    static let modes = ["multi", "work", "week", "forecast", "stow", "transcript", "rec", "home-ask", "hint-calendar", "hint-accessibility"]
 
     static func selfTest() -> [String] {
         var out: [String] = []
@@ -64,7 +64,7 @@ import SwiftUI
         let r = CGRect(x: 0, y: 0, width: 420, height: 33)
         if IslandShape(bottomRadius: 11, neck: notch, strip: strip, open: 0).path(in: r) != NotchShape(bottomRadius: 11).path(in: r) { out.append("Popup: Seiten bei einer Rückfrage haben eine andere Form") }
         // Painted: the menu bar beside the notch stays free in every view, the body stands below it.
-        for mode in ["expanded", "work", "mix", "stow", "peek", "ask", "question", "mail", "done", "drop", "setup"] {
+        for mode in ["expanded", "work", "stow", "peek", "ask", "question", "mail", "done", "drop", "setup"] {
             let m = Demo.build(mode: mode, notch: true).0
             m.islandSize = .light
             guard m.bubble, let img = render(m), let p = Pixels(img) else { out.append("Popup \(mode): kein Bild"); continue }
@@ -204,7 +204,7 @@ import SwiftUI
                 return px.data[i] < 200 || px.data[i + 1] > 55 || px.data[i + 2] < 200
             }.count
         }
-        for mode in ["compact", "peek", "ask", "mail", "card", "brief", "expanded"] {
+        for mode in ["compact", "peek", "ask", "mail", "brief", "expanded"] {
             let (m, _) = Demo.build(mode: mode, notch: true)
             let full = painted(m)
             m.islandSize = .slim
@@ -219,13 +219,12 @@ import SwiftUI
         return out
     }
 
-    /// Die Zeichen für Mail und Kopfhörer stehen genau in der Mitte ihrer Linse und halten rundum Abstand zur inneren Glaskante.
+    /// Das Zeichen für Mail steht genau in der Mitte seiner Linse und hält rundum Abstand zur inneren Glaskante.
     /// Bei 8-facher Auflösung zählt der Umriss (0,07 pt). Bei 1x und 2x, wie auf dem Bildschirm, zählt der Schwerpunkt der Helligkeit
-    /// (0,2 Pixel): Eine feste Schwelle übersieht halbe Pixel. Wie weit er von der Mitte des Umrisses liegt, sagt das 8-fache Bild
-    /// (die Muscheln der Kopfhörer ziehen ihn nach unten).
+    /// (0,2 Pixel): Eine feste Schwelle übersieht halbe Pixel. Wie weit er von der Mitte des Umrisses liegt, sagt das 8-fache Bild.
     static func lensTest() -> [String] {
         var out: [String] = []
-        for (symbol, size) in [("envelope", LensIcon.large), ("headphones", LensIcon.large), ("envelope", 24), ("headphones", 24)] {
+        for (symbol, size) in [("envelope", LensIcon.large), ("envelope", 24)] {
             let mid = Double(size) / 2, name = "Linse \(symbol) \(Int(size)) pt"
             /// Schwerpunkt, Mitte des Umrisses und fernster Punkt, alles in pt ab der Mitte der Linse.
             func measure(_ k: Double) -> (light: CGPoint, box: CGPoint, far: Double)? {
@@ -468,7 +467,7 @@ import SwiftUI
     static let probeModes: [(mode: String, sides: Set<String>)] = [
         ("peek", ["oben", "unten"]), ("peek-system", ["oben", "unten", "links"]), ("peek-cal", ["oben", "unten", "links", "rechts", "Ecke unten rechts"]),
         ("ask", ["oben", "unten", "rechts"]), ("question", ["oben", "unten", "rechts"]),
-        ("question-one", ["oben", "unten"]), ("question-one-long", ["oben", "unten"]), ("question-released", ["oben", "unten", "rechts"]), ("home-question", ["oben", "unten", "links", "rechts"]), ("card", ["oben", "unten", "links", "Ecke unten links"]),
+        ("question-one", ["oben", "unten"]), ("question-one-long", ["oben", "unten"]), ("question-released", ["oben", "unten", "rechts"]), ("home-question", ["oben", "unten", "links", "rechts"]),
         ("mail", ["oben", "unten", "links", "Ecke unten links"]), ("done", ["oben", "unten"]),
         ("away", ["oben", "unten", "links", "rechts", "Ecke unten rechts"]), ("leave", ["oben", "unten", "links", "rechts", "Ecke unten rechts"]),
         ("setup", ["oben", "unten", "links", "rechts", "Ecke unten rechts"]), ("setup-one", ["oben", "unten", "links", "rechts", "Ecke unten rechts"]),
@@ -478,7 +477,7 @@ import SwiftUI
         ("drop-session", ["oben", "unten", "links", "rechts", "Ecke unten links"]),
         ("drop-session-three", ["oben", "unten", "links", "rechts", "Ecke unten rechts"]), ("to-claude", ["oben", "unten", "links", "rechts", "Ecke unten links", "Ecke unten rechts"]),
         ("multi", ["oben", "unten", "links", "rechts"]), ("work", ["oben", "unten", "links", "rechts"]),
-        ("week", ["oben", "unten", "links", "rechts"]), ("mix", ["oben", "unten", "links", "rechts"]),
+        ("week", ["oben", "unten", "links", "rechts"]),
         ("stow", ["oben", "unten", "links", "rechts"]), ("home-ask", ["oben", "unten", "links", "rechts"]),
     ]
 
@@ -508,7 +507,7 @@ import SwiftUI
     }
 
     /// Die Seitenkanten laufen vom Ohr bis zur unteren Ecke senkrecht durch, in jedem Reiter, Hinweis und bei jeder Karte: Bis zum 27.12.2026
-    /// war der Inhalt in „Apps“ und „Ablage“ schmaler, die Kopfzeile stand dort bis zu 110 pt über. Ränder und Ecken stimmten trotzdem,
+    /// war der Inhalt in „Ablage“ schmaler, die Kopfzeile stand dort bis zu 110 pt über. Ränder und Ecken stimmten trotzdem,
     /// deshalb fiel es keiner anderen Prüfung auf. Alle Reiter sind außerdem gleich breit, sonst springt der Rand beim Wechsel.
     static func edgeTest() -> [String] {
         var out: [String] = [], tabs: [String: Int] = [:]

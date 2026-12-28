@@ -243,7 +243,7 @@ final class IslandController {
             let neck = NSRect(x: f.midX - model.notchWidth / 2, y: f.maxY - head - 8, width: model.notchWidth, height: head + 12)
             over = neck.contains(p) || over && p.y < f.maxY - head + 3
         }
-        let inside = virtualMouse ?? (visible && over && !WindowSnap.dragging)
+        let inside = virtualMouse ?? (visible && over)
 
         // Klappt ein Hinweis unter dem ruhenden Zeiger auf, soll das nicht gleich alles öffnen:
         // erst eine echte Mausbewegung zählt als Hover.
@@ -286,8 +286,8 @@ final class IslandController {
 final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private let meetMenu = NSMenu()
     private let payItem = NSMenuItem(title: "", action: #selector(showPayments), keyEquivalent: "")
-    private lazy var settings = SettingsWindow(model: model, snap: snap)
-    private lazy var onboarding = OnboardingWindow(model: model, snap: snap)
+    private lazy var settings = SettingsWindow(model: model)
+    private lazy var onboarding = OnboardingWindow(model: model)
 
     @objc private func openSettings() { settings.show() }
     @objc private func showPayments() { model.showPayments() }
@@ -297,7 +297,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     var sources: [Any] = []
     var statusItem: NSStatusItem?
     private var statusTimer: Timer?
-    let snap = WindowSnap()
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         let args = CommandLine.arguments
@@ -347,8 +346,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             RingLayerView.compare(dir); WaveLayerView.compare(dir); GlowLayerView.compare(dir); FlareLayerView.film(dir); exit(0)
         }
         if args.contains("--selftest") {
-            let problems = IslandFlow.selfTest() + Risk.selfTest() + WindowSnap.selfTest() + ClaudeHooks.selfTest() + Agent.selfTest() + Leave.selfTest() + Corner.selfTest() + DockSpot.selfTest() + LipSpot.selfTest() + LipContrast.selfTest() + ResumePlan.selfTest() + UsageText.selfTest() + DockShelfLayout.selfTest() + DockEvent.selfTest() + SpotifyConnect.selfTest() + NowPlayingSource.selfTest() + Sonos.selfTest() + RoomVolume.selfTest() + KnobTrack.selfTest() + LayoutCheck.selfTest() + IslandStage.selfTest() + DockCheck.selfTest() + RingLayerView.selfTest() + HookScripts.selfTest() + LogFile.selfTest() + Guard.selfTest() + SetupGap.selfTest() + Payment.selfTest()
-            print(problems.isEmpty ? "Selbsttest: Insel-Abläufe, Risiko-Regeln, Einrast-Zonen, Hooks aller Coding-KIs, Losgehen und Dock-Musik in Ordnung" : problems.joined(separator: "\n"))
+            let problems = IslandFlow.selfTest() + Risk.selfTest() + ClaudeHooks.selfTest() + Agent.selfTest() + Leave.selfTest() + Corner.selfTest() + DockSpot.selfTest() + LipSpot.selfTest() + LipContrast.selfTest() + ResumePlan.selfTest() + UsageText.selfTest() + DockShelfLayout.selfTest() + DockEvent.selfTest() + SpotifyConnect.selfTest() + NowPlayingSource.selfTest() + Sonos.selfTest() + RoomVolume.selfTest() + KnobTrack.selfTest() + LayoutCheck.selfTest() + IslandStage.selfTest() + DockCheck.selfTest() + RingLayerView.selfTest() + HookScripts.selfTest() + LogFile.selfTest() + Guard.selfTest() + SetupGap.selfTest() + Payment.selfTest()
+            print(problems.isEmpty ? "Selbsttest: Insel-Abläufe, Risiko-Regeln, Hooks aller Coding-KIs, Losgehen und Dock-Musik in Ordnung" : problems.joined(separator: "\n"))
             exit(problems.isEmpty ? 0 : 1)
         }
         // Für die Installation durch Claude: Hooks eintragen und wieder entfernen.
@@ -410,10 +409,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         cal.start(); claude.start(); notes.start(); music.start(); usage.start()
         let keys = Hotkeys(model: model)
         keys.start()
-        let news = SmallNews(model: model)
-        news.start()
-        let mixer = MixerBridge(model: model)
-        mixer.start()
+        let macVolume = MacVolume(model: model)
+        macVolume.start()
         let roomVolume = RoomVolumeSource(model: model)
         roomVolume.start()
         var recorder: Any = 0
@@ -470,19 +467,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         leave.start()
         let payments = PaymentWatcher(model: model)
         payments.start()
-        sources = [cal, claude, notes, music, usage, keys, meeting, news, mixer, roomVolume, weather, clipboard, recorder, stats, scribe, away, leave, payments, dockMusic, dockUsage, dockEvent, corners, dockShelf]
+        sources = [cal, claude, notes, music, usage, keys, meeting, macVolume, roomVolume, weather, clipboard, recorder, stats, scribe, away, leave, payments, dockMusic, dockUsage, dockEvent, corners, dockShelf]
         Driver.shared = Driver(model: model, controller: controller!)
-        snap.start()
         setupMenu()
         log("Lotse gestartet")
         // Stand der Einrichtung als Textdatei – so kann auch Claude nachsehen, was noch fehlt.
         let statusFile = ClaudeSource.base.appendingPathComponent("einrichtung.txt")
         var lastReport = ""
-        let setup = SetupWatcher(model: model, snap: snap)
+        let setup = SetupWatcher(model: model)
         let writeStatus = { [weak self] in
             guard let self else { return }
             cal.check()
-            let status = SetupStatus.read(model: self.model, snap: self.snap)
+            let status = SetupStatus.read(model: self.model)
             setup.tick(status)
             let r = status.report
             if r != lastReport { lastReport = r; try? (r + "\n").write(to: statusFile, atomically: true, encoding: .utf8) }
@@ -1046,13 +1042,10 @@ enum Demo {
             m.mode = .expanded; tall = true
             if let d = ProcessInfo.processInfo.environment["LOTSE_DONE"].flatMap({ Int($0) }) { m.sessions[0].planDone = d }
         case "brief":
-            m.peekNotice = Notice(kind: .info, appID: nil, appName: "", title: "Lädt", body: "82 %", brief: true, symbol: "bolt.fill")
+            m.peekNotice = Notice(kind: .info, appID: nil, appName: "", title: "Erlaubt", body: "npm test", brief: true)
             m.mode = .peek
         case "mail":
             m.peekNotice = Notice(kind: .system, appID: "com.apple.mail", appName: "Mail", title: "Anna Berger", body: "Angebot Q1 – überarbeitete Fassung", card: "mail")
-            m.mode = .peek
-        case "card":
-            m.peekNotice = Notice(kind: .info, appID: nil, appName: "", title: "AirPods Pro", body: "Verbunden", card: "headphones")
             m.mode = .peek
         case "drop": m.mode = .drop
         case "drop-session", "drop-session-three":
@@ -1064,15 +1057,6 @@ enum Demo {
             m.dropTarget = "a"
             m.mode = .drop
         case "work": m.mode = .expanded; m.tab = .work; tall = true
-        case "mix":
-            m.volume = 0.57; m.volumeAdjustable = true; m.outputName = "Externe Kopfhörer"
-            m.outputs = [AudioOut(id: 1, name: "Externe Kopfhörer", symbol: "headphones", current: true),
-                         AudioOut(id: 2, name: "MacBook Pro-Lautsprecher", symbol: "laptopcomputer", current: false),
-                         AudioOut(id: 3, name: "LG HDR WQHD", symbol: "display", current: false)]
-            m.mixApps = [MixApp(id: "com.spotify.client", name: "Spotify", url: Apps.url("com.spotify.client"), scriptable: true, level: 0.8),
-                         MixApp(id: "com.google.chrome", name: "Google Chrome", url: Apps.url("com.google.Chrome"), scriptable: false),
-                         MixApp(id: "us.zoom.xos", name: "Zoom", url: Apps.url("us.zoom.xos"), scriptable: false)]
-            m.mode = .expanded; m.tab = .mix; tall = true
         case "stow": m.mode = .expanded; m.tab = .stow; tall = true; m.shelf = []
         case "to-claude", "to-claude-multi":
             m.mode = .expanded; m.tab = .stow; tall = true

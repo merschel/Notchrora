@@ -23,7 +23,6 @@ Wenn ein Knopf eine Funktion des Modells aufruft, ruft der Treiber genau diese F
 | Dateien ziehen | Ablage-Ziel (`drop`), danach wieder klein | S11, E16 |
 | Datei loslassen | landet in der Ablage, Reiter Ablage offen | E17 |
 | Datei auf eine Session loslassen | Session nach vorn, ⌘V | G (`openSessionRoute`); das Zuklappen danach: E10 |
-| Fenster an den Rand ziehen | Insel bleibt zu (`WindowSnap.dragging`) | – braucht echtes Fensterziehen |
 | Vollbild-Space | Insel unsichtbar, keine Freigabe per Kürzel | – braucht Space-Wechsel |
 | ⌃⌥I | öffnet und hält offen | S6, E08 |
 | ⌃⌥I zweimal | wieder zu, auch ohne Maus | E09 |
@@ -38,7 +37,7 @@ Wenn ein Knopf eine Funktion des Modells aufruft, ruft der Treiber genau diese F
 
 | Knopf | Funktion | Prüfung |
 |---|---|---|
-| Reiter Überblick / Fokus / Mixer / Ablage | `selectTab` | S14, E11 |
+| Reiter Überblick / Fokus / Ablage | `selectTab` | S14, E11 |
 | Zahnrad | öffnet die Einstellungen von Lotse, Insel klappt zu | – öffnet ein Fenster |
 | Ordner-Symbol | Menü Schnellzugriff | G (`showFolders`); Menü braucht Klick |
 
@@ -73,7 +72,7 @@ Wenn ein Knopf eine Funktion des Modells aufruft, ruft der Treiber genau diese F
 | Mitteilung bei zugeklappter Insel: Hinweis, Zähler +1 | S9, E12 |
 | „Später“ | S9, E12, E14 |
 | „Öffnen“ / „Beitreten“ / Klick auf den Hinweis | G (`open` öffnet App oder Link) |
-| Kleine Meldung (Laden, Kopfhörer) verschwindet nach 2,2 s | E15 |
+| Kleine Meldung („Erlaubt“) verschwindet nach 2,2 s | E15 |
 | Große Karte bei offener Insel wartet bis zum Zuklappen | S10, E14 |
 | Karte „Während du weg warst“: „Später“ / „Alles gesehen“ | G (`awayLater`, jetzt schon beim Start angeschlossen); P `away` |
 | Karte „Losgehen“: Verkehrsmittel / „Später“ / „Route“ / „Erlauben“ / „Nicht jetzt“ | G (`leavePick`, `leaveLater`, `leaveAllow`, `leaveNotNow`); Rechnung: `Leave.selfTest`; P `leave`, `leave-ask` |
@@ -91,12 +90,6 @@ Wenn ein Knopf eine Funktion des Modells aufruft, ruft der Treiber genau diese F
 | Mitschnitt Start / Stopp / Neu / Nochmal | G (`toggleRecording`) – kein Mitschnitt im Test |
 | Mitschnitt „Mitschreiben“ / „Text“ / „An Claude“ / „Zeigen“ | G (`transcribe`, `askClaude`) |
 | Notiz (Textfeld) | – Tastatureingabe in der Insel nicht simulierbar |
-
-## Mixer-Reiter
-
-| Knopf | Prüfung |
-|---|---|
-| Lautstärke-Rad, Stumm, Ausgabegerät, App-Regler, Musiktasten | G (`setVolume`, `setMuted`, `setOutput`, `setAppLevel`, `musicAction`); P `mix` |
 
 ## Ablage-Reiter
 

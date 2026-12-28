@@ -21,7 +21,7 @@ enum SetupGap: String, CaseIterable, Identifiable {
     /// Die offenen Punkte in fester Reihenfolge. Nur, was eine eingeschaltete Funktion wirklich braucht.
     static func open(_ s: SetupStatus, uses: SetupUses) -> [SetupGap] {
         var out: [SetupGap] = []
-        if !s.accessibility, uses.dock || uses.snap { out.append(.accessibility) }
+        if !s.accessibility, uses.dock { out.append(.accessibility) }
         if uses.calendar {
             switch s.calendar {
             case .fullAccess: if s.calendars == 0 { out.append(.calendarEmpty) }
@@ -77,7 +77,7 @@ enum SetupGap: String, CaseIterable, Identifiable {
     func todo(relearn: Bool) -> String {
         if relearn, isGrant { return "Nach dem Update nötig: Schalter bei Lotse aus und wieder an." }
         switch self {
-        case .accessibility: return "Ohne sie erscheint nichts am Dock, und Fenster rasten nicht ein."
+        case .accessibility: return "Ohne sie erscheint nichts neben dem Dock."
         case .calendar: return "macOS fragt gleich nach: „Vollzugriff“ wählen."
         case .calendarDenied: return "In den Systemeinstellungen bei Lotse „Vollzugriff“ wählen."
         case .calendarEmpty: return "Konto hinzufügen und dort „Kalender“ einschalten."
@@ -119,12 +119,22 @@ enum SetupGap: String, CaseIterable, Identifiable {
     }
 }
 
+/// The permission „Bedienungshilfen“: reading where the Dock is, and pasting into the session a file was dropped on.
+enum Accessibility {
+    static var trusted: Bool { AXIsProcessTrusted() }
+    /// The dialog of macOS; it also puts Lotse on the list in the system settings.
+    static func ask() {
+        guard !trusted else { return }
+        _ = AXIsProcessTrustedWithOptions([kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true] as CFDictionary)
+    }
+}
+
 /// Welche eingeschalteten Funktionen eine Freigabe brauchen.
 struct SetupUses {
-    var dock = true, snap = true, calendar = true, notices = true
+    var dock = true, calendar = true, notices = true
 
-    static func read(model m: IslandModel, snap: WindowSnap) -> SetupUses {
-        SetupUses(dock: m.dockPlace == .dock && (m.dockUsageOn || m.dockEventOn) || m.dockShelfOn, snap: snap.enabled,
+    static func read(model m: IslandModel) -> SetupUses {
+        SetupUses(dock: m.dockPlace == .dock && (m.dockUsageOn || m.dockEventOn) || m.dockShelfOn,
                   calendar: m.shows("home.date") || m.dockEventOn || m.leaveOn, notices: m.shows("home.notices"))
     }
 }
@@ -192,7 +202,6 @@ extension IslandModel {
 /// Hält die Liste aktuell und zeigt die Karte genau einmal je Update. `tick` ruft der Fünf-Sekunden-Takt der Einrichtung.
 final class SetupWatcher {
     private let model: IslandModel
-    private let snap: WindowSnap
     private let store: UserDefaults
     private let build: String
     private let born = Date()
@@ -203,10 +212,10 @@ final class SetupWatcher {
     /// Erst nach ein paar Sekunden steht fest, was wirklich fehlt (Mitteilungen und Kalender lesen nebenher).
     var settle: TimeInterval = 6
 
-    init(model: IslandModel, snap: WindowSnap, store: UserDefaults = .standard, onboarded: Bool = OnboardingWindow.done,
+    init(model: IslandModel, store: UserDefaults = .standard, onboarded: Bool = OnboardingWindow.done,
          build: String = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "1",
          signature: String? = SetupWatcher.signature()) {
-        self.model = model; self.snap = snap; self.store = store; self.build = build
+        self.model = model; self.store = store; self.build = build
         // Wer Lotse gerade zum ersten Mal startet, hat den Assistenten vor sich und braucht keine Karte.
         if onboarded { cardDue = store.string(forKey: "setupCardBuild") != build } else { store.set(build, forKey: "setupCardBuild") }
         if let signature {
@@ -231,7 +240,7 @@ final class SetupWatcher {
 
     func tick(_ status: SetupStatus, uses: SetupUses? = nil, onboarded: Bool = OnboardingWindow.done) {
         guard !model.gapsTest, onboarded else { return }
-        var next = SetupGap.open(status, uses: uses ?? .read(model: model, snap: snap))
+        var next = SetupGap.open(status, uses: uses ?? .read(model: model))
         // Zugriff da, Kalender noch nicht gelesen: abwarten, sonst käme „verbunden“ vor „kein Konto gefunden“.
         if status.calendar == .fullAccess, status.calendars == nil, let old = model.calendarGap { next.append(old) }
         let topics = Set(next.map(\.topic))
@@ -263,7 +272,7 @@ final class SetupWatcher {
             catch { log("Einrichtung: Verbinden mit Claude ging nicht"); model.openSetup?() }
         case .accessibility where !promptedAX && !model.setupRelearn:
             // Der Dialog von macOS trägt Lotse in die Liste ein und führt selbst in die Systemeinstellungen.
-            promptedAX = true; snap.askPermission()
+            promptedAX = true; Accessibility.ask()
         default: if let url = g.settingsURL { NSWorkspace.shared.open(url) }
         }
     }
@@ -524,17 +533,16 @@ extension SetupGap {
         check(gaps { $0.calendars = nil }.isEmpty, "Kalender noch nicht gelesen ist kein fehlendes Konto")
         check(gaps { $0.notices = false } == [.notices], "Festplattenvollzugriff")
         check(gaps { $0.hooks = .partial } == [.hooks] && gaps { $0.hooks = .missing; $0.claudeCode = false }.isEmpty, "Claude-Hooks")
-        check(open(SetupStatus(), uses: SetupUses(dock: false, snap: false, calendar: false, notices: false)).isEmpty, "abgeschaltete Funktion meldet sich")
+        check(open(SetupStatus(), uses: SetupUses(dock: false, calendar: false, notices: false)).isEmpty, "abgeschaltete Funktion meldet sich")
 
         // Eigener Speicher, damit der Test die echten Einstellungen nicht anfasst.
         let suite = "local.lotse.selftest.setup"
         guard let store = UserDefaults(suiteName: suite) else { return bad + ["Einrichtung: kein Testspeicher"] }
         store.removePersistentDomain(forName: suite)
         defer { store.removePersistentDomain(forName: suite) }
-        let snap = WindowSnap()
         func start(_ build: String, onboarded: Bool = true, signature: String = "a") -> (IslandModel, SetupWatcher) {
             let m = IslandModel(persist: false)
-            let w = SetupWatcher(model: m, snap: snap, store: store, onboarded: onboarded, build: build, signature: signature)
+            let w = SetupWatcher(model: m, store: store, onboarded: onboarded, build: build, signature: signature)
             w.settle = 0
             return (m, w)
         }

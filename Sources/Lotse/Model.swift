@@ -8,7 +8,7 @@ enum SessionRoute {
     case terminal(String)       // die App, in der die Session läuft
     case none                   // nur die Claude-App, ohne bestimmte Unterhaltung
 }
-enum Tab: String, CaseIterable { case home, work, mix, stow }
+enum Tab: String, CaseIterable { case home, work, stow }
 
 struct Notice: Identifiable {
     enum Kind { case system, claude, calendar, info }
@@ -23,8 +23,8 @@ struct Notice: Identifiable {
     var sessionID: String? = nil
     var agent = Agent.claude       // welche Coding-KI sich meldet (bei `kind == .claude`)
     var brief = false              // kurze Bestätigung ohne Knöpfe
-    var symbol: String? = nil      // Symbol für kleine Meldungen (Laden, Kopfhörer …)
-    var card: String? = nil        // gestaltete Geräte-Karte, z. B. "headphones"
+    var symbol: String? = nil      // Symbol für kleine Meldungen (z. B. „Erlaubt“)
+    var card: String? = nil        // gestaltete Karte, z. B. "mail"
     /// Claude wartet auf dich (Freigabe, Frage, Eingabe): Punkt, Ring und Hauptknopf sind dann golden.
     var needsYou: Bool { kind == .claude && [agent.needsYou, agent.waits, agent.asks].contains(title) }
     /// Nummer des Eintrags in der Mitteilungszentrale – verschwindet er dort (gelesen, weggeklickt), geht er auch hier.
@@ -50,15 +50,6 @@ extension Notice.Kind {
         default: self = .system
         }
     }
-}
-
-/// Eine App, die gerade Ton ausgibt (für den Mixer).
-struct MixApp: Identifiable, Equatable {
-    let id: String
-    var name: String
-    var url: URL?
-    var scriptable: Bool           // hat einen eigenen Regler (Spotify, Musik)
-    var level: Double? = nil       // 0…1, nur für Apps mit eigenem Regler
 }
 
 /// Wozu ein Kalender gehört. Die Zuordnung hängt am Kalender; jeder Termin erbt sie.
@@ -321,17 +312,12 @@ final class IslandModel: ObservableObject {
     var askWeatherCity: (() -> Void)?
     var showFolders: (() -> Void)?
 
-    // Mixer
+    // Ton des Macs (`MacVolume`), für das Musik-Menü
     @Published var volume = 0.0            // Gesamtlautstärke 0…1
     @Published var muted = false
     @Published var volumeAdjustable = false
     @Published var outputName = ""
-    @Published var outputs: [AudioOut] = []
-    var setOutput: ((AudioOut) -> Void)?
-    @Published var mixApps: [MixApp] = []
     var setVolume: ((Double) -> Void)?
-    var setMuted: ((Bool) -> Void)?
-    var setAppLevel: ((String, Double) -> Void)?
 
     // Besprechungsmodus: im Call keine Inhalte in Hinweisen, beim Bildschirmteilen gar keine Hinweise.
     enum Meeting: String { case auto, on, off }
@@ -784,7 +770,7 @@ final class IslandModel: ObservableObject {
         }
         if peek, let gate = peekGate, !gate(notice) { heldPeeks.append(notice); return }
         // Freigaben und kurze Bestätigungen kommen immer durch; alles andere schweigt, solange der Bildschirm geteilt wird.
-        // Nur Lotses eigene kleine Meldungen (Laden, Kopfhörer) kommen immer durch – eine Mail-Karte nicht.
+        // Nur Lotses eigene kleine Meldungen („Erlaubt“, „Beantwortet“) kommen immer durch – eine Mail-Karte nicht.
         // „Termin beginnt gleich" kommt auch beim Bildschirmteilen durch – dann ohne Titel.
         let meetingNow = notice.kind == .calendar && notice.sound
         let urgent = meetingNow || (notice.small && notice.kind == .info) || (notice.sessionID != nil && asks.contains { $0.sessionID == notice.sessionID })

@@ -390,7 +390,7 @@ struct LightRing: View, Animatable {
         if ripple > 0.01 { base.stroke(circle(c, mix(rd, u * 0.97, k)), with: .color(tone.color(ripple)), lineWidth: max(1, u * 0.05)) }
     }
 
-    /// Glaslinse mit doppelter Kante, oben links und unten rechts am hellsten. `LensIcon` fasst damit auch Mail und Kopfhörer.
+    /// Glaslinse mit doppelter Kante, oben links und unten rechts am hellsten. `LensIcon` fasst damit auch Mail.
     static func glass(_ g: GraphicsContext, _ c: CGPoint, _ u: Double, _ tone: RGB, _ power: Double) {
         let r = 0.74 * u
         func ring(_ r: Double) -> Path { Path(ellipseIn: CGRect(x: c.x - r, y: c.y - r, width: 2 * r, height: 2 * r)) }
