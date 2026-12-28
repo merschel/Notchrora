@@ -874,7 +874,7 @@ enum Demo {
             m.limits[0] = UsageLimit(label: "5 Stunden", percent: 97, resets: now.addingTimeInterval(1800))
         case let w where w.hasPrefix("wave-"):
             m.unread = 0; m.events = []; m.wave = WaveStyle(rawValue: String(w.dropFirst(5))) ?? .fine
-        // Island „Nur Licht“: light-rest, -work, -plan (LOTSE_PLAN=3/5, LOTSE_STEP_T=60), -wait, -done, -rec; colour with LOTSE_ACT=read|write|run|web.
+        // Island „Nur Licht“: light-rest, -work, -plan (LOTSE_PLAN=3/5, LOTSE_STEP_T=60), -wait, -ask, -question, -done, -rec; colour with LOTSE_ACT=read|write|run|web.
         case let l where l.hasPrefix("light-"):
             m.islandSize = .light; m.unread = 0; m.events = []; m.asks = []; m.sessions = [m.sessions[0]]
             let p = (env["LOTSE_PLAN"] ?? "3/5").split(separator: "/").compactMap { Int($0) }
@@ -882,6 +882,12 @@ enum Demo {
             m.sessions[0].activity = env["LOTSE_ACT"].flatMap(Activity.init)
             if l == "light-rest" { m.sessions = [] }
             if l == "light-wait" { m.sessions[0].status = .waiting }
+            if l == "light-ask" || l == "light-question" {
+                m.sessions[0].status = .waiting
+                var a = PermissionAsk(id: "p", sessionID: m.sessions[0].id, project: "lotse", tool: "Bash", detail: "./build.sh", summary: "App bauen und installieren")
+                if l == "light-question" { a.questions = [.init(header: "", text: "Welche Farbe sollen die Marken am Rand bekommen?", options: ["Limette", "Weiß"], multi: false)] }
+                m.asks = [a]
+            }
             if l == "light-done" { m.sessions[0].status = .done; m.sessions[0].doneAt = now }
             if l == "light-rec" { m.recState = .recording(since: now.addingTimeInterval(-754)) }
         case "compact-calm": m.sessions = []; m.track?.isPlaying = false; m.events = []

@@ -200,7 +200,12 @@ private struct GeneralPane: View {
                          : model.islandSize == .slim ? "Neben dem Notch stehen nur das Leuchtfeuer und Laufzeit oder Zähler. Texte siehst du, sobald du mit der Maus auf die Insel gehst."
                          : "Statt der Insel leuchtet ein durchsichtiges Nordlicht um den Notch, seine Farbe zeigt, was Claude gerade tut. Hat Claude einen Plan, wandert es von oben links um den Notch: Was fertig ist, leuchtet stärker, und die Linie am Rand hat ein Stück je Schritt. Braucht Claude dich, leuchtet alles golden und viel größer. Ein roter Halbkreis oben rechts heißt Mitschnitt. Alles andere siehst du, sobald du mit der Maus auf den Notch gehst.")
                         .font(.caption).foregroundStyle(.secondary)
-                    if model.islandSize == .light { NotchLight.Legend() }
+                    if model.islandSize == .light {
+                        NotchLight.Legend()
+                        Toggle("Bei Claude von selbst aufklappen", isOn: $model.claudeOpens)
+                        Text("Aus: Ist Claude fertig, leuchten alle Farben weiter, bis du mit der Maus auf den Notch gehst, höchstens eine Minute. Braucht Claude dich, wächst der Notch zur Seite und nennt den Grund. Erlauben und beantworten kannst du, sobald du mit der Maus darauf gehst.")
+                            .font(.caption).foregroundStyle(.secondary)
+                    }
                 }
                 Picker("Anzeige, wenn Claude arbeitet", selection: Binding(get: { model.wave }, set: { style in
                     model.wave = style

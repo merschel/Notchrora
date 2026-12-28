@@ -111,9 +111,12 @@ struct PlanSteps: Equatable {
 
 /// What the light at the notch says. Only one thing at a time, in this order of importance.
 enum NotchState: Equatable {
-    case none, waiting, done(Date), working(Activity?)
+    /// `stays`: nothing else is running, so the light waits until it has been seen.
+    case none, waiting, done(Date, stays: Bool), working(Activity?)
 
     static let flash: TimeInterval = 1.9
+    /// So long „fertig“ keeps shining, if the pointer does not come to the notch before.
+    static let glow: TimeInterval = 60
 
     @MainActor static func of(_ m: IslandModel, now: Date = Date()) -> NotchState {
         // While the states are being shown (`runTour`), only its own session counts.
@@ -121,7 +124,10 @@ enum NotchState: Equatable {
         if tour.isEmpty && !m.asks.isEmpty || sessions.contains(where: { $0.status == .waiting }) { return .waiting }
         // Like the wave before: no sign of work while the screen is shared, or if it is switched off.
         guard !m.discreet, m.wave != .off else { return .none }
-        if let at = sessions.filter({ $0.status == .done }).compactMap(\.doneAt).max(), (0..<flash).contains(now.timeIntervalSince(at)) { return .done(at) }
+        if let at = sessions.filter({ $0.status == .done }).compactMap(\.doneAt).max() {
+            let t = now.timeIntervalSince(at), stays = !sessions.contains { $0.status == .working }
+            if (0..<(stays ? glow : flash)).contains(t), !stays || at > m.lastSeen { return .done(at, stays: stays) }
+        }
         // The session whose steps are shown also gives the colour.
         if let s = sessions.first(where: { $0.status == .working && $0.planTotal > 0 }) ?? sessions.first(where: { $0.status == .working }) { return .working(s.activity) }
         return m.now < m.wavePreviewUntil ? .working(nil) : .none
@@ -131,7 +137,7 @@ enum NotchState: Equatable {
         switch self {
         case .none: return nil
         case .waiting: return .waiting
-        case .done: return .done
+        case .done(_, let stays): return stays ? .finished : .done
         case .working(let a): return .working(a)
         }
     }
@@ -146,6 +152,7 @@ enum NotchState: Equatable {
         case .waiting:
             let who = m.asks.first?.agent ?? m.sessions.first { $0.status == .waiting }?.agent ?? .claude
             parts.append("\(who.name) braucht dich")
+            if let w = NotchWings.of(m), !m.asks.isEmpty { parts.append(([w.kind, w.project, w.matter].filter { !$0.isEmpty }).joined(separator: ", ")) }
         case .done: parts.append("fertig")
         case .working(let a):
             let who = TopRow.workingForTrail(m)?.agent ?? .claude
@@ -156,20 +163,73 @@ enum NotchState: Equatable {
     }
 }
 
+/// Claude needs you: the island grows out of the notch to both sides and says what it is about, left the kind, right the matter. There are no
+/// buttons here on purpose. Whoever allows something must see all of it, and that needs the open island (pointer on the notch, or ⌃⌥Y).
+struct NotchWings: Equatable {
+    var kind: String
+    var project = ""
+    var matter = ""
+
+    /// Air at the outer end and next to the notch; and the widest a wing may become.
+    static let outer: CGFloat = 12, inner: CGFloat = 10, most: CGFloat = 190
+
+    @MainActor static func of(_ m: IslandModel) -> NotchWings? {
+        guard m.lightOnly, NotchState.of(m) == .waiting else { return nil }
+        if m.sessions.contains(where: { $0.id == "tour" }) { return NotchWings(kind: "Freigabe", project: "Vorführung", matter: "App neu bauen") }
+        guard let a = m.asks.first(where: { !$0.later }) else {
+            // Put off with „Später“: the golden light alone remains.
+            guard m.asks.isEmpty, let s = m.sessions.first(where: { $0.status == .waiting }) else { return nil }
+            return NotchWings(kind: "\(s.agent.name) wartet", matter: m.discreet ? "auf dich" : s.project)
+        }
+        let kind = a.isQuestion ? "Frage" : a.risk.isEmpty ? "Freigabe" : "Riskante Freigabe"
+        // In a call or while the screen is shared neither project nor contents.
+        if m.discreet { return NotchWings(kind: kind, matter: "von \(a.agent.name)") }
+        let first = (a.isQuestion ? a.questions[0].text : a.summary.isEmpty ? a.detail : a.summary).components(separatedBy: "\n").first ?? ""
+        return NotchWings(kind: kind, project: a.project, matter: first.isEmpty ? ClaudeSource.readable(a.tool) : a.isQuestion ? first : ClaudeSource.shorten(first))
+    }
+
+    private static func measure(_ s: String) -> CGFloat { ceil((s as NSString).size(withAttributes: [.font: NSFont.menuBarFont(ofSize: 0)]).width) }
+    /// Both sides are equally wide, the notch stays in the middle.
+    @MainActor static func width(_ m: IslandModel) -> CGFloat {
+        guard let w = of(m) else { return 0 }
+        let text = max(measure(w.kind + (w.project.isEmpty ? "" : " · " + w.project)), measure(w.matter))
+        return min(most, NotchShape.earWidth + outer + text + 2 + inner)
+    }
+
+    struct Row: View {
+        var wings: NotchWings
+        var notch: CGFloat
+        var body: some View {
+            HStack(spacing: 0) {
+                (Text(wings.kind).foregroundColor(Theme.gold) + Text(wings.project.isEmpty ? "" : " · " + wings.project).foregroundColor(Theme.soft))
+                    .truncationMode(.tail).frame(maxWidth: .infinity, alignment: .leading)
+                Color.clear.frame(width: notch + 2 * inner)
+                Text(wings.matter).foregroundColor(Theme.text).truncationMode(.tail).frame(maxWidth: .infinity, alignment: .trailing)
+            }
+            .font(Theme.bar).lineLimit(1)
+            .padding(.horizontal, NotchShape.earWidth + outer)
+        }
+        private var inner: CGFloat { NotchWings.inner }
+        private var outer: CGFloat { NotchWings.outer }
+    }
+}
+
 /// The outline of the notch as a line one can walk along: down its left side, around both rounded corners, up the right side.
 struct NotchEdge: Equatable {
     /// The notch in the coordinates of the light: `left` before it, `strip` high.
     var left: CGFloat, width: CGFloat, strip: CGFloat
-    static let radius: CGFloat = 10
+    var radius: CGFloat = 10
 
-    var side: CGFloat { max(0, strip - Self.radius) }
-    var arc: CGFloat { Self.radius * .pi / 2 }
-    var flat: CGFloat { max(0, width - 2 * Self.radius) }
+    /// The whole picture: the notch and the room around it.
+    var room: CGSize { CGSize(width: left + width + NotchLight.beside, height: strip + NotchLight.below) }
+    var side: CGFloat { max(0, strip - radius) }
+    var arc: CGFloat { radius * .pi / 2 }
+    var flat: CGFloat { max(0, width - 2 * radius) }
     var length: CGFloat { 2 * side + 2 * arc + flat }
 
     /// Point and outward direction at `s`.
     func at(_ s: CGFloat) -> (p: CGPoint, n: CGVector) {
-        let r = Self.radius, right = left + width
+        let r = radius, right = left + width
         if s <= side { return (CGPoint(x: left, y: s), CGVector(dx: -1, dy: 0)) }
         if s <= side + arc {
             let a = (s - side) / r, n = CGVector(dx: -cos(a), dy: sin(a))
@@ -227,7 +287,7 @@ struct NotchLight: View {
     static let recording = CGSize(width: 11, height: 5.5)
 
     enum Look: Hashable {
-        case working(Activity?), waiting, done
+        case working(Activity?), waiting, done, finished
         /// Only while Claude works the light shows how far it is. When it needs you, everything shines.
         var wanders: Bool { if case .working = self { return true } else { return false } }
         /// Length of the light below the notch and at its sides. When Claude needs you, it is twice as large.
@@ -237,22 +297,33 @@ struct NotchLight: View {
             switch self {
             case .working(let a): return a?.tones ?? Activity.thinking
             case .waiting: return [Theme.gold, Color(red: 1, green: 0.74, blue: 0.36)]
-            case .done: return Theme.tones.wave
+            // All colours at once: the work is done.
+            case .done, .finished: return [Activity.write, .read, .run, .web].map { $0.tones[0] }
             }
         }
     }
 
     var body: some View {
         let state = NotchState.of(model), plan = state.look?.wanders == true ? PlanSteps.of(model) : nil
-        let edge = NotchEdge(left: Self.beside, width: model.notchWidth, strip: model.topInset + IslandView.chin)
+        // With wings the island itself is the edge; its black is narrower than its frame by the ears of `NotchShape`.
+        let wide = NotchWings.width(model) > 0, width = wide ? IslandView.compactWidth(model) - 2 * NotchShape.earWidth : model.notchWidth
+        let edge = NotchEdge(left: Self.beside, width: width, strip: model.topInset + IslandView.chin, radius: wide ? 11 : 10)
         ZStack(alignment: .topLeading) {
             if let look = state.look { Glow(look: look, share: plan?.share, edge: edge).transition(.opacity.animation(Motion.fade)) }
             if let plan { RunningPiece(plan: plan, edge: edge).transition(.opacity.animation(Motion.fade)) }
             // A running recording must never go unnoticed, whatever else is shown.
             if case .recording = model.recState { RecordTab(edge: edge) }
         }
-        .frame(width: model.notchWidth + 2 * Self.beside, height: edge.strip + Self.below, alignment: .topLeading)
+        .frame(width: width + 2 * Self.beside, height: edge.strip + Self.below, alignment: .topLeading)
+        // The light takes its new place at once; only its brightness moves. Growing frame by frame it would be drawn anew each time.
+        .transaction(value: width) { $0.animation = nil }
         .allowsHitTesting(false).accessibilityHidden(true)
+        .onChange(of: state, initial: true) { _, new in
+            // Nothing else tells the island when „fertig“ is over.
+            guard case .done(let at, let stays) = new else { return }
+            let end = at.addingTimeInterval((stays ? NotchState.glow : NotchState.flash) + 0.05).timeIntervalSinceNow
+            DispatchQueue.main.asyncAfter(deadline: .now() + max(0, end)) { model.now = Date() }
+        }
     }
 
     struct RecordTab: View {
@@ -429,11 +500,11 @@ struct NotchLight: View {
     struct Legend: View {
         var body: some View {
             let rows: [(Color, String)] = Activity.allCases.map { ($0.tones[0], ["read": "liest", "write": "schreibt", "run": "führt aus", "web": "Internet"][$0.rawValue]!) }
-                + [(Activity.thinking[0], "denkt nach"), (Theme.gold, "braucht dich")]
+                + [(Activity.thinking[0], "denkt nach"), (Theme.gold, "braucht dich"), (.clear, "fertig")]
             HStack(spacing: 12) {
                 ForEach(rows, id: \.1) { row in
                     HStack(spacing: 5) {
-                        Circle().fill(row.0).overlay(Circle().strokeBorder(.primary.opacity(0.25), lineWidth: 0.5)).frame(width: 9, height: 9)
+                        Circle().fill(row.1 == "fertig" ? AnyShapeStyle(AngularGradient(colors: Look.finished.tones + [Look.finished.tones[0]], center: .center)) : AnyShapeStyle(row.0)).overlay(Circle().strokeBorder(.primary.opacity(0.25), lineWidth: 0.5)).frame(width: 9, height: 9)
                         Text(row.1).font(.caption).foregroundStyle(.secondary)
                     }
                 }
@@ -479,7 +550,9 @@ class NotchLayerView: NSView {
     override func viewDidMoveToWindow() { super.viewDidMoveToWindow(); redo() }
     override func viewDidChangeBackingProperties() { super.viewDidChangeBackingProperties(); redo() }
 
-    func redo() { if let s = window?.backingScaleFactor, bounds.width > 20 { build(bounds.size, s) } }
+    /// Fixed by what is shown, not by the frame: that one may still be on its way.
+    var wanted: CGSize? { nil }
+    func redo() { if let s = window?.backingScaleFactor, bounds.width > 20 { build(wanted ?? bounds.size, s) } }
     func build(_ size: CGSize, _ scale: CGFloat) {}
 
     /// Hidden window: stand still. All animations hang on the same clock and go on where they would be.
@@ -507,6 +580,7 @@ class NotchLayerView: NSView {
 }
 
 final class GlowLayerView: NotchLayerView {
+    override var wanted: CGSize? { edge?.room }
     private struct Form: Hashable { var look: NotchLight.Look; var share: PlanSteps.Share? }
     private var form: Form?, edge: NotchEdge?, running = true
     private var built: Form?, base: (NotchEdge, CGSize, CGFloat)?
@@ -561,13 +635,19 @@ final class GlowLayerView: NotchLayerView {
         switch form.look {
         case .working: break
         case .waiting: inner.add(Self.loop("opacity", NotchLight.Glow.pulse) { 0.8 + 0.2 * $0 }, forKey: "pulse")
+        case .finished: inner.add(Self.loop("opacity", 5) { 0.82 + 0.18 * $0 }, forKey: "breath")
         case .done:
             let a = CAKeyframeAnimation(keyPath: "opacity")
             a.values = [0, 1, 1, 0]; a.keyTimes = [0, 0.16, 0.4, 1]; a.duration = NotchState.flash
             inner.opacity = 0
             inner.add(a, forKey: "flash")
         }
-        if !fresh { group.add(Self.fading(from: 0, to: 1), forKey: "fade") }
+        if !fresh { group.add(Self.fading(from: 0, to: 1), forKey: "fade") } else if base != nil {
+            // The island has just become wider or narrower: the light comes when it has arrived.
+            let a = Self.fading(from: 0, to: 1)
+            a.beginTime = root.convertTime(now, from: nil) + 0.2; a.duration = 0.5; a.fillMode = .backwards
+            group.add(a, forKey: "fade")
+        }
         built = form; base = (edge, size, scale); changed = now
     }
 
@@ -582,6 +662,7 @@ final class GlowLayerView: NotchLayerView {
 }
 
 final class RunningLayerView: NotchLayerView {
+    override var wanted: CGSize? { edge?.room }
     private var plan: PlanSteps?, edge: NotchEdge?, running = true
     private var built: (PlanSteps, NotchEdge, CGSize, CGFloat)?
 
@@ -719,6 +800,8 @@ extension NotchLight {
             ("Plan", .working(.read), true, { m in m.sessions.removeAll { $0.status != .working }; m.sessions[0].activity = .read }),
             ("braucht dich", .waiting, true, { m in m.sessions = [m.sessions[0]]; m.sessions[0].status = .waiting }),
             ("fertig", nil, false, { m in m.sessions = [m.sessions[0]]; m.sessions[0].status = .done; m.sessions[0].doneAt = Date() }),
+            ("fertig gesehen", NotchState.none, false, { m in m.sessions = [m.sessions[0]]; m.sessions[0].status = .done; m.sessions[0].doneAt = Date(); m.setHover(true); m.setHover(false) }),
+            ("fertig vorbei", NotchState.none, false, { m in m.sessions = [m.sessions[0]]; m.sessions[0].status = .done; m.sessions[0].doneAt = Date().addingTimeInterval(-NotchState.glow - 1) }),
             ("Besprechung", NotchState.none, false, { m in m.sessions.removeAll { $0.status != .working }; m.inCall = true }),
             ("Anzeige aus", NotchState.none, false, { m in m.sessions.removeAll { $0.status != .working }; m.wave = .off }),
         ]
@@ -731,20 +814,22 @@ extension NotchLight {
                 if recording { m.recState = .recording(since: now) }
                 let got = NotchState.of(m)
                 if let want { check(got == want, "\(name): Zustand \(got)") }
-                if name == "fertig" { if case .done = got {} else { check(false, "Fertig nicht erkannt") } }
+                if name == "fertig" { check(got.look == .finished, "Fertig leuchtet nicht weiter") }
                 let shown = got == .none ? nil : PlanSteps.of(m)
                 check((shown != nil) == steps, "\(name): Schritte \(shown == nil ? "fehlen" : "zu viel")")
                 if let shown { check(shown.done == 2 && shown.total == 5, "\(name): Plan falsch gelesen") }
                 check(NotchState.spoken(m).contains("Mitschnitt") == recording && NotchState.spoken(m).contains("Schritt 3 von 5") == steps, "\(name): VoiceOver sagt „\(NotchState.spoken(m))“")
-                check(IslandView.compactWidth(m) == m.notchWidth, "\(name): \(IslandView.compactWidth(m)) pt breit statt \(m.notchWidth)")
+                // Only when Claude needs you the island comes out of the notch, and then to both sides.
+                let whole = IslandView.compactWidth(m), wide = got == .waiting, span = wide ? whole - 2 * NotchShape.earWidth : m.notchWidth
+                check(wide ? whole > m.notchWidth + 80 && whole <= m.notchWidth + 2 * NotchWings.most : whole == m.notchWidth, "\(name): \(whole) pt breit, Notch \(m.notchWidth)")
                 guard let img = LayoutCheck.render(m), let px = LayoutCheck.Pixels(img) else { check(false, "\(name): kein Bild"); continue }
-                let from = Int((CGFloat(px.w) - m.notchWidth) / 2), to = px.w - from, strip = Int(m.topInset)
+                let from = Int((CGFloat(px.w) - span) / 2), to = px.w - from, strip = Int(m.topInset)
                 func touched(_ x: Int, _ y: Int) -> Bool { let (r, g, b) = px.rgb(x, y); return r < 246 || g > 9 || b < 246 }
                 func count(_ xs: Range<Int>, _ ys: Range<Int>) -> Int { ys.reduce(0) { n, y in n + xs.filter { touched($0, y) }.count } }
                 let lit = got != .none, tag = name + (recording ? " mit Mitschnitt" : "")
                 // Without steps only the soft light around the rounding, with them a narrow strip on the left; never anything further out.
                 let long = got.look?.full ?? 0, side = Int(got.look?.side ?? 0) + 6, room = steps ? side + 3 : side
-                check(count(0..<(from - room), 0..<120) == 0, "\(tag): Licht zu weit links")
+                check(count(0..<(from - room - (wide ? 2 : 0)), 0..<120) == 0, "\(tag): Licht zu weit links")
                 check(count((to + max(room, recording ? Int(NotchLight.recording.height) + 4 : 0))..<px.w, 0..<120) == 0, "\(tag): Licht zu weit rechts")
                 check(count(from..<to, (strip + Int(long * 1.15) + 6)..<120) == 0, "\(tag): Licht zu weit unten")
                 check((count((from - 4)..<from, (strip - 6)..<strip) > 0) == lit && (count(to..<(to + 4), (strip - 6)..<strip) > 0) == lit, "\(tag): Licht an den Rundungen \(lit ? "fehlt" : "zu viel")")
@@ -755,12 +840,45 @@ extension NotchLight {
                 if name == "Plan" { check(Double(l) > 1.8 * Double(r) && r > 0, "\(tag): Fertiges leuchtet nicht stärker (\(l) gegen \(r))") }
                 if name == "braucht dich" { check(Double(l) > 0.6 * Double(r) && Double(r) > 0.6 * Double(l), "\(tag): Gold leuchtet nicht überall (\(l) gegen \(r))") }
                 // Nothing beside the notch is opaque black like an island.
-                check(!(0..<strip).contains { y in ((from - 36)..<(from - 1)).contains { px.lum($0, y) < 40 } }, "\(tag): schwarze Fläche links")
+                check(wide || !(0..<strip).contains { y in ((from - 36)..<(from - 1)).contains { px.lum($0, y) < 40 } }, "\(tag): schwarze Fläche links")
                 // The recording sticks to the upper right corner, whatever else is shown.
                 let red = (4..<9).allSatisfy { y in let (r, g, b) = px.rgb(to + 3, y); return r > 235 && (90...140).contains(g) && (85...130).contains(b) }
                 check(red == recording, "\(tag): Mitschnitt \(red ? "zu viel" : "fehlt oben rechts")")
             }
         }
+
+        // While something else is still running, „fertig“ only flashes.
+        let both = Demo.build(mode: "compact", notch: true).0
+        both.asks = []; both.wave = .fine; both.meetingSetting = .off; both.islandSize = .light
+        both.sessions = [both.sessions[0], both.sessions[0]]; both.sessions[1].status = .done; both.sessions[1].doneAt = Date()
+        check(NotchState.of(both).look == .done, "Fertig neben laufender Arbeit blitzt nicht nur auf")
+        both.sessions[1].doneAt = Date().addingTimeInterval(-3)
+        if case .working = NotchState.of(both) {} else { check(false, "Fertig verdeckt laufende Arbeit") }
+
+        // Claude's notices stay closed, but nothing is ever answered unseen.
+        let m = Demo.build(mode: "compact", notch: true).0
+        m.asks = []; m.wave = .fine; m.meetingSetting = .off; m.islandSize = .light; m.claudeOpens = false; m.islandVisible = true
+        m.sessions = [m.sessions[0]]; m.sessions[0].status = .waiting
+        let sid = m.sessions[0].id
+        func note(_ title: String) -> Notice { Notice(kind: .claude, appID: nil, appName: "Claude", title: title, body: "x", sessionID: sid) }
+        var ask = PermissionAsk(id: "w", sessionID: sid, project: "lotse", tool: "Bash", detail: "rm -rf build\nsudo reboot")
+        m.asks = [ask]; m.post(note(Agent.claude.waits))
+        check(m.mode == .compact, "Rückfrage klappt trotz „Nur Licht“ auf")
+        check(NotchWings.of(m) == NotchWings(kind: "Freigabe", project: "lotse", matter: "rm -rf build"), "Seiten zeigen die Freigabe falsch")
+        check(m.visibleAsk == nil, "Freigabe gilt als gesehen, obwohl nur die Seiten zu sehen sind")
+        ask.risk = "löscht"; m.asks = [ask]; check(NotchWings.of(m)?.kind == "Riskante Freigabe", "Seiten verschweigen das Risiko")
+        m.meetingSetting = .on
+        check(NotchWings.of(m).map { !($0.kind + $0.project + $0.matter).contains("lotse") && !$0.matter.contains("rm") } == true, "Seiten zeigen in der Besprechung Inhalte")
+        m.meetingSetting = .off
+        ask.later = true; m.asks = [ask]; check(NotchWings.of(m) == nil && NotchState.of(m) == .waiting, "„Später“ lässt die Seiten offen oder löscht das Gold")
+        ask.later = false; m.asks = [ask]; m.resurfaceAsk()
+        check(m.mode == .peek && m.visibleAsk?.id == "w", "Kürzel holt die Freigabe nicht hervor")
+        m.mode = .compact; m.asks = []; m.sessions[0].status = .done; m.sessions[0].doneAt = Date(); m.post(note(Agent.claude.finished))
+        check(m.mode == .compact, "Fertig klappt trotz „Nur Licht“ auf")
+        m.claudeOpens = true; m.post(note(Agent.claude.finished)); check(m.mode == .peek, "Schalter „von selbst aufklappen“ wirkt nicht")
+        m.mode = .compact; m.claudeOpens = false; m.wave = .off; m.post(note(Agent.claude.finished)); check(m.mode == .peek, "Ohne Licht verschwindet „fertig“ spurlos")
+        m.mode = .compact; m.wave = .fine; m.islandSize = .wide; m.post(note(Agent.claude.finished)); check(m.mode == .peek, "Breite Insel klappt nicht mehr auf")
+        m.mode = .compact
 
         // The layers in a window that never reaches the screen.
         let size = CGSize(width: 185 + 2 * beside, height: 33 + below), v = GlowLayerView(frame: CGRect(origin: .zero, size: size)), p = RunningLayerView(frame: v.frame), holder = NSView(frame: v.frame)

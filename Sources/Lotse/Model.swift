@@ -375,7 +375,7 @@ final class IslandModel: ObservableObject {
         if mode == .expanded { withAnimation(Motion.content) { tab = .home }; return }
         post(Notice(kind: .claude, appID: ask.agent.bundle, appName: "\(ask.agent.name) · \(ask.project)",
                     title: ask.agent.waits, body: ask.summary.isEmpty ? ask.detail : ask.summary,
-                    sessionID: ask.sessionID, agent: ask.agent))
+                    sessionID: ask.sessionID, agent: ask.agent), open: true)
     }
     @Published var hasNotch = false
     @Published var notchWidth: CGFloat = 0
@@ -457,6 +457,17 @@ final class IslandModel: ObservableObject {
     func previewWave() {
         wavePreviewUntil = Date().addingTimeInterval(20)
         DispatchQueue.main.asyncAfter(deadline: .now() + 20.5) { [weak self] in self?.now = Date() }
+    }
+    /// „Nur Licht“: the island also opens by itself when Claude is done or needs you (Settings → Aussehen). Off: the light says it.
+    @Published var claudeOpens = UserDefaults.standard.bool(forKey: "claudeOpens") {
+        didSet { if loaded { UserDefaults.standard.set(claudeOpens, forKey: "claudeOpens") } }
+    }
+    /// When the pointer last was on the island: the light for „fertig“ has been seen then.
+    private(set) var lastSeen = Date.distantPast
+    /// Claude's notice stays closed, because the light at the notch (and its wings) already says the same.
+    func lightSays(_ n: Notice) -> Bool {
+        guard lightOnly, !claudeOpens, n.kind == .claude, n.sessionID != nil, !sessions.contains(where: { $0.id == "tour" }) else { return false }
+        return n.needsYou || n.title == n.agent.finished && !discreet && wave != .off
     }
     /// The closed island is nothing but light below the notch.
     var lightOnly: Bool { islandSize == .light && hasNotch }
@@ -602,7 +613,7 @@ final class IslandModel: ObservableObject {
     var showAway: ((Date) -> Void)?
     var releaseKeyboard: (() -> Void)?
 
-    private var hovering = false { didSet { hoverSeen?() } }
+    private var hovering = false { didSet { lastSeen = Date(); hoverSeen?() } }
     /// Der Zeiger kam auf die Insel oder ging (siehe `isHovering`).
     var hoverSeen: (() -> Void)?
     private var hoverWork: DispatchWorkItem?
@@ -711,7 +722,7 @@ final class IslandModel: ObservableObject {
     var peekGate: ((Notice) -> Bool)?
     var heldPeeks: [Notice] = []
 
-    func post(_ notice: Notice, peek: Bool = true, count: Bool? = nil) {
+    func post(_ notice: Notice, peek: Bool = true, count: Bool? = nil, open: Bool = false) {
         // Eine (auch nachgereichte) Losgehen-Karte nur, solange ihr Termin noch aussteht und sie zu ihm gehört.
         if notice.card == "leave", !Leave.cardValid(leave, eventID: notice.event?.id, now: Date()) { return }
         if notice.kind == .system {
@@ -733,6 +744,8 @@ final class IslandModel: ObservableObject {
         }
         // Ist die Insel offen, aber auf einem anderen Reiter: für eine Freigabe zum Überblick wechseln.
         if urgent, !notice.small, mode == .expanded, tab != .home { withAnimation(Motion.content) { tab = .home } }
+        // `open`: asked for by shortcut, then the whole card must be seen before anything is answered.
+        if !open, lightSays(notice) { return }
         // Eine offene Freigabe im Kurz-Hinweis wird von anderen Hinweisen nicht verdrängt.
         if mode == .peek, peekAsk != nil, !urgent { return }
         // Wer gerade einen Code scannt, verliert ihn nicht an eine Mail oder „Lädt“. Termine, Karten und Freigaben gehen vor,

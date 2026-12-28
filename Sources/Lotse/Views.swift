@@ -539,7 +539,7 @@ struct IslandView: View {
     /// Auch die Maus-Prüfung rechnet hiermit – sie darf sich nicht auf die zuletzt gemessene Größe verlassen.
     static func compactWidth(_ model: IslandModel) -> CGFloat {
         do {
-            if model.lightOnly { return model.notchWidth }      // hidden behind the notch
+            if model.lightOnly { return model.notchWidth + 2 * NotchWings.width(model) }      // hidden behind the notch, unless Claude needs you
             if model.hasNotch { return model.notchWidth + 2 * (TopRow.slim(model) ? TopRow.slimWing(model) : wing) }
             let s = TopRow.status(for: model)
             let w = ceil((s.text as NSString).size(withAttributes: [.font: NSFont.menuBarFont(ofSize: 0)]).width)
@@ -1011,7 +1011,11 @@ struct TopRow: View {
     var body: some View {
         ZStack {
             if model.lightOnly, model.mode == .compact {
-                Color.clear.accessibilityElement().accessibilityLabel(NotchState.spoken(model))
+                ZStack {
+                    if let w = NotchWings.of(model) { NotchWings.Row(wings: w, notch: model.notchWidth).transition(Motion.follow) }
+                }
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .accessibilityElement(children: .ignore).accessibilityLabel(NotchState.spoken(model))
             } else {
                 row.id(model.mode == .peek).transition(Motion.swap)
             }
