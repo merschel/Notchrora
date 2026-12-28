@@ -393,6 +393,8 @@ final class ClaudeSource {
             if resumed.remove(sid) != nil { background[sid] = nil }
             update(.working, message: "", front: true, refresh: true) { s in
                 s.detail = ""; s.summary = ""; s.doneAt = nil; s.tookSeconds = nil; s.startedAt = Date(); s.activity = nil
+                // The plan belongs to the last turn. `plans` keeps it: after a message in the middle of the work Claude goes on with it.
+                s.planTotal = 0; s.planDone = 0; s.planStep = ""
                 if let m = self.pendingModels[sid], s.model.isEmpty { s.model = m }
             }
         case "PreToolUse" where j["lotse_question"] as? Bool == true:

@@ -888,6 +888,7 @@ enum Demo {
                 if l == "light-question" { a.questions = [.init(header: "", text: "Welche Farbe sollen die Marken am Rand bekommen?", options: ["Limette", "Weiß"], multi: false)] }
                 m.asks = [a]
             }
+            if env["LOTSE_FLARE"] != nil { m.flare = Flare(look: l == "light-done" ? .finished : .waiting) }
             if l == "light-done" { m.sessions[0].status = .done; m.sessions[0].doneAt = now }
             if l == "light-rec" { m.recState = .recording(since: now.addingTimeInterval(-754)) }
         case "compact-calm": m.sessions = []; m.track?.isPlaying = false; m.events = []

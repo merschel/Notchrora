@@ -464,6 +464,18 @@ final class IslandModel: ObservableObject {
     }
     /// When the pointer last was on the island: the light for „fertig“ has been seen then.
     private(set) var lastSeen = Date.distantPast
+    /// The one big flash of the light when Claude is done or needs you (`Flare`).
+    @Published var flare: Flare?
+    private var lastCue: Flare.Cue?
+    /// Once per occasion, and only if it is still news: not after the pointer was on the island.
+    func light(_ cue: Flare.Cue?, moving: Bool = LightRing.live && !Theme.calm) {
+        let last = lastCue
+        lastCue = cue
+        guard moving, let cue, cue.key != last?.key, !(cue.goesOn && last != nil), cue.at > lastSeen, Date().timeIntervalSince(cue.at) < 30 else { return }
+        let f = Flare(look: cue.look)
+        flare = f
+        DispatchQueue.main.asyncAfter(deadline: .now() + Flare.time + 0.6) { [weak self] in if self?.flare == f { self?.flare = nil } }
+    }
     /// Claude's notice stays closed, because the light at the notch (and its wings) already says the same.
     func lightSays(_ n: Notice) -> Bool {
         guard lightOnly, !claudeOpens, n.kind == .claude, n.sessionID != nil, !sessions.contains(where: { $0.id == "tour" }) else { return false }

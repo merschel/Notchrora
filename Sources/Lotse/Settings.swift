@@ -203,7 +203,7 @@ private struct GeneralPane: View {
                     if model.islandSize == .light {
                         NotchLight.Legend()
                         Toggle("Bei Claude von selbst aufklappen", isOn: $model.claudeOpens)
-                        Text("Aus: Ist Claude fertig, leuchten alle Farben weiter, bis du mit der Maus auf den Notch gehst, höchstens eine Minute. Braucht Claude dich, wächst der Notch zur Seite und nennt den Grund. Erlauben und beantworten kannst du, sobald du mit der Maus darauf gehst.")
+                        Text("Aus: Das Licht leuchtet einmal groß auf. Ist Claude fertig, leuchten danach alle Farben weiter, bis du mit der Maus auf den Notch gehst, höchstens eine Minute. Braucht Claude dich, wächst der Notch zur Seite und nennt den Grund. Erlauben und beantworten kannst du, sobald du mit der Maus darauf gehst.")
                             .font(.caption).foregroundStyle(.secondary)
                     }
                 }
