@@ -392,7 +392,7 @@ final class ClaudeSource {
             model.asks.removeAll { $0.sessionID == sid && $0.early }
             if resumed.remove(sid) != nil { background[sid] = nil }
             update(.working, message: "", front: true, refresh: true) { s in
-                s.detail = ""; s.summary = ""; s.doneAt = nil; s.tookSeconds = nil; s.startedAt = Date()
+                s.detail = ""; s.summary = ""; s.doneAt = nil; s.tookSeconds = nil; s.startedAt = Date(); s.activity = nil
                 if let m = self.pendingModels[sid], s.model.isEmpty { s.model = m }
             }
         case "PreToolUse" where j["lotse_question"] as? Bool == true:
@@ -418,6 +418,7 @@ final class ClaudeSource {
             update(model.asks.contains { $0.sessionID == sid } ? nil : .working) { s in
                 if let plan { s.planDone = plan.done; s.planTotal = plan.total; s.planStep = plan.step }
                 else if let d = Self.describe(tool, input) { s.detail = d }
+                if let a = Activity.of(tool) { s.activity = a }
             }
         case "PostToolUse", "PostToolUseFailure":
             // Nur die Freigabe abräumen, die zu genau diesem Werkzeugaufruf gehört – ein zweiter Agent

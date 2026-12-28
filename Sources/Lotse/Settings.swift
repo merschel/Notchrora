@@ -198,8 +198,9 @@ private struct GeneralPane: View {
                     }
                     Text(model.islandSize == .wide ? "Neben dem Notch stehen Text, Laufzeit und Zähler."
                          : model.islandSize == .slim ? "Neben dem Notch stehen nur das Leuchtfeuer und Laufzeit oder Zähler. Texte siehst du, sobald du mit der Maus auf die Insel gehst."
-                         : "Die Insel verdeckt nichts mehr in der Menüleiste. Licht unter dem Notch zeigt, was los ist: Arbeitet Claude einen Plan ab, wächst je Schritt ein Strahl wie ein Nordlicht. Gold heißt, Claude braucht dich, ein roter Punkt heißt Mitschnitt. Alles andere siehst du, sobald du mit der Maus auf den Notch gehst.")
+                         : "Statt der Insel leuchtet ein durchsichtiges Nordlicht um den Notch, seine Farbe zeigt, was Claude gerade tut. Hat Claude einen Plan, wandert es von oben links um den Notch: Was fertig ist, leuchtet stärker, und die Linie am Rand hat ein Stück je Schritt. Braucht Claude dich, leuchtet alles golden und viel größer. Ein roter Halbkreis oben rechts heißt Mitschnitt. Alles andere siehst du, sobald du mit der Maus auf den Notch gehst.")
                         .font(.caption).foregroundStyle(.secondary)
+                    if model.islandSize == .light { NotchLight.Legend() }
                 }
                 Picker("Anzeige, wenn Claude arbeitet", selection: Binding(get: { model.wave }, set: { style in
                     model.wave = style
@@ -207,7 +208,7 @@ private struct GeneralPane: View {
                 })) {
                     ForEach(WaveStyle.allCases, id: \.self) { Text($0.title).tag($0) }
                 }
-                Text("Nach dem Umstellen läuft die Anzeige 20 Sekunden zur Ansicht an der Pille.")
+                Text(model.lightOnly ? "Bei „Nur Licht am Notch“ ist es immer das Nordlicht, „Aus“ schaltet es ab." : "Nach dem Umstellen läuft die Anzeige 20 Sekunden zur Ansicht an der Pille.")
                     .font(.caption).foregroundStyle(.secondary)
             }
             Section("Das Leuchtfeuer") {

@@ -11,7 +11,7 @@ extension IslandModel {
         demo.model = "Probe"
         demo.startedAt = Date()
         withAnimation(Motion.content) { sessions.insert(demo, at: 0) }
-        // Light only: everything happens below the notch, so the island stays closed.
+        // Light only: everything happens around the notch, so the island stays closed.
         let closed = lightOnly
         if pinnedOpen == closed { togglePinned() }
         tab = .home
@@ -34,11 +34,13 @@ extension IslandModel {
 
         // 1 · Arbeiten ohne Plan: ein Lichtpunkt läuft um den Ring
         step(4) { limit(12); change { $0.detail = "1 von 6 · Claude arbeitet, der Lichtpunkt läuft um" } }
+        // Light only: one colour after the other, first of all thinking (above).
+        if closed { for a in Activity.allCases { step(2.6) { change { $0.activity = a } } } }
         // 2 · Plan: fünf Schritte, der Ring schließt sich
         for done in 0...5 {
             step(done == 5 ? 3 : 1.8) {
                 change {
-                    $0.planTotal = 5; $0.planDone = done
+                    $0.planTotal = 5; $0.planDone = done; $0.activity = Activity.allCases[done % 4]
                     $0.planStep = done < 5 ? "Schritt \(done + 1) von 5" : "alle Schritte erledigt"
                     $0.detail = "2 von 6 · Mit Plan schließt sich der Ring Schritt für Schritt"
                 }

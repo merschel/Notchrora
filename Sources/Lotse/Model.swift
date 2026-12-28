@@ -168,6 +168,8 @@ struct ClaudeSession: Identifiable {
     var transcript: String = ""
     var detail: String = ""        // was Claude gerade tut, z. B. „Bash · swift build“
     var model: String = ""
+    /// Kind of the last tool call: the colour of the light at the notch. Nil: thinking, nothing called yet.
+    var activity: Activity? = nil
     var planDone = 0 { didSet { if planDone != oldValue { planStepAt = Date() } } }
     var planTotal = 0 { didSet { if planTotal != oldValue { planStepAt = Date() } } }
     /// Since when the current step of the plan is being worked on.
