@@ -280,6 +280,55 @@ struct NotchShape: Shape {
     }
 }
 
+/// Outline of the island. Usually `NotchShape`; as a bubble (`IslandModel.bubble`) it hangs on the notch: the neck is as wide as the notch and
+/// ends below the menu bar, from there it opens in hollow curves into the body with four round corners. Beside the notch nothing is covered.
+struct IslandShape: Shape {
+    var bottomRadius: CGFloat
+    /// Width of the neck; 0: no bubble.
+    var neck: CGFloat = 0
+    /// Height of the strip in which only the neck may stand.
+    var strip: CGFloat = 0
+    /// 1: neck and body, 0: the pill with text on both sides of the notch (`NotchWings`). In between while one turns into the other.
+    var open: CGFloat = 1
+
+    static let gap: CGFloat = 8, flare: CGFloat = 12, top: CGFloat = 26
+
+    var animatableData: AnimatablePair<CGFloat, CGFloat> {
+        get { AnimatablePair(bottomRadius, open) }
+        set { bottomRadius = newValue.first; open = newValue.second }
+    }
+
+    func path(in r: CGRect) -> Path {
+        guard neck > 0, open > 0.01 else { return NotchShape(bottomRadius: bottomRadius).path(in: r) }
+        let left = r.minX + NotchShape.earWidth, right = r.maxX - NotchShape.earWidth
+        // Growing out of the notch everything below begins at zero, so no curve is ever larger than its room.
+        let below = max(0, r.height - strip), side = max(0, (right - left - neck) / 2) * open
+        let nl = left + side, nr = right - side
+        let start = (strip + min(Self.gap, below * 0.4)) * open
+        let f = min(Self.flare, start, side / 2), t = min(Self.top, max(0, r.height - start) / 2, side - f)
+        // Closed there is no body yet: then the lower corners are those of the notch itself.
+        let closed = r.height / 2 * max(0, 1 - side / 16)
+        let b = min(bottomRadius, max(r.height - start - t, closed), (right - left) / 2)
+        let y = r.minY + start, k: CGFloat = 0.5523
+        var p = Path()
+        p.move(to: CGPoint(x: nl, y: r.minY))
+        p.addLine(to: CGPoint(x: nl, y: y - f))
+        p.addCurve(to: CGPoint(x: nl - f, y: y), control1: CGPoint(x: nl, y: y - f + k * f), control2: CGPoint(x: nl - f + k * f, y: y))
+        p.addLine(to: CGPoint(x: left + t, y: y))
+        p.addCurve(to: CGPoint(x: left, y: y + t), control1: CGPoint(x: left + t - k * t, y: y), control2: CGPoint(x: left, y: y + t - k * t))
+        p.addLine(to: CGPoint(x: left, y: r.maxY - b))
+        p.addCurve(to: CGPoint(x: left + b, y: r.maxY), control1: CGPoint(x: left, y: r.maxY - b + k * b), control2: CGPoint(x: left + b - k * b, y: r.maxY))
+        p.addLine(to: CGPoint(x: right - b, y: r.maxY))
+        p.addCurve(to: CGPoint(x: right, y: r.maxY - b), control1: CGPoint(x: right - b + k * b, y: r.maxY), control2: CGPoint(x: right, y: r.maxY - b + k * b))
+        p.addLine(to: CGPoint(x: right, y: y + t))
+        p.addCurve(to: CGPoint(x: right - t, y: y), control1: CGPoint(x: right, y: y + t - k * t), control2: CGPoint(x: right - t + k * t, y: y))
+        p.addLine(to: CGPoint(x: nr + f, y: y))
+        p.addCurve(to: CGPoint(x: nr, y: y - f), control1: CGPoint(x: nr + f - k * f, y: y), control2: CGPoint(x: nr, y: y - f + k * f))
+        p.addLine(to: CGPoint(x: nr, y: r.minY)); p.closeSubpath()
+        return p
+    }
+}
+
 /// Meldet die Größe bei jedem Layout-Durchgang. `onChange(of: g.size)` und `onGeometryChange` tun das nicht zuverlässig: Ändert sich
 /// die Größe zweimal im selben Bild (Freigabe weg, Fertig-Karte sofort da), verwirft SwiftUI die zweite Meldung. Die Insel hielt sich
 /// dann für klein, und Klicks auf die Knöpfe der Karte gingen ins Fenster dahinter.
@@ -558,7 +607,7 @@ struct IslandView: View {
     static let wing: CGFloat = 120
 
     private var width: CGFloat {
-        let wings = model.hasNotch ? model.notchWidth + 2 * Self.wing : 0
+        let wings = model.beside ? model.notchWidth + 2 * Self.wing : 0
         switch model.mode {
         case .compact: return compactWidth
         case .peek:
@@ -574,7 +623,7 @@ struct IslandView: View {
 
     /// Am Notch: so breit, dass der Text der Kopfzeile ganz in den linken Flügel passt – gekürzt wird erst ab 200 Punkten.
     private var headerNeed: CGFloat {
-        guard model.hasNotch else { return 0 }
+        guard model.beside else { return 0 }
         let s = TopRow.status(for: model)
         let w = ceil(((s.short.isEmpty ? s.text : s.short) as NSString).size(withAttributes: [.font: NSFont.menuBarFont(ofSize: 0)]).width)
         return model.notchWidth + 12 + 44 + 2 * (min(w, 200) + 20)      // Aussparung mit Luft, Ränder, je Flügel Punkt + Text
@@ -582,7 +631,7 @@ struct IslandView: View {
 
     private func peekWidth(_ wings: CGFloat) -> CGFloat {
         // Hints keep their full width even when the closed island is slim.
-        let compactWidth = model.hasNotch ? wings : self.compactWidth
+        let compactWidth = model.bubble ? 300 : model.hasNotch ? wings : self.compactWidth
         do {
             if model.peekAsk != nil { return max(560, wings) }
             // Kurze Bestätigungen bleiben eine schmale Pille; alles andere wird eine Karte.
@@ -618,6 +667,8 @@ struct IslandView: View {
     /// Am Notch liegt die Leuchtlinie um ihre halbe Breite tiefer: So schließt sie genau an die schwarze Unterkante an (`stripHeight`),
     /// die unter der Aussparung liegt. Mit mehr Abstand blieb dazwischen ein Streifen Hintergrund stehen.
     static let chin: CGFloat = 0.7
+    /// Height of the head in the bubble.
+    static let bubbleHead: CGFloat = 40
 
     /// Geht die Insel auf, ist die Leuchtlinie im selben Bild weg: Ihr Ausblenden läge sonst quer über der Fläche, die `IslandStage` darunter malt.
     private var hidden: Hidden { Hidden(on: model.mode != .compact) }
@@ -651,7 +702,9 @@ struct IslandView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            TopRow(model: model).frame(height: model.topInset)
+            // As a bubble the head stands in the body below the notch, otherwise beside it in the menu bar.
+            if model.bubble, model.mode != .compact { Color.clear.frame(height: model.topInset + IslandShape.gap) }
+            TopRow(model: model).frame(height: model.bubble && model.mode != .compact ? model.mode == .expanded ? Self.bubbleHead : Self.bubbleHead - 6 : model.topInset)
                 // Während `IslandStage` die Form führt, springt der Aufbau; Reiter und Text der Kopfzeile blenden trotzdem ineinander.
                 .transaction { if model.morphing { $0.animation = Motion.small } }
             switch model.mode {
@@ -671,7 +724,7 @@ struct IslandView: View {
                 }
                 // Jeder Reiter füllt die ganze Breite: Ein schmalerer Inhalt ließ die Kopfzeile seitlich überstehen.
                 // Fläche = Breite minus Ohren; darin überall `Raster.edge` Rand.
-                .padding(.horizontal, Raster.edge).padding(.top, Raster.edge).padding(.bottom, Raster.edge)
+                .padding(.horizontal, Raster.edge).padding(.top, model.bubble ? 2 : Raster.edge).padding(.bottom, Raster.edge)
                 .frame(width: width - 2 * NotchShape.earWidth)
                 .frame(maxWidth: .infinity)
                 .id(model.tab)
@@ -681,9 +734,10 @@ struct IslandView: View {
         .frame(width: width)
         .fixedSize(horizontal: false, vertical: true)
         .modifier(IslandSurface(style: model.glass, compact: model.mode == .compact, expanded: model.mode == .expanded, away: model.morphing, bareEdge: model.lightOnly && model.mode == .compact,
-                                notch: model.hasNotch, topInset: model.topInset, radius: radius))
+                                notch: model.hasNotch, topInset: model.topInset, radius: radius,
+                                neck: model.bubble ? model.notchWidth : 0, open: model.bubble && NotchWings.width(model) > 0 && model.mode == .compact ? 0 : 1))
         // „Bewegung reduzieren“: Die Insel springt auf ihre Größe und blendet nur ein.
-        .modifier(ReducedFade(value: model.mode, strip: model.topInset, radius: 11))
+        .modifier(ReducedFade(value: model.mode, strip: model.bubble ? 0 : model.topInset, radius: 11))
         // Arbeitet Claude, zeigt die Ruhe-Pille das mit einer Lichtspur am Rand. Am Notch liegt sie hinter der Pille: Ihr Schein reichte sonst
         // mit harter Kante in das Schwarz. Der Umriss liegt immer darüber, er gehört auf die Kante.
         .background(alignment: .bottom) { if model.lightOnly || model.hasNotch && model.wave != .outline { trail.modifier(hidden) } }
@@ -858,8 +912,9 @@ struct IslandSurface: ViewModifier {
     var notch: Bool
     var topInset: CGFloat
     var radius: CGFloat
+    var neck: CGFloat = 0, open: CGFloat = 1
 
-    private var shape: NotchShape { NotchShape(bottomRadius: radius) }
+    private var shape: IslandShape { IslandShape(bottomRadius: radius, neck: neck, strip: topInset, open: open) }
     private static var tint: Color { Theme.tones.tint }
 
     /// Am echten Notch bleibt der obere Streifen schwarz, damit die Insel aus dem Notch herauswächst.
@@ -867,6 +922,8 @@ struct IslandSurface: ViewModifier {
         if notch {
             VStack(spacing: 0) {
                 Color.black.frame(height: topInset)
+                // The neck is as black as the notch and turns softly into the surface of the body.
+                if neck > 0, !compact { LinearGradient(colors: [.black, .black, .black.opacity(0)], startPoint: .top, endPoint: .bottom).frame(height: IslandShape.gap + 44) }
                 Spacer(minLength: 0)
             }
         }
@@ -1027,7 +1084,7 @@ struct TopRow: View {
             // Ohne Notch und ohne etwas zu melden bleibt nur das Leuchtfeuer, mittig. Es ist dieselbe Ansicht wie mit Text und wandert
             // beim Wechsel an seinen Platz, statt an einer Stelle zu verschwinden und an der anderen aufzutauchen.
             let alone = model.mode == .compact && !model.hasNotch && status.text.isEmpty && !Self.hasTrail(model)
-                if model.hasNotch {
+                if model.beside {
                     // Am Notch: zwei gleich breite Flügel, dazwischen die Aussparung. Was nicht in einen Flügel
                     // passt, wird gekürzt – hinter der Aussparung könnte es niemand lesen.
                     // Links 6 pt weiter offen: Der Lichthof des Punkts ragt über dessen Rahmen hinaus und wäre sonst gerade abgeschnitten.

@@ -241,22 +241,23 @@ final class DockEventWindow {
             })
         }
         bag.append(NotificationCenter.default.addObserver(forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main) { [weak self] _ in self?.update() })
-        for p in [model.$dockEventOn.map { _ in () }.eraseToAnyPublisher(), model.$dockUsageShown.map { _ in () }.eraseToAnyPublisher(),
+        for p in [model.$dockEventOn.map { _ in () }.eraseToAnyPublisher(), model.$dockPlace.map { _ in () }.eraseToAnyPublisher(), model.$dockUsageShown.map { _ in () }.eraseToAnyPublisher(),
                   model.$dockShelfCovers.map { _ in () }.eraseToAnyPublisher(), model.$events.map { _ in () }.eraseToAnyPublisher()] {
             bag.append(p.receive(on: RunLoop.main).sink { [weak self] in DispatchQueue.main.async { self?.update() } })
         }
-        DockTracker.shared.follow(while: { [weak self] in self?.model.dockEventOn ?? false }) { [weak self] in self?.update() }
+        DockTracker.shared.follow(while: { [weak self] in self.map { $0.model.dockEventOn && $0.model.dockPlace == .dock } ?? false }) { [weak self] in self?.update() }
         bag.append(model.$dockEventOn.receive(on: RunLoop.main).sink { _ in DispatchQueue.main.async { DockTracker.shared.refresh() } })
         update()
     }
 
     func update() {
-        if model.dockEventOn, timer == nil {
+        let on = model.dockEventOn && model.dockPlace == .dock
+        if on, timer == nil {
             timer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in self?.update() }
-        } else if !model.dockEventOn { timer?.invalidate(); timer = nil }
+        } else if !on { timer?.invalidate(); timer = nil }
 
         let now = Date()
-        let wanted = model.dockEventOn && DockEvent.wanted(DockEvent.pick(model.events, now: now), now: now, musicShown: model.dockUsageShown)
+        let wanted = on && DockEvent.wanted(DockEvent.pick(model.events, now: now), now: now, musicShown: model.dockUsageShown)
         let at = wanted ? DockSpot.current() : nil
         let spot = at.flatMap { DockSpot.leftFit(dock: $0.dock, screen: $0.screen, drop: $0.drop) }
         Self.current = spot
@@ -265,9 +266,9 @@ final class DockEventWindow {
         // Steht der Termin dauerhaft unten, gehört er nicht mehr in die Laufschrift – auch wenn die Ablage ihn kurz verdeckt.
         // Fährt das Dock automatisch weg, bleibt er oben, sonst wäre er meistens nirgends zu sehen.
         let hint = !DockSpot.autohide && (seen || (model.dockShelfCovers && spot != nil))
-        if model.dockEventHint != hint { model.dockEventHint = hint }
+        if model.dockPlace == .dock, model.dockEventHint != hint { model.dockEventHint = hint }
         // Warum nichts steht, genau benennen – „kein Platz“ allein hilft bei der Fehlersuche nicht.
-        let state = !model.dockEventOn ? "ausgeblendet (abgeschaltet)" : !wanted ? "ausgeblendet (nichts anstehend)"
+        let state = !on ? "ausgeblendet (abgeschaltet)" : !wanted ? "ausgeblendet (nichts anstehend)"
             : at == nil ? "ausgeblendet (\(DockSpot.missing))" : spot == nil ? "ausgeblendet (kein Platz links neben dem Dock)"
             : model.dockShelfCovers ? "ausgeblendet (Ablage liegt davor)" : DockSpot.autohide ? "fährt mit dem Dock"
             : seen ? "sichtbar" : "ausgeblendet (Dock weggefahren, z. B. Vollbild)"

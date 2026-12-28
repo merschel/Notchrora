@@ -83,7 +83,8 @@ final class IslandStage: NSView {
         guard #available(macOS 26.0, *), !UserDefaults.standard.bool(forKey: "inselSwiftUI") else { return false }
         // Niedriger als die Ohren hat die Form andere Stücke, Core Animation zöge die Punkte dann quer durch die Fläche.
         guard let last, last.size.height > 2 * NotchShape.earWidth else { return false }
-        return m.glass == .liquid && !Motion.reduced && LightRing.live && window != nil && !LayoutProbe.active
+        // The bubble (`IslandShape`) is led by SwiftUI: this view only knows the outline of `NotchShape`.
+        return !m.bubble && m.glass == .liquid && !Motion.reduced && LightRing.live && window != nil && !LayoutProbe.active
     }
 
     /// Letzter gemeldeter Stand in Ruhe oder das Ziel der laufenden Bewegung.

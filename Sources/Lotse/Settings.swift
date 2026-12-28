@@ -142,15 +142,20 @@ private struct GeneralPane: View {
                     .font(.caption).foregroundStyle(.secondary)
             }
             Section("Dock") {
-                if !dockReadable, model.dockUsageOn || model.dockEventOn || model.dockShelfOn {
+                if !dockReadable, model.dockPlace == .dock && (model.dockUsageOn || model.dockEventOn) || model.dockShelfOn {
                     LabeledContent("Neben dem Dock erscheint nichts: Dafür fehlt die Freigabe „Bedienungshilfen“.") {
                         Button("Freigabe öffnen") {
                             NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility")!)
                         }
                     }
                 }
-                Toggle("Claude-Nutzung neben dem Dock", isOn: $model.dockUsageOn)
-                Text("Zeigt rechts neben dem Dock, wie viel vom 5-Stunden- und vom Wochenlimit verbraucht ist und wann es wieder frei wird.")
+                Picker("Termin und Nutzung stehen", selection: $model.dockPlace) {
+                    ForEach(DockPlace.allCases, id: \.self) { Text($0.title).tag($0) }
+                }
+                Toggle("Claude-Nutzung", isOn: $model.dockUsageOn)
+                Text(model.dockPlace == .corners
+                     ? "Drei Ringe unten rechts zeigen, wie viel Prozent verbraucht sind: 5 Stunden, Woche, Woche eines Modells. Mit der Maus darauf steht, wann es wieder frei wird."
+                     : "Zeigt rechts neben dem Dock, wie viel vom 5-Stunden- und vom Wochenlimit verbraucht ist und wann es wieder frei wird.")
                     .font(.caption).foregroundStyle(.secondary)
                 Toggle("Musik-Lippe am rechten Bildschirmrand", isOn: $model.dockMusicOn)
                 Text("In der Mitte des rechten Bildschirmrands sitzt eine schmale Lippe mit ▶. Läuft Musik, ist sie farbig. Fahr mit der Maus darauf, dann kommt die Musik heraus.")
@@ -162,8 +167,10 @@ private struct GeneralPane: View {
                      ? "Zeigt und steuert Spotify. Für YouTube Music „\(MusicFrom.system.title)“ wählen."
                      : "Zeigt und steuert, was auf diesem Mac gerade läuft, zum Beispiel YouTube Music im Browser. Auch Videos erscheinen hier. Statt des Covers zeigt die Lippe das Symbol der App, in der Insel oben steht keins.")
                     .font(.caption).foregroundStyle(.secondary)
-                Toggle("Nächster Termin neben dem Dock", isOn: $model.dockEventOn)
-                Text("Zeigt den nächsten Termin links neben dem Dock, mit Knopf zum Beitreten oder Losgehen. Oben in der Insel steht er dann nicht noch einmal.")
+                Toggle("Nächster Termin", isOn: $model.dockEventOn)
+                Text(model.dockPlace == .corners
+                     ? "Unten links steht der nächste Termin der kommenden acht Stunden, kurz vorher mit Knopf zum Beitreten oder Losgehen. Steht nichts an, bleibt die Ecke leer."
+                     : "Zeigt den nächsten Termin links neben dem Dock, mit Knopf zum Beitreten oder Losgehen. Oben in der Insel steht er dann nicht noch einmal.")
                     .font(.caption).foregroundStyle(.secondary)
                 Toggle("Ablage neben dem Dock", isOn: $model.dockShelfOn)
                 Text("Zeigt geparkte Dateien links neben dem Dock, außen neben dem Termin. Erscheint nur, wenn etwas in der Ablage liegt oder du eine Datei ziehst.")
@@ -202,6 +209,11 @@ private struct GeneralPane: View {
                         .font(.caption).foregroundStyle(.secondary)
                     if model.islandSize == .light {
                         NotchLight.Legend()
+                        LabeledContent("Stärke des Nordlichts") {
+                            Slider(value: Binding(get: { model.auroraStrength }, set: { model.auroraStrength = ($0 * 10).rounded() / 10; model.previewWave() }), in: IslandModel.auroraRange)
+                                .frame(width: 190)
+                            Text("\(Int((model.auroraStrength * 100).rounded())) %").monospacedDigit().foregroundStyle(.secondary).frame(width: 48, alignment: .trailing)
+                        }
                         Toggle("Bei Claude von selbst aufklappen", isOn: $model.claudeOpens)
                         Text("Aus: Das Licht leuchtet einmal groß auf. Ist Claude fertig, leuchten danach alle Farben weiter, bis du mit der Maus auf den Notch gehst, höchstens eine Minute. Braucht Claude dich, wächst der Notch zur Seite und nennt den Grund. Erlauben und beantworten kannst du, sobald du mit der Maus darauf gehst.")
                             .font(.caption).foregroundStyle(.secondary)

@@ -17,7 +17,7 @@ Lotse sitzt oben in der Mitte des Bildschirms, am Notch des MacBooks oder als Pi
 - **Kalender:** nächster Termin, Wochenübersicht, Erinnerungen, „Beitreten“ für Zoom, Teams und Meet. Auf Wunsch sagt Lotse, wann du losgehen musst.
 - **Mitteilungen:** spiegelt, was andere Apps melden (Mail, Slack, Chrome und andere). Ein Filter legt fest, was die Insel aufklappen darf.
 - **Musik:** steuert Spotify von einer schmalen Lippe am rechten Bildschirmrand, auf Wunsch auch auf anderen Geräten im Haus. Oder das, was sonst gerade läuft, zum Beispiel YouTube Music im Browser (Einstellungen → Dock → „Musik kommt von“).
-- **Neben dem Dock:** Nutzungsstände, nächster Termin und eine Ablage für Dateien.
+- **Unten am Bildschirm:** der nächste Termin in der linken und die Claude-Nutzung in der rechten Ecke, auf Wunsch neben dem Dock. Dazu eine Ablage für Dateien.
 - **Zahlungen:** legt Claude eine geprüfte Rechnung bereit, zeigt die Insel den GiroCode zum Scannen mit der Banking-App. Lotse zahlt nichts und schickt nichts weg.
 - **Arbeitsplatz:** Fokus-Timer, Verlauf der Zwischenablage, Mitschnitt von Calls (nur Ton) mit Transkript auf dem Gerät.
 - **Kleinigkeiten:** Wetter, Ausgabegerät wechseln, Fenster am Bildschirmrand einrasten, Besprechungsmodus.

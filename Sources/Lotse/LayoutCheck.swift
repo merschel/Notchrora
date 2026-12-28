@@ -23,6 +23,7 @@ import SwiftUI
         out += textTest()
         out += slimTest()
         out += NotchLight.selfTest()
+        out += bubbleTest()
         out += setupTest()
         out += liveHintTest()
         // Wo nicht gezeichnet werden kann (Systemglas, Musik-Menü): die Radien müssen konzentrisch sein.
@@ -39,6 +40,42 @@ import SwiftUI
 
     /// Die unteren Ecken der Inselform sind Kreisbögen, auf 0,1 pt genau. Die Bilder oben (Maßstab 1) sehen
     /// die 2 pt einer quadratischen Kurve nicht.
+    /// „Nur Licht“: the open island grows out of the notch. At every moment only the neck stands in the menu bar, as wide as the notch, and the
+    /// body below hangs on it in one piece.
+    static func bubbleTest() -> [String] {
+        var out: [String] = []
+        let notch: CGFloat = 185, strip: CGFloat = 33
+        for (w, h) in [(760, 510), (560, 210), (300, 90)] as [(CGFloat, CGFloat)] {
+            for i in 0...20 {
+                let t = CGFloat(i) / 20, size = CGSize(width: notch + (w - notch) * t, height: strip + (h - strip) * t), mid = w / 2
+                let p = IslandShape(bottomRadius: 11 + 22 * t, neck: notch, strip: strip).path(in: CGRect(x: mid - size.width / 2, y: 0, width: size.width, height: size.height)).cgPath
+                func has(_ x: CGFloat, _ y: CGFloat) -> Bool { p.contains(CGPoint(x: x, y: y)) }
+                let beside = stride(from: CGFloat(1), to: strip - IslandShape.flare, by: 2).contains { y in has(mid - notch / 2 - 1, y) || has(mid + notch / 2 + 1, y) }
+                let whole = stride(from: CGFloat(0.5), to: size.height - 0.5, by: 1).allSatisfy { has(mid, $0) }
+                if beside || !whole { out.append("Popup \(Int(w)) × \(Int(h)) bei \(Int(t * 100)) %: \(beside ? "liegt neben dem Notch" : "hat eine Lücke")") }
+                if i == 20, !has(mid - w / 2 + NotchShape.earWidth + 1, (strip + IslandShape.gap + h) / 2) || has(mid - w / 2 + NotchShape.earWidth + 2, strip + IslandShape.gap + 2) || has(mid - w / 2 + NotchShape.earWidth + 2, h - 2) {
+                    out.append("Popup \(Int(w)) × \(Int(h)): Ecken nicht rund oder Körper zu schmal")
+                }
+            }
+        }
+        let shut = IslandShape(bottomRadius: 11, neck: notch, strip: strip).path(in: CGRect(x: 0, y: 0, width: notch, height: strip)).cgPath
+        if shut.contains(CGPoint(x: NotchShape.earWidth + 1, y: strip - 1)) || !shut.contains(CGPoint(x: notch / 2, y: strip - 1)) { out.append("Popup: geschlossen schaut eine Ecke aus dem Notch heraus") }
+        // The wings of a request keep their old outline.
+        let r = CGRect(x: 0, y: 0, width: 420, height: 33)
+        if IslandShape(bottomRadius: 11, neck: notch, strip: strip, open: 0).path(in: r) != NotchShape(bottomRadius: 11).path(in: r) { out.append("Popup: Seiten bei einer Rückfrage haben eine andere Form") }
+        // Painted: the menu bar beside the notch stays free in every view, the body stands below it.
+        for mode in ["expanded", "work", "mix", "stow", "peek", "ask", "question", "mail", "done", "drop", "setup"] {
+            let m = Demo.build(mode: mode, notch: true).0
+            m.islandSize = .light
+            guard m.bubble, let img = render(m), let p = Pixels(img) else { out.append("Popup \(mode): kein Bild"); continue }
+            let from = Int((CGFloat(p.w) - m.notchWidth) / 2), to = p.w - from, high = Int(m.topInset) - Int(IslandShape.flare)
+            let covered = (0..<high).contains { y in (Array(from - 200..<from - 2) + Array(to + 2..<to + 200)).contains { p.lum($0, y) < 110 } }
+            if covered { out.append("Popup \(mode): verdeckt die Menüleiste neben dem Notch") }
+            if !(0..<Int(m.topInset) + 30).allSatisfy({ p.lum(p.w / 2, $0) < 90 }) { out.append("Popup \(mode): hängt nicht am Notch") }
+        }
+        return out
+    }
+
     static func cornerTest() -> [String] {
         var out: [String] = []
         let r = CGRect(x: 0, y: 0, width: 400, height: 300)
@@ -176,7 +213,8 @@ import SwiftUI
             if full < 300 { out.append("Schmale Insel \(mode): nichts gemessen") }
             if mode == "compact" ? slim > full - 40 : slim != full { out.append("Schmale Insel, „\(mode)“: \(slim) statt \(full) pt breit") }
             m.islandSize = .light
-            if mode != "compact", painted(m) != full { out.append("Nur Licht, „\(mode)“: \(painted(m)) statt \(full) pt breit") }
+            // As a popup nothing of it may stand beside the notch in the menu bar (`bubbleTest` looks at the rest).
+            if mode != "compact", abs(CGFloat(painted(m)) - m.notchWidth) > 2 { out.append("Nur Licht, „\(mode)“: in der Menüleiste \(painted(m)) statt \(Int(m.notchWidth)) pt breit") }
         }
         return out
     }

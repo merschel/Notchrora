@@ -474,7 +474,7 @@ final class IslandModel: ObservableObject {
         guard moving, let cue, cue.key != last?.key, !(cue.goesOn && last != nil), cue.at > lastSeen, Date().timeIntervalSince(cue.at) < 30 else { return }
         let f = Flare(look: cue.look)
         flare = f
-        DispatchQueue.main.asyncAfter(deadline: .now() + Flare.time + 0.6) { [weak self] in if self?.flare == f { self?.flare = nil } }
+        DispatchQueue.main.asyncAfter(deadline: .now() + Flare.time + 0.9) { [weak self] in if self?.flare == f { self?.flare = nil } }
     }
     /// Claude's notice stays closed, because the light at the notch (and its wings) already says the same.
     func lightSays(_ n: Notice) -> Bool {
@@ -483,6 +483,15 @@ final class IslandModel: ObservableObject {
     }
     /// The closed island is nothing but light below the notch.
     var lightOnly: Bool { islandSize == .light && hasNotch }
+    /// The open island does not widen the notch but grows out of it: a neck as wide as the notch, below it a body with four round corners.
+    var bubble: Bool { lightOnly }
+    /// The head of the island stands to the left and right of the notch.
+    var beside: Bool { hasNotch && !bubble }
+    /// How strong the northern lights shine while Claude works and when it is done (Settings → Aussehen). Gold always has its full strength.
+    static let auroraRange = 0.6...2.0, auroraUsual = 1.4
+    @Published var auroraStrength = min(auroraRange.upperBound, max(auroraRange.lowerBound, UserDefaults.standard.object(forKey: "auroraStrength") as? Double ?? auroraUsual)) {
+        didSet { if loaded { UserDefaults.standard.set(auroraStrength, forKey: "auroraStrength") } }
+    }
     /// Sekunden, die die Maus auf der Pille ruhen muss, bevor die Insel aufklappt.
     /// Vorgabe wie das Dock (0,4 s). Der frühere Standard 0,2 wird einmalig angehoben; selbst gewählte Werte bleiben.
     @Published var hoverDelay = IslandModel.migratedHoverDelay() {
@@ -576,6 +585,10 @@ final class IslandModel: ObservableObject {
         didSet { if loaded { UserDefaults.standard.set(dockShelfOn, forKey: "dockShelfOn") } }
     }
     /// Nächster Termin als Glas-Widget links neben dem Dock (Einstellungen → Dock).
+    /// Event and usage in the corners of the screen or beside the Dock.
+    @Published var dockPlace = DockPlace.stored() {
+        didSet { if loaded { UserDefaults.standard.set(dockPlace.rawValue, forKey: "dockPlace") } }
+    }
     @Published var dockEventOn: Bool = UserDefaults.standard.object(forKey: "dockEventOn") as? Bool ?? true {
         didSet { if loaded { UserDefaults.standard.set(dockEventOn, forKey: "dockEventOn") } }
     }

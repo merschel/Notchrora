@@ -124,7 +124,7 @@ struct SetupUses {
     var dock = true, snap = true, calendar = true, notices = true
 
     static func read(model m: IslandModel, snap: WindowSnap) -> SetupUses {
-        SetupUses(dock: m.dockUsageOn || m.dockEventOn || m.dockShelfOn, snap: snap.enabled,
+        SetupUses(dock: m.dockPlace == .dock && (m.dockUsageOn || m.dockEventOn) || m.dockShelfOn, snap: snap.enabled,
                   calendar: m.shows("home.date") || m.dockEventOn || m.leaveOn, notices: m.shows("home.notices"))
     }
 }
@@ -152,6 +152,12 @@ extension IslandModel {
     func hintLater(_ g: SetupGap) { mute { setupLater.insert(g.topic) } }
     /// „Nicht mehr zeigen“: dauerhaft; in den Einstellungen bleibt der Punkt sichtbar.
     func hintNever(_ g: SetupGap) { mute { setupNever.insert(g.topic) } }
+    /// „Nicht mehr zeigen“ on the card: all its points, for good. The card closes first, otherwise it would say „Alles eingerichtet“ on its way out.
+    func cardNever() {
+        let topics = cardGaps.map(\.topic)
+        dismissPeek()
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in self?.mute { self?.setupNever.formUnion(topics) } }
+    }
     private func mute(_ change: () -> Void) {
         withAnimation(Motion.content) { change(); hintForced = false }
         if !gapsTest { saveMutes?() }
@@ -308,9 +314,11 @@ struct SetupCardView: View {
                     }
                 }
                 HStack(spacing: 8) {
-                    FitLine(more > 0 ? "\(more) weiterer Punkt in den Einstellungen" : "Jederzeit in den Einstellungen")
+                    FitLine(more > 0 ? "+\(more) in den Einstellungen" : "Jederzeit in den Einstellungen")
                         .font(Theme.font(TypeScale.small)).foregroundStyle(Theme.muted)
                     Spacer(minLength: 8)
+                    Button("Nicht mehr zeigen") { model.cardNever() }.buttonStyle(CapsuleStyle(compact: true)).fixedSize()
+                        .help("Lotse fragt nach diesen Punkten nicht mehr. In den Einstellungen bleiben sie stehen.")
                     Button("Später") { model.dismissPeek() }.buttonStyle(CapsuleStyle(compact: true, fill: true)).frame(width: Self.buttonWidth)
                 }
                 .padding(.top, 4)
@@ -567,6 +575,16 @@ extension SetupGap {
         m.asks = [PermissionAsk(id: "s", sessionID: "s", project: "Probe", tool: "Bash", detail: "ls")]
         check(m.hint == nil, "Hinweis während einer Rückfrage")
         m.asks = []
+
+        // „Nicht mehr zeigen“ auf der Karte: zu, und auch die nächste Fassung schweigt. In der Liste der Einstellungen (`gaps`) bleibt alles stehen.
+        let kept = store.stringArray(forKey: "setupNever") ?? []
+        (m, w) = start("5b"); tick(w, open2)
+        check(m.mode == .peek, "Karte fehlt vor dem Abstellen"); m.cardNever()
+        wait { m.cardGaps.isEmpty }
+        check(m.mode == .compact && m.cardGaps.isEmpty && m.hint == nil && !m.gaps.isEmpty, "„Nicht mehr zeigen“ auf der Karte wirkt nicht")
+        (m, w) = start("5c"); tick(w, open2)
+        check(m.mode == .compact && m.hint == nil, "abgestellte Karte kommt nach dem nächsten Update wieder")
+        store.set(kept, forKey: "setupNever"); (m, w) = start("5c"); tick(w, open2)
 
         // Erledigt: Haken an Ort und Stelle, dann weg.
         m.mode = .expanded; m.gapSolved(.accessibility)

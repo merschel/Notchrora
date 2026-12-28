@@ -306,7 +306,7 @@ struct DockUsageView: View {
 /// Ein Nutzungs-Ring in der Lichtsprache des Leuchtfeuers (`LightRing`): Am Ende des Bogens sitzt derselbe Lichtpunkt wie am
 /// Plan-Ring. Wird es knapp (ab 80 %), leuchtet der Ring ruhig nach außen, innen bleibt es frei für die Zahl. Nichts läuft dauernd.
 /// Punkt und Schein ragen über `size` hinaus, ohne Platz zu beanspruchen.
-private struct UsageRing: View {
+struct UsageRing: View {
     var size: CGFloat
     /// nil = kein Wert: nur die leere Bahn.
     var percent: Double?
@@ -432,17 +432,17 @@ final class DockUsageWindow {
         }
         bag.append(NotificationCenter.default.addObserver(forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main) { [weak self] _ in self?.update() })
         for p in [model.$dockUsageOn.map { _ in () }.eraseToAnyPublisher(), model.$limits.map { _ in () }.eraseToAnyPublisher(),
-                  model.$usageHint.map { _ in () }.eraseToAnyPublisher(), model.$now.map { _ in () }.eraseToAnyPublisher()] {
+                  model.$usageHint.map { _ in () }.eraseToAnyPublisher(), model.$dockPlace.map { _ in () }.eraseToAnyPublisher(), model.$now.map { _ in () }.eraseToAnyPublisher()] {
             bag.append(p.receive(on: RunLoop.main).sink { [weak self] _ in DispatchQueue.main.async { self?.update() } })
         }
         timer = Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] _ in self?.update() }
-        DockTracker.shared.follow(while: { [weak self] in self?.model.dockUsageOn ?? false }) { [weak self] in self?.update() }
+        DockTracker.shared.follow(while: { [weak self] in self.map { $0.model.dockUsageOn && $0.model.dockPlace == .dock } ?? false }) { [weak self] in self?.update() }
         bag.append(model.$dockUsageOn.receive(on: RunLoop.main).sink { _ in DispatchQueue.main.async { DockTracker.shared.refresh() } })
         update()
     }
 
     func update() {
-        let on = model.dockUsageOn
+        let on = model.dockUsageOn && model.dockPlace == .dock
         let at = on ? place() : nil
         let step = advance(at)
         let spot = at.flatMap { a in
@@ -459,7 +459,7 @@ final class DockUsageWindow {
         let state = !on ? "ausgeblendet (abgeschaltet)" : at == nil ? "ausgeblendet (\(DockSpot.missing))" : spot == nil ? "ausgeblendet (kein Platz rechts neben dem Dock)"
             : DockSpot.autohide ? "fährt mit dem Dock" : seen ? "sichtbar" : "ausgeblendet (Dock weggefahren, z. B. Vollbild)"
         if state != lastReason, !DockTracker.shared.moving { lastReason = state; log("Nutzung am Dock: \(state)") }
-        if model.dockUsageShown != shown { model.dockUsageShown = shown }
+        if model.dockPlace == .dock, model.dockUsageShown != shown { model.dockUsageShown = shown }
     }
 
     /// Stand der Texte und Spalten für dieses Bild; beginnt einen neuen Weg, wenn sich eine Breite geändert hat. Ein Wechsel unterwegs

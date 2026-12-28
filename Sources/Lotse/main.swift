@@ -1,4 +1,5 @@
 import AppKit
+import Combine
 import SwiftUI
 import ServiceManagement
 
@@ -78,6 +79,8 @@ final class IslandController {
     static let size = CGSize(width: 920, height: 1400)    // Höhe wird auf den Bildschirm begrenzt; zu knapp schiebt macOS den Inhalt nach oben
     private(set) var model: IslandModel
     let panel = IslandPanel()
+    private let flare = FlareWindow()
+    private var flares: AnyCancellable?
     private var monitors: [Any] = []
     private var tracker: Timer?
     private var wasInside = false
@@ -117,6 +120,11 @@ final class IslandController {
             guard let self, let stage = self.panel.contentView as? IslandStage else { return }
             self.model = m ?? real
             stage.show(self.model)
+        }
+        flares = model.$flare.removeDuplicates().sink { [weak self] f in
+            guard let self else { return }
+            guard let f, self.panel.isOnActiveSpace, let s = self.panel.screen ?? NSScreen.screens.first else { self.flare.clear(); return }
+            self.flare.show(f, on: s.frame, middle: self.panel.frame.midX, late: f.look == .waiting, behind: self.panel)
         }
         reposition()
         NotificationCenter.default.addObserver(
@@ -228,7 +236,14 @@ final class IslandController {
         let rect = NSRect(x: f.midX - size.width / 2 - margin, y: f.maxY - size.height - margin,
                           width: size.width + 2 * margin, height: size.height + margin + 4)
         // Wird gerade ein Fenster an den Rand gezogen, bleibt die Insel zu.
-        let inside = virtualMouse ?? (visible && rect.contains(p) && !WindowSnap.dragging)
+        var over = rect.contains(p)
+        if model.bubble, model.mode != .compact {
+            // Beside the neck lies the menu bar: it stays free, also for clicks.
+            let head = model.topInset + IslandShape.gap
+            let neck = NSRect(x: f.midX - model.notchWidth / 2, y: f.maxY - head - 8, width: model.notchWidth, height: head + 12)
+            over = neck.contains(p) || over && p.y < f.maxY - head + 3
+        }
+        let inside = virtualMouse ?? (visible && over && !WindowSnap.dragging)
 
         // Klappt ein Hinweis unter dem ruhenden Zeiger auf, soll das nicht gleich alles öffnen:
         // erst eine echte Mausbewegung zählt als Hover.
@@ -329,10 +344,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         if let i = args.firstIndex(of: "--peek-film"), args.count > i + 1 { IslandFlow.peekFilm(URL(fileURLWithPath: args[i + 1])); exit(0) }
         if let i = args.firstIndex(of: "--ring-compare"), args.count > i + 1 {
             let dir = URL(fileURLWithPath: args[i + 1], isDirectory: true)
-            RingLayerView.compare(dir); WaveLayerView.compare(dir); GlowLayerView.compare(dir); exit(0)
+            RingLayerView.compare(dir); WaveLayerView.compare(dir); GlowLayerView.compare(dir); FlareLayerView.film(dir); exit(0)
         }
         if args.contains("--selftest") {
-            let problems = IslandFlow.selfTest() + Risk.selfTest() + WindowSnap.selfTest() + ClaudeHooks.selfTest() + Agent.selfTest() + Leave.selfTest() + DockSpot.selfTest() + LipSpot.selfTest() + LipContrast.selfTest() + ResumePlan.selfTest() + UsageText.selfTest() + DockShelfLayout.selfTest() + DockEvent.selfTest() + SpotifyConnect.selfTest() + NowPlayingSource.selfTest() + Sonos.selfTest() + RoomVolume.selfTest() + KnobTrack.selfTest() + LayoutCheck.selfTest() + IslandStage.selfTest() + DockCheck.selfTest() + RingLayerView.selfTest() + HookScripts.selfTest() + LogFile.selfTest() + Guard.selfTest() + SetupGap.selfTest() + Payment.selfTest()
+            let problems = IslandFlow.selfTest() + Risk.selfTest() + WindowSnap.selfTest() + ClaudeHooks.selfTest() + Agent.selfTest() + Leave.selfTest() + Corner.selfTest() + DockSpot.selfTest() + LipSpot.selfTest() + LipContrast.selfTest() + ResumePlan.selfTest() + UsageText.selfTest() + DockShelfLayout.selfTest() + DockEvent.selfTest() + SpotifyConnect.selfTest() + NowPlayingSource.selfTest() + Sonos.selfTest() + RoomVolume.selfTest() + KnobTrack.selfTest() + LayoutCheck.selfTest() + IslandStage.selfTest() + DockCheck.selfTest() + RingLayerView.selfTest() + HookScripts.selfTest() + LogFile.selfTest() + Guard.selfTest() + SetupGap.selfTest() + Payment.selfTest()
             print(problems.isEmpty ? "Selbsttest: Insel-Abläufe, Risiko-Regeln, Einrast-Zonen, Hooks aller Coding-KIs, Losgehen und Dock-Musik in Ordnung" : problems.joined(separator: "\n"))
             exit(problems.isEmpty ? 0 : 1)
         }
@@ -444,6 +459,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         dockUsage.start()
         let dockEvent = DockEventWindow(model: model)
         dockEvent.start()
+        let corners = CornerWindows(model: model)
+        corners.start()
         let dockShelf = DockShelfWindow(model: model)
         dockShelf.start()
         let away = AwayWatcher(model: model)
@@ -453,7 +470,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         leave.start()
         let payments = PaymentWatcher(model: model)
         payments.start()
-        sources = [cal, claude, notes, music, usage, keys, meeting, news, mixer, roomVolume, weather, clipboard, recorder, stats, scribe, away, leave, payments, dockMusic, dockUsage, dockEvent, dockShelf]
+        sources = [cal, claude, notes, music, usage, keys, meeting, news, mixer, roomVolume, weather, clipboard, recorder, stats, scribe, away, leave, payments, dockMusic, dockUsage, dockEvent, corners, dockShelf]
         Driver.shared = Driver(model: model, controller: controller!)
         snap.start()
         setupMenu()
@@ -617,6 +634,17 @@ enum Demo {
                let png = NSBitmapImageRep(data: tiff)?.representation(using: .png, properties: [:]) {
                 try? png.write(to: URL(fileURLWithPath: path))
             }
+            return
+        }
+        // Lower corners: corner-usage, corner-usage-login, corner-event, corner-event-leave.
+        if mode.hasPrefix("corner-") {
+            if mode == "corner-usage-login" { m.limits = []; m.usageHint = "Nutzung: Claude Code im Terminal neu anmelden (claude, dann /login)." }
+            if mode == "corner-event-leave" { m.leave = LeaveCard.demo(now: Date(), minutesToLeave: 5); m.events = [m.leave!.event] }
+            let left = mode.hasPrefix("corner-event"), w = left ? Corner.event(m.events, now: m.now).map { Corner.eventWidth(m, $0) } ?? 0 : UsagePlan(m).login ? Corner.loginWidth : Corner.usageWidth
+            let r = ImageRenderer(content: CornerView(model: m, left: left).frame(width: w + Corner.ear, height: Corner.height + Corner.ear)
+                .frame(width: 300, height: 90, alignment: left ? .bottomLeading : .bottomTrailing).background(dockBackdrop))
+            r.scale = dockScale
+            if let img = r.nsImage, let tiff = img.tiffRepresentation, let png = NSBitmapImageRep(data: tiff)?.representation(using: .png, properties: [:]) { try? png.write(to: URL(fileURLWithPath: path)) }
             return
         }
         let narrow = mode.hasSuffix("-narrow")
