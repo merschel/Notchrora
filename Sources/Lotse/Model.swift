@@ -443,6 +443,10 @@ final class IslandModel: ObservableObject {
     @Published var shelfMinutes = UserDefaults.standard.object(forKey: "shelfMinutes") as? Int ?? 30 {
         didSet { if loaded { UserDefaults.standard.set(shelfMinutes, forKey: "shelfMinutes") }; pruneShelf() }
     }
+    /// Closed island at the notch without text, about half as wide on each side (Settings → Aussehen).
+    @Published var slimIsland = UserDefaults.standard.bool(forKey: "slimIsland") {
+        didSet { if loaded { UserDefaults.standard.set(slimIsland, forKey: "slimIsland") } }
+    }
     /// Sekunden, die die Maus auf der Pille ruhen muss, bevor die Insel aufklappt.
     /// Vorgabe wie das Dock (0,4 s). Der frühere Standard 0,2 wird einmalig angehoben; selbst gewählte Werte bleiben.
     @Published var hoverDelay = IslandModel.migratedHoverDelay() {

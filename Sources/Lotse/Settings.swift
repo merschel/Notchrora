@@ -182,6 +182,11 @@ private struct GeneralPane: View {
                 Picker("Fläche der Insel", selection: $model.glass) {
                     ForEach([GlassStyle.liquid, .frosted, .solid], id: \.self) { Text($0.title).tag($0) }
                 }
+                if model.hasNotch {
+                    Toggle("Schmale Insel", isOn: $model.slimIsland)
+                    Text("Zugeklappt stehen neben dem Notch nur das Leuchtfeuer und Laufzeit oder Zähler. Texte siehst du, sobald du mit der Maus auf die Insel gehst.")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
                 Picker("Anzeige, wenn Claude arbeitet", selection: Binding(get: { model.wave }, set: { style in
                     model.wave = style
                     // 20 Sekunden zur Ansicht laufen lassen, auch wenn Claude gerade nicht arbeitet.

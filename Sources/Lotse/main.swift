@@ -747,6 +747,7 @@ enum Demo {
         if let i = CommandLine.arguments.firstIndex(of: "--palette"), i + 1 < CommandLine.arguments.count,
            let p = Palette(rawValue: CommandLine.arguments[i + 1]) { Theme.palette = p }
         m.hasNotch = notch; m.notchWidth = notch ? 185 : 0; m.topInset = notch ? 32 : 28
+        m.slimIsland = ProcessInfo.processInfo.environment["LOTSE_SLIM"] != nil
         // LOTSE_TOP=30: Höhe der Kopfzeile wie die Menüleiste des echten Bildschirms.
         if let t = ProcessInfo.processInfo.environment["LOTSE_TOP"].flatMap({ Double($0) }) { m.topInset = CGFloat(t) }
         func ev(_ id: String, _ title: String, _ from: Double, _ mins: Double, join: Bool = false) -> CalEvent {

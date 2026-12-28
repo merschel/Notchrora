@@ -21,6 +21,7 @@ import SwiftUI
         out += lensTest()
         out += LensOrbit.selfTest()
         out += textTest()
+        out += slimTest()
         out += setupTest()
         out += liveHintTest()
         // Wo nicht gezeichnet werden kann (Systemglas, Musik-Menü): die Radien müssen konzentrisch sein.
@@ -121,6 +122,59 @@ import SwiftUI
             out.append("Text \(notch ? "mit" : "ohne") Notch: nur \(measured[notch, default: 0]) Texte gemessen")
         }
         if CommandLine.arguments.contains("--text-report") { print("Texte gemessen: ohne Notch \(measured[false]!), mit Notch \(measured[true]!)") }
+        return out
+    }
+
+    /// Slim island: the trail always fits its side, the island really is slimmer, and hints keep their full width.
+    static func slimTest() -> [String] {
+        var out: [String] = []
+        let hour = Date().addingTimeInterval(-4000), minutes = Date().addingTimeInterval(-1500)
+        func session(_ since: Date?, plan: Int) -> (IslandModel) -> Void {
+            { m in m.sessions[0].startedAt = since; m.sessions[0].planTotal = plan }
+        }
+        let states: [(String, Bool, (IslandModel) -> Void)] = [
+            ("ruht", false, { $0.sessions = [] }),
+            ("arbeitet", true, session(minutes, plan: 0)), ("arbeitet über eine Stunde", true, session(hour, plan: 0)),
+            ("Plan mit Uhr", true, session(minutes, plan: 5)), ("Plan ohne Uhr", true, session(nil, plan: 5)),
+            ("eine Mitteilung", true, { $0.unread = 1 }), ("99 Mitteilungen", true, { $0.unread = 120 }),
+            ("Besprechung", true, { $0.inCall = true }),
+            ("Fokus", true, { $0.sessions = []; $0.focusEnd = Date().addingTimeInterval(1500) }),
+            ("Mitschnitt", true, { $0.recState = .recording(since: minutes) }),
+            ("Mitschnitt über eine Stunde", true, { $0.recState = .recording(since: hour) }),
+        ]
+        for (name, hasTrail, change) in states {
+            let (m, _) = Demo.build(mode: "compact", notch: true)
+            m.unread = 0; m.track = nil; m.events = []; m.asks = []
+            change(m)
+            let full = IslandView.compactWidth(m)
+            m.slimIsland = true
+            let slim = IslandView.compactWidth(m), room = (slim - m.notchWidth) / 2 - TopRow.slimChrome
+            var got: CGFloat = 0
+            TextFit.probe = { if $0 == TopRow.slimProbe { got = max(got, $1) } }
+            _ = render(m)
+            TextFit.probe = nil
+            if CommandLine.arguments.contains("--text-report") { print("Schmale Insel \(name): \(Int(slim)) statt \(Int(full)) pt, rechts \(got) von \(room) pt") }
+            if hasTrail, got < 5 { out.append("Schmale Insel \(name): rechts steht nichts") }
+            if got > room + 0.5 { out.append("Schmale Insel \(name): rechts \(got) pt, Platz ist für \(room)") }
+            if slim > full - 40 { out.append("Schmale Insel \(name): \(Int(slim)) statt \(Int(full)) pt ist nicht schmal") }
+        }
+        // Painted width of the header strip: everything that is not the magenta backdrop.
+        func painted(_ m: IslandModel) -> Int {
+            guard let img = render(m), let px = Pixels(img) else { return 0 }
+            return (0..<px.w).filter { x in
+                let i = (10 * px.w + x) * 4
+                return px.data[i] < 200 || px.data[i + 1] > 55 || px.data[i + 2] < 200
+            }.count
+        }
+        for mode in ["compact", "peek", "ask", "mail", "card", "brief", "expanded"] {
+            let (m, _) = Demo.build(mode: mode, notch: true)
+            let full = painted(m)
+            m.slimIsland = true
+            let slim = painted(m)
+            if CommandLine.arguments.contains("--text-report") { print("Schmale Insel, \(mode): gezeichnet \(slim) statt \(full) pt") }
+            if full < 300 { out.append("Schmale Insel \(mode): nichts gemessen") }
+            if mode == "compact" ? slim > full - 40 : slim != full { out.append("Schmale Insel, „\(mode)“: \(slim) statt \(full) pt breit") }
+        }
         return out
     }
 

@@ -538,9 +538,8 @@ struct IslandView: View {
 
     /// Auch die Maus-Prüfung rechnet hiermit – sie darf sich nicht auf die zuletzt gemessene Größe verlassen.
     static func compactWidth(_ model: IslandModel) -> CGFloat {
-        let wings = model.hasNotch ? model.notchWidth + 240 : 0
         do {
-            if model.hasNotch { return wings }
+            if model.hasNotch { return model.notchWidth + 2 * (TopRow.slim(model) ? TopRow.slimWing(model) : wing) }
             let s = TopRow.status(for: model)
             let w = ceil((s.text as NSString).size(withAttributes: [.font: NSFont.menuBarFont(ofSize: 0)]).width)
             let trail = TopRow.hasTrail(model)
@@ -554,8 +553,11 @@ struct IslandView: View {
         }
     }
 
+    /// Width of the island on each side of the notch.
+    static let wing: CGFloat = 120
+
     private var width: CGFloat {
-        let wings = model.hasNotch ? model.notchWidth + 240 : 0
+        let wings = model.hasNotch ? model.notchWidth + 2 * Self.wing : 0
         switch model.mode {
         case .compact: return compactWidth
         case .peek:
@@ -578,6 +580,8 @@ struct IslandView: View {
     }
 
     private func peekWidth(_ wings: CGFloat) -> CGFloat {
+        // Hints keep their full width even when the closed island is slim.
+        let compactWidth = model.hasNotch ? wings : self.compactWidth
         do {
             if model.peekAsk != nil { return max(560, wings) }
             // Kurze Bestätigungen bleiben eine schmale Pille; alles andere wird eine Karte.
@@ -1013,7 +1017,8 @@ struct TopRow: View {
                         .padding(.leading, Self.glow).clipped().padding(.leading, -Self.glow)
                     Color.clear.frame(width: max(0, model.notchWidth + 12 - 16))      // 6 Punkte Luft je Seite, abzüglich der Abstände
                     HStack(spacing: 8) {
-                        if model.mode == .compact, case .recording = model.recState { trail }      // der Mitschnitt bleibt immer sichtbar
+                        if Self.slim(model) { trail.fixedSize().background { TextFit(text: Self.slimProbe) } }      // no room for ticker text
+                        else if model.mode == .compact, case .recording = model.recState { trail }      // der Mitschnitt bleibt immer sichtbar
                         // Arbeitet Claude einen Plan ab, gehört der Flügel dem Fortschritt – keine Laufschrift darüber.
                         else if model.mode == .compact, workingForTrail?.planTotal ?? 0 > 0, model.unread == 0, !model.discreet, !model.focusRunning { trail }
                         else if model.mode == .compact { Ticker(full: Self.halves(status).1, alignment: .trailing, stay: !Self.hasTrail(model), color: Theme.soft) { trail } }
@@ -1063,7 +1068,9 @@ struct TopRow: View {
         } else {
             Dot(color: s.color, pulsing: s.pulsing).id("\(s.pulsing)-\(model.mode == .peek)")
         }
-        if model.hasNotch, model.mode == .compact {
+        if Self.slim(model) {
+            EmptyView()      // the beacon alone; the text shows once the island opens
+        } else if model.hasNotch, model.mode == .compact {
             // Zugeklappt am Notch: links, worum es geht (danach das Kurzwort), rechts die Einzelheit (danach Laufzeit oder Zähler).
             Ticker(full: Self.halves(s).0) {
                 Text(s.short).font(Theme.bar).foregroundStyle(Theme.text).lineLimit(1).background { TextFit(text: s.short) }
@@ -1092,10 +1099,10 @@ struct TopRow: View {
 
     /// VoiceOver erfährt den Zustand der KI schon aus dem Statustext oder rechts aus Schrittzahl und Laufzeit: Dann schweigt das Leuchtfeuer.
     private var agentSaid: Bool {
-        if status.text.hasPrefix(speaker.name) || status.text.contains("Sessions arbeiten") { return true }
+        if !Self.slim(model), status.text.hasPrefix(speaker.name) || status.text.contains("Sessions arbeiten") { return true }
         if case .recording = model.recState { return false }
         guard mood == .working, !model.discreet, model.unread == 0, !model.focusRunning, let s = workingForTrail else { return false }
-        return s.planTotal > 0 || s.startedAt != nil
+        return Self.slim(model) ? s.startedAt != nil : s.planTotal > 0 || s.startedAt != nil
     }
 
     private var tabs: some View {
@@ -1162,6 +1169,31 @@ struct TopRow: View {
         return (s.planTotal > 0 ? 40 : 0) + (s.planTotal > 0 && clock != nil ? 8 : 0) + (clock ?? 0)
     }
 
+    /// Slim closed island at the notch: beacon on the left, only the short trail on the right, no text.
+    static func slim(_ model: IslandModel) -> Bool { model.slimIsland && model.hasNotch && model.mode == .compact }
+    /// Name under which the self-test finds the measured trail of the slim island.
+    static let slimProbe = "slim-trail"
+
+    /// Width per side of the slim island: 60 pt, more only if the trail needs it. Both sides are equal, so the island stays centered.
+    static func slimWing(_ model: IslandModel) -> CGFloat { max(60, slimTrail(model) + slimChrome) }
+    /// Outer padding 22 plus the air next to the notch (6), as laid out in `row`.
+    static let slimChrome: CGFloat = 28
+
+    /// Space the trail needs, in the same order of precedence as `trail`. Clocks count with a fixed number of digits,
+    /// so the island does not change its width at ten minutes; the hour is anticipated because the width is not recomputed every second.
+    static func slimTrail(_ model: IslandModel) -> CGFloat {
+        func clock(_ seconds: TimeInterval) -> CGFloat {
+            let font = NSFont.monospacedDigitSystemFont(ofSize: NSFont.menuBarFont(ofSize: 0).pointSize, weight: .regular)
+            return ceil(((seconds >= 3540 ? "0:00:00" : "00:00") as NSString).size(withAttributes: [.font: font]).width)
+        }
+        if case .recording(let since) = model.recState { return 11 + clock(Date().timeIntervalSince(since)) }
+        if model.unread > 0 { return 24 }
+        if model.discreet { return 16 }
+        if model.focusRunning { return 16 + clock(model.focusRemaining()) }
+        guard let s = workingForTrail(model) else { return 0 }
+        return s.startedAt.map { clock(Date().timeIntervalSince($0)) } ?? 40
+    }
+
     @ViewBuilder private var trail: some View {
         if model.mode == .expanded {
             if !note.isEmpty {
@@ -1207,7 +1239,8 @@ struct TopRow: View {
         } else if model.mode == .compact, let s = workingForTrail {
             HStack(spacing: 8) {
                 // Hat Claude einen Plan, füllt sich mit jedem erledigten Schritt ein schmaler Balken.
-                if s.planTotal > 0 {
+                // The slim island has no room for it; there the beacon's ring shows the plan.
+                if s.planTotal > 0, !Self.slim(model) || s.startedAt == nil {
                     PlanTrack(done: s.planDone, total: s.planTotal).frame(width: 40)
                         .help("Schritt \(min(s.planDone + 1, s.planTotal)) von \(s.planTotal)")
                         .accessibilityLabel("\(s.agent.name) hat \(s.planDone) von \(s.planTotal) Schritten erledigt")
