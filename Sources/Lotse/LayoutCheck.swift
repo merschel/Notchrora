@@ -22,6 +22,7 @@ import SwiftUI
         out += LensOrbit.selfTest()
         out += textTest()
         out += slimTest()
+        out += NotchLight.selfTest()
         out += setupTest()
         out += liveHintTest()
         // Wo nicht gezeichnet werden kann (Systemglas, Musik-Menü): die Radien müssen konzentrisch sein.
@@ -147,7 +148,7 @@ import SwiftUI
             m.unread = 0; m.track = nil; m.events = []; m.asks = []
             change(m)
             let full = IslandView.compactWidth(m)
-            m.slimIsland = true
+            m.islandSize = .slim
             let slim = IslandView.compactWidth(m), room = (slim - m.notchWidth) / 2 - TopRow.slimChrome
             var got: CGFloat = 0
             TextFit.probe = { if $0 == TopRow.slimProbe { got = max(got, $1) } }
@@ -169,11 +170,13 @@ import SwiftUI
         for mode in ["compact", "peek", "ask", "mail", "card", "brief", "expanded"] {
             let (m, _) = Demo.build(mode: mode, notch: true)
             let full = painted(m)
-            m.slimIsland = true
+            m.islandSize = .slim
             let slim = painted(m)
             if CommandLine.arguments.contains("--text-report") { print("Schmale Insel, \(mode): gezeichnet \(slim) statt \(full) pt") }
             if full < 300 { out.append("Schmale Insel \(mode): nichts gemessen") }
             if mode == "compact" ? slim > full - 40 : slim != full { out.append("Schmale Insel, „\(mode)“: \(slim) statt \(full) pt breit") }
+            m.islandSize = .light
+            if mode != "compact", painted(m) != full { out.append("Nur Licht, „\(mode)“: \(painted(m)) statt \(full) pt breit") }
         }
         return out
     }

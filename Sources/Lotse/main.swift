@@ -329,7 +329,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         if let i = args.firstIndex(of: "--peek-film"), args.count > i + 1 { IslandFlow.peekFilm(URL(fileURLWithPath: args[i + 1])); exit(0) }
         if let i = args.firstIndex(of: "--ring-compare"), args.count > i + 1 {
             let dir = URL(fileURLWithPath: args[i + 1], isDirectory: true)
-            RingLayerView.compare(dir); WaveLayerView.compare(dir); exit(0)
+            RingLayerView.compare(dir); WaveLayerView.compare(dir); AuroraLayerView.compare(dir); exit(0)
         }
         if args.contains("--selftest") {
             let problems = IslandFlow.selfTest() + Risk.selfTest() + WindowSnap.selfTest() + ClaudeHooks.selfTest() + Agent.selfTest() + Leave.selfTest() + DockSpot.selfTest() + LipSpot.selfTest() + LipContrast.selfTest() + ResumePlan.selfTest() + UsageText.selfTest() + DockShelfLayout.selfTest() + DockEvent.selfTest() + SpotifyConnect.selfTest() + NowPlayingSource.selfTest() + Sonos.selfTest() + RoomVolume.selfTest() + KnobTrack.selfTest() + LayoutCheck.selfTest() + IslandStage.selfTest() + DockCheck.selfTest() + RingLayerView.selfTest() + HookScripts.selfTest() + LogFile.selfTest() + Guard.selfTest() + SetupGap.selfTest() + Payment.selfTest()
@@ -747,7 +747,9 @@ enum Demo {
         if let i = CommandLine.arguments.firstIndex(of: "--palette"), i + 1 < CommandLine.arguments.count,
            let p = Palette(rawValue: CommandLine.arguments[i + 1]) { Theme.palette = p }
         m.hasNotch = notch; m.notchWidth = notch ? 185 : 0; m.topInset = notch ? 32 : 28
-        m.slimIsland = ProcessInfo.processInfo.environment["LOTSE_SLIM"] != nil
+        // LOTSE_ISLAND=slim|light, LOTSE_SLIM=1 as before.
+        let env = ProcessInfo.processInfo.environment
+        m.islandSize = env["LOTSE_ISLAND"].flatMap(IslandSize.init) ?? (env["LOTSE_SLIM"] != nil ? .slim : .wide)
         m.musicFrom = ProcessInfo.processInfo.environment["LOTSE_MUSIC"] == "system" ? .system : .spotify
         // LOTSE_TOP=30: Höhe der Kopfzeile wie die Menüleiste des echten Bildschirms.
         if let t = ProcessInfo.processInfo.environment["LOTSE_TOP"].flatMap({ Double($0) }) { m.topInset = CGFloat(t) }
@@ -872,6 +874,15 @@ enum Demo {
             m.limits[0] = UsageLimit(label: "5 Stunden", percent: 97, resets: now.addingTimeInterval(1800))
         case let w where w.hasPrefix("wave-"):
             m.unread = 0; m.events = []; m.wave = WaveStyle(rawValue: String(w.dropFirst(5))) ?? .fine
+        // Island „Nur Licht“: light-rest, -work, -plan (LOTSE_PLAN=3/5, LOTSE_STEP_T=60), -wait, -done, -rec.
+        case let l where l.hasPrefix("light-"):
+            m.islandSize = .light; m.unread = 0; m.events = []; m.asks = []; m.sessions = [m.sessions[0]]
+            let p = (env["LOTSE_PLAN"] ?? "3/5").split(separator: "/").compactMap { Int($0) }
+            m.sessions[0].planTotal = ["light-plan", "light-rec"].contains(l) ? p.last ?? 5 : 0; m.sessions[0].planDone = p.first ?? 3
+            if l == "light-rest" { m.sessions = [] }
+            if l == "light-wait" { m.sessions[0].status = .waiting }
+            if l == "light-done" { m.sessions[0].status = .done; m.sessions[0].doneAt = now }
+            if l == "light-rec" { m.recState = .recording(since: now.addingTimeInterval(-754)) }
         case "compact-calm": m.sessions = []; m.track?.isPlaying = false; m.events = []
         case "peek": m.mode = .peek
         case "away":
@@ -1060,12 +1071,19 @@ enum Demo {
         case "dark": wall = [Color(red: 0.17, green: 0.16, blue: 0.155), Color(red: 0.115, green: 0.11, blue: 0.105), Color(red: 0.075, green: 0.07, blue: 0.07)]
         case "flat": wall = [Color(red: 0.082, green: 0.078, blue: 0.075), Color(red: 0.082, green: 0.078, blue: 0.075)]
         case "key": wall = [Color(red: 1, green: 0, blue: 1), Color(red: 1, green: 0, blue: 1)]
+        case "white": wall = [.white, .white]
         default: wall = [Color(red: 0.55, green: 0.62, blue: 0.78), Color(red: 0.80, green: 0.62, blue: 0.55), Color(red: 0.30, green: 0.36, blue: 0.50)]
         }
         let snapScale = env["LOTSE_SCALE"].flatMap { Double($0) }.map { CGFloat($0) } ?? 2
         let view = IslandView(model: m)
             .environment(\.displayScale, snapScale)
             .frame(width: env["LOTSE_W"].flatMap { Double($0) }.map { CGFloat($0) } ?? 900, height: height)
+            // „Nur Licht“ hides behind the real notch; the picture needs one of its own.
+            .overlay(alignment: .top) {
+                if m.lightOnly, m.mode == .compact {
+                    UnevenRoundedRectangle(bottomLeadingRadius: 10, bottomTrailingRadius: 10).fill(.black).frame(width: m.notchWidth, height: m.topInset)
+                }
+            }
             .background(LinearGradient(colors: wall, startPoint: .topLeading, endPoint: .bottomTrailing))
         let r = ImageRenderer(content: view)
         r.scale = snapScale

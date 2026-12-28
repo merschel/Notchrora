@@ -168,8 +168,10 @@ struct ClaudeSession: Identifiable {
     var transcript: String = ""
     var detail: String = ""        // was Claude gerade tut, z. B. „Bash · swift build“
     var model: String = ""
-    var planDone = 0
-    var planTotal = 0
+    var planDone = 0 { didSet { if planDone != oldValue { planStepAt = Date() } } }
+    var planTotal = 0 { didSet { if planTotal != oldValue { planStepAt = Date() } } }
+    /// Since when the current step of the plan is being worked on.
+    var planStepAt: Date? = nil
     var planStep = ""
     var contextPercent: Int? = nil
     var summary = ""               // ein Satz: was Claude zuletzt erreicht hat
@@ -445,10 +447,17 @@ final class IslandModel: ObservableObject {
     @Published var shelfMinutes = UserDefaults.standard.object(forKey: "shelfMinutes") as? Int ?? 30 {
         didSet { if loaded { UserDefaults.standard.set(shelfMinutes, forKey: "shelfMinutes") }; pruneShelf() }
     }
-    /// Closed island at the notch without text, about half as wide on each side (Settings → Aussehen).
-    @Published var slimIsland = UserDefaults.standard.bool(forKey: "slimIsland") {
-        didSet { if loaded { UserDefaults.standard.set(slimIsland, forKey: "slimIsland") } }
+    /// Width of the closed island at the notch (Settings → Aussehen).
+    @Published var islandSize = IslandSize.stored() {
+        didSet { if loaded { UserDefaults.standard.set(islandSize.rawValue, forKey: "islandSize") } }
     }
+    /// Shows the work display for 20 seconds, even if Claude is not working (after a change in the settings).
+    func previewWave() {
+        wavePreviewUntil = Date().addingTimeInterval(20)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 20.5) { [weak self] in self?.now = Date() }
+    }
+    /// The closed island is nothing but light below the notch.
+    var lightOnly: Bool { islandSize == .light && hasNotch }
     /// Sekunden, die die Maus auf der Pille ruhen muss, bevor die Insel aufklappt.
     /// Vorgabe wie das Dock (0,4 s). Der frühere Standard 0,2 wird einmalig angehoben; selbst gewählte Werte bleiben.
     @Published var hoverDelay = IslandModel.migratedHoverDelay() {

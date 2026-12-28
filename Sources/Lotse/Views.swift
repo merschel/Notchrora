@@ -539,6 +539,7 @@ struct IslandView: View {
     /// Auch die Maus-Prüfung rechnet hiermit – sie darf sich nicht auf die zuletzt gemessene Größe verlassen.
     static func compactWidth(_ model: IslandModel) -> CGFloat {
         do {
+            if model.lightOnly { return model.notchWidth }      // hidden behind the notch
             if model.hasNotch { return model.notchWidth + 2 * (TopRow.slim(model) ? TopRow.slimWing(model) : wing) }
             let s = TopRow.status(for: model)
             let w = ceil((s.text as NSString).size(withAttributes: [.font: NSFont.menuBarFont(ofSize: 0)]).width)
@@ -625,8 +626,17 @@ struct IslandView: View {
         func body(content: Content) -> some View { ZStack { content }.opacity(on ? 0 : 1).transaction(value: on) { $0.animation = nil } }
     }
 
+    /// Light below the notch lies behind the island like the wave; the outline goes around it.
     @ViewBuilder private var trail: some View {
-        if model.mode == .compact, !model.morphing, !model.discreet, model.wave != .off,
+        if model.lightOnly {
+            if model.mode == .compact, !model.morphing {
+                ZStack(alignment: .bottom) {
+                    if model.wave == .outline, NotchState.of(model) == .working { OutlineGlow(radius: radius).padding(.horizontal, -NotchShape.earWidth - 1) }
+                    NotchLight(model: model).offset(y: NotchLight.height - NotchLight.edge + IslandView.chin)
+                }
+                .allowsHitTesting(false).transition(Motion.follow)
+            }
+        } else if model.mode == .compact, !model.morphing, !model.discreet, model.wave != .off,
            model.sessions.contains(where: { $0.status == .working }) || model.now < model.wavePreviewUntil {
             Group {
                 if model.wave == .outline {
@@ -673,7 +683,7 @@ struct IslandView: View {
         }
         .frame(width: width)
         .fixedSize(horizontal: false, vertical: true)
-        .modifier(IslandSurface(style: model.glass, compact: model.mode == .compact, expanded: model.mode == .expanded, away: model.morphing,
+        .modifier(IslandSurface(style: model.glass, compact: model.mode == .compact, expanded: model.mode == .expanded, away: model.morphing, bareEdge: model.lightOnly && model.mode == .compact,
                                 notch: model.hasNotch, topInset: model.topInset, radius: radius))
         // „Bewegung reduzieren“: Die Insel springt auf ihre Größe und blendet nur ein.
         .modifier(ReducedFade(value: model.mode, strip: model.topInset, radius: 11))
@@ -846,6 +856,8 @@ struct IslandSurface: ViewModifier {
     var expanded: Bool
     /// Fläche, Kante und Schatten malt gerade `IslandStage`, die auch den Ausschnitt führt.
     var away = false
+    /// No edge and no shadow: the closed island hides behind the notch and must not show around it.
+    var bareEdge = false
     var notch: Bool
     var topInset: CGFloat
     var radius: CGFloat
@@ -906,8 +918,8 @@ struct IslandSurface: ViewModifier {
                 notchBand
             })
             .clipShape(shape)
-            .overlay(rim)
-            .shadow(color: .black.opacity(compact ? 0.1 : 0.4), radius: compact ? 6 : 26, y: compact ? 2 : 12)
+            .overlay(rim.opacity(bareEdge ? 0 : 1))
+            .shadow(color: .black.opacity(bareEdge ? 0 : compact ? 0.1 : 0.4), radius: compact ? 6 : 26, y: compact ? 2 : 12)
     }
 }
 
@@ -1000,7 +1012,13 @@ struct TopRow: View {
     }
 
     var body: some View {
-        ZStack { row.id(model.mode == .peek).transition(Motion.swap) }
+        ZStack {
+            if model.lightOnly, model.mode == .compact {
+                Color.clear.accessibilityElement().accessibilityLabel(NotchState.spoken(model))
+            } else {
+                row.id(model.mode == .peek).transition(Motion.swap)
+            }
+        }
     }
 
     private var row: some View {
@@ -1153,7 +1171,7 @@ struct TopRow: View {
 
     /// Die arbeitende Session für den rechten Flügel: zuerst eine mit Plan, sonst eine mit Startzeit.
     private var workingForTrail: ClaudeSession? { Self.workingForTrail(model) }
-    private static func workingForTrail(_ model: IslandModel) -> ClaudeSession? {
+    static func workingForTrail(_ model: IslandModel) -> ClaudeSession? {
         let w = model.sessions.filter { $0.status == .working }
         return w.first { $0.planTotal > 0 } ?? w.first { $0.startedAt != nil }
     }
@@ -1170,7 +1188,7 @@ struct TopRow: View {
     }
 
     /// Slim closed island at the notch: beacon on the left, only the short trail on the right, no text.
-    static func slim(_ model: IslandModel) -> Bool { model.slimIsland && model.hasNotch && model.mode == .compact }
+    static func slim(_ model: IslandModel) -> Bool { model.islandSize == .slim && model.hasNotch && model.mode == .compact }
     /// Name under which the self-test finds the measured trail of the slim island.
     static let slimProbe = "slim-trail"
 

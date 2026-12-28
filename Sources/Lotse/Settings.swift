@@ -190,15 +190,20 @@ private struct GeneralPane: View {
                     ForEach([GlassStyle.liquid, .frosted, .solid], id: \.self) { Text($0.title).tag($0) }
                 }
                 if model.hasNotch {
-                    Toggle("Schmale Insel", isOn: $model.slimIsland)
-                    Text("Zugeklappt stehen neben dem Notch nur das Leuchtfeuer und Laufzeit oder Zähler. Texte siehst du, sobald du mit der Maus auf die Insel gehst.")
+                    Picker("Zugeklappte Insel", selection: Binding(get: { model.islandSize }, set: { size in
+                        model.islandSize = size
+                        model.previewWave()
+                    })) {
+                        ForEach(IslandSize.allCases, id: \.self) { Text($0.title).tag($0) }
+                    }
+                    Text(model.islandSize == .wide ? "Neben dem Notch stehen Text, Laufzeit und Zähler."
+                         : model.islandSize == .slim ? "Neben dem Notch stehen nur das Leuchtfeuer und Laufzeit oder Zähler. Texte siehst du, sobald du mit der Maus auf die Insel gehst."
+                         : "Die Insel verdeckt nichts mehr in der Menüleiste. Licht unter dem Notch zeigt, was los ist: Arbeitet Claude einen Plan ab, wächst je Schritt ein Strahl wie ein Nordlicht. Gold heißt, Claude braucht dich, ein roter Punkt heißt Mitschnitt. Alles andere siehst du, sobald du mit der Maus auf den Notch gehst.")
                         .font(.caption).foregroundStyle(.secondary)
                 }
                 Picker("Anzeige, wenn Claude arbeitet", selection: Binding(get: { model.wave }, set: { style in
                     model.wave = style
-                    // 20 Sekunden zur Ansicht laufen lassen, auch wenn Claude gerade nicht arbeitet.
-                    model.wavePreviewUntil = Date().addingTimeInterval(20)
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 20.5) { model.now = Date() }
+                    model.previewWave()
                 })) {
                     ForEach(WaveStyle.allCases, id: \.self) { Text($0.title).tag($0) }
                 }

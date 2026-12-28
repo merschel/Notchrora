@@ -11,7 +11,9 @@ extension IslandModel {
         demo.model = "Probe"
         demo.startedAt = Date()
         withAnimation(Motion.content) { sessions.insert(demo, at: 0) }
-        if !pinnedOpen { togglePinned() }
+        // Light only: everything happens below the notch, so the island stays closed.
+        let closed = lightOnly
+        if pinnedOpen == closed { togglePinned() }
         tab = .home
 
         func change(_ edit: (inout ClaudeSession) -> Void) {
@@ -45,10 +47,12 @@ extension IslandModel {
         // 3 · Warten: der Ring wird golden, Wellen laufen nach außen
         step(5) { change { $0.planTotal = 0; $0.planDone = 0; $0.planStep = ""; $0.status = .waiting
                            $0.message = "3 von 6 · Claude braucht dich, das Leuchtfeuer sendet Wellen" } }
+        if !closed {
         // 4 · Limit ab 80 %: gelbe Korona
         step(5) { limit(86); change { $0.status = .working; $0.message = ""; $0.detail = "4 von 6 · Limit bei 86 %, das Licht bekommt einen gelben Schein" } }
         // 5 · Limit ab 95 %: rote Korona
         step(6) { limit(97); change { $0.detail = "5 von 6 · Limit bei 97 %, es wird knapp" } }
+        }
         // 6 · Fertig: ein Funke am Ring
         step(5) {
             self.limits = realLimits
@@ -58,7 +62,7 @@ extension IslandModel {
         step(0) {
             withAnimation(Motion.content) { self.sessions.removeAll { $0.id == "tour" } }
             self.limits = realLimits
-            if !wasPinned, self.pinnedOpen { self.togglePinned() }
+            if wasPinned != self.pinnedOpen { self.togglePinned() }
         }
     }
 }
