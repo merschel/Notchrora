@@ -481,6 +481,33 @@ final class IslandModel: ObservableObject {
         guard lightOnly, !claudeOpens, n.kind == .claude, n.sessionID != nil, !sessions.contains(where: { $0.id == "tour" }) else { return false }
         return n.needsYou || n.title == n.agent.finished && !discreet && wave != .off
     }
+    /// Colours chosen for the light at the notch (`LightColor`).
+    @Published var lightColors = LightColor.chosen {
+        didSet { LightColor.chosen = lightColors; if loaded { UserDefaults.standard.set(lightColors, forKey: LightColor.key) } }
+    }
+    @Published private(set) var lightPaint = 0
+    /// Shown for a moment at the notch.
+    @Published private(set) var colorPreview: LightColor?
+    private var paintWork: DispatchWorkItem?, previewWork: DispatchWorkItem?
+
+    func choose(_ c: Color, for l: LightColor) {
+        guard let hex = LightColor.hex(c) else { return }
+        lightColors[l.rawValue] = hex
+        colorPreview = l
+        repaint()
+        previewWork?.cancel()
+        let end = DispatchWorkItem { [weak self] in self?.colorPreview = nil }
+        previewWork = end
+        DispatchQueue.main.asyncAfter(deadline: .now() + 6, execute: end)
+    }
+    func resetLightColors() { lightColors = [:]; colorPreview = nil; previewWork?.cancel(); repaint() }
+    /// While a colour is being dragged dozens of values come per second; the light is drawn anew once it rests.
+    private func repaint() {
+        paintWork?.cancel()
+        let work = DispatchWorkItem { [weak self] in self?.lightPaint += 1 }
+        paintWork = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.15, execute: work)
+    }
     /// The closed island is nothing but light below the notch.
     var lightOnly: Bool { islandSize == .light && hasNotch }
     /// The open island does not widen the notch but grows out of it: a neck as wide as the notch, below it a body with four round corners.

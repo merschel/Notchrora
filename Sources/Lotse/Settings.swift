@@ -205,10 +205,10 @@ private struct GeneralPane: View {
                     }
                     Text(model.islandSize == .wide ? "Neben dem Notch stehen Text, Laufzeit und Zähler."
                          : model.islandSize == .slim ? "Neben dem Notch stehen nur das Leuchtfeuer und Laufzeit oder Zähler. Texte siehst du, sobald du mit der Maus auf die Insel gehst."
-                         : "Statt der Insel leuchtet ein durchsichtiges Nordlicht um den Notch, seine Farbe zeigt, was Claude gerade tut. Hat Claude einen Plan, wandert es von oben links um den Notch: Was fertig ist, leuchtet stärker, und die Linie am Rand hat ein Stück je Schritt. Braucht Claude dich, leuchtet alles golden und viel größer. Ein roter Halbkreis oben rechts heißt Mitschnitt. Alles andere siehst du, sobald du mit der Maus auf den Notch gehst.")
+                         : "Statt der Insel leuchtet ein durchsichtiges Nordlicht um den Notch, seine Farbe zeigt, was Claude gerade tut (Farben unten). Hat Claude einen Plan, wandert es von oben links um den Notch: Was fertig ist, leuchtet stärker, und die Linie am Rand hat ein Stück je Schritt. Braucht Claude dich, leuchtet alles in einer eigenen Farbe (Gold) und viel größer. Ein roter Halbkreis oben rechts heißt Mitschnitt. Alles andere siehst du, sobald du mit der Maus auf den Notch gehst.")
                         .font(.caption).foregroundStyle(.secondary)
                     if model.islandSize == .light {
-                        NotchLight.Legend()
+                        NotchLight.Colors(model: model)
                         LabeledContent("Stärke des Nordlichts") {
                             Slider(value: Binding(get: { model.auroraStrength }, set: { model.auroraStrength = ($0 * 10).rounded() / 10; model.previewWave() }), in: IslandModel.auroraRange)
                                 .frame(width: 190)
@@ -516,6 +516,9 @@ extension Demo {
         let m = IslandModel(persist: false)
         m.calendars = [CalendarChoice(id: "1", title: "Arbeit", account: "Google", enabled: true),
                        CalendarChoice(id: "2", title: "Privat", account: "Google", enabled: true)]
+        // LOTSE_ISLAND=light: as at a notch with „Nur Licht“; LOTSE_SCROLL=600 shows what lies further down.
+        let env = ProcessInfo.processInfo.environment
+        if let size = env["LOTSE_ISLAND"].flatMap(IslandSize.init) { m.hasNotch = true; m.notchWidth = 185; m.islandSize = size }
         let host = NSHostingView(rootView: SettingsView(model: m, snap: WindowSnap(), tab: tab))
         host.frame = NSRect(x: 0, y: 0, width: 760, height: 540)
         let w = NSWindow(contentRect: host.frame, styleMask: [.titled], backing: .buffered, defer: false)
@@ -524,6 +527,13 @@ extension Demo {
         w.setFrameOrigin(NSPoint(x: -4000, y: -4000)); w.orderFront(nil)
         host.layoutSubtreeIfNeeded()
         RunLoop.main.run(until: Date().addingTimeInterval(1.0))
+        if let down = env["LOTSE_SCROLL"].flatMap(Double.init) {
+            func find(_ v: NSView) -> NSScrollView? { v as? NSScrollView ?? v.subviews.lazy.compactMap(find).first }
+            if let scroll = find(host) {
+                scroll.contentView.scroll(to: NSPoint(x: 0, y: down)); scroll.reflectScrolledClipView(scroll.contentView)
+                RunLoop.main.run(until: Date().addingTimeInterval(0.5))
+            }
+        }
         guard let rep = host.bitmapImageRepForCachingDisplay(in: host.bounds) else { return }
         host.cacheDisplay(in: host.bounds, to: rep)
         try? rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: path))

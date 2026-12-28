@@ -51,17 +51,70 @@ enum Activity: String, CaseIterable {
         case .web: return "ist im Internet"
         }
     }
-    /// Two neighbouring tones each, the light changes between them along the edge. No gold, yellow or red: those are warnings.
-    var tones: [Color] {
+    var tones: [Color] { (LightColor(rawValue: rawValue) ?? .think).tones }
+    /// Thinking, or nothing known yet.
+    static var thinking: [Color] { LightColor.think.tones }
+}
+
+/// Colours of the light at the notch, one per state; every one can be chosen (Settings → Aussehen). „Fertig“ shows the four of the work together.
+enum LightColor: String, CaseIterable {
+    case read, write, run, web, think, need
+
+    var title: String {
+        switch self {
+        case .read: return "Claude liest"
+        case .write: return "Claude schreibt"
+        case .run: return "führt etwas aus"
+        case .web: return "ist im Internet"
+        case .think: return "denkt nach"
+        case .need: return "braucht dich"
+        }
+    }
+    /// The state that shows this colour, for trying it out.
+    var state: NotchState { self == .need ? .waiting : .working(Activity(rawValue: rawValue)) }
+
+    /// Two neighbouring tones each, the light changes between them along the edge. As supplied no yellow or red: those are warnings.
+    var usual: [Color] {
         switch self {
         case .read: return [Color(red: 0.25, green: 0.58, blue: 1), Color(red: 0.30, green: 0.80, blue: 1)]
         case .write: return [Color(red: 0.18, green: 0.88, blue: 0.48), Color(red: 0.50, green: 0.96, blue: 0.42)]
         case .run: return [Color(red: 0.55, green: 0.40, blue: 1), Color(red: 0.74, green: 0.52, blue: 1)]
         case .web: return [Color(red: 1, green: 0.36, blue: 0.70), Color(red: 1, green: 0.55, blue: 0.86)]
+        case .think: return [Color(red: 0.80, green: 0.88, blue: 0.96), Color(red: 0.94, green: 0.96, blue: 1)]
+        case .need: return [Theme.gold, Color(red: 1, green: 0.74, blue: 0.36)]
         }
     }
-    /// Thinking, or nothing known yet: pale white.
-    static let thinking = [Color(red: 0.80, green: 0.88, blue: 0.96), Color(red: 0.94, green: 0.96, blue: 1)]
+
+    /// Chosen colours as „RRGGBB“. The model writes them (`IslandModel.lightColors`), everything that draws reads them here.
+    nonisolated(unsafe) static var chosen: [String: String] = stored()
+    static let key = "lightColors"
+    static func stored(_ d: UserDefaults = .standard) -> [String: String] {
+        (d.dictionary(forKey: key) as? [String: String] ?? [:]).filter { LightColor(rawValue: $0.key) != nil && color($0.value) != nil }
+    }
+
+    var tones: [Color] {
+        guard let c = Self.chosen[rawValue].flatMap(Self.color) else { return usual }
+        // The neighbour of a chosen colour: a little further round the colour wheel and lighter, like the supplied pairs.
+        var h: CGFloat = 0, s: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
+        c.getHue(&h, saturation: &s, brightness: &b, alpha: &a)
+        return [Color(nsColor: c), Color(nsColor: NSColor(hue: (h + 0.05).truncatingRemainder(dividingBy: 1), saturation: s * 0.82, brightness: min(1, b * 1.1 + 0.04), alpha: 1))]
+    }
+    /// As text on the black of the island: dark colours are lightened until they can be read.
+    var ink: Color {
+        guard let c = NSColor(tones[0]).usingColorSpace(.sRGB) else { return tones[0] }
+        let light = 0.2126 * c.redComponent + 0.7152 * c.greenComponent + 0.0722 * c.blueComponent
+        return light >= 0.5 ? tones[0] : Color(nsColor: c.blended(withFraction: (0.5 - light) / (1 - light), of: .white) ?? c)
+    }
+
+    static func hex(_ c: Color) -> String? {
+        guard let n = NSColor(c).usingColorSpace(.sRGB) else { return nil }
+        func part(_ x: CGFloat) -> Int { Int((min(1, max(0, x)) * 255).rounded()) }
+        return String(format: "%02X%02X%02X", part(n.redComponent), part(n.greenComponent), part(n.blueComponent))
+    }
+    static func color(_ hex: String) -> NSColor? {
+        guard hex.count == 6, let v = UInt32(hex, radix: 16) else { return nil }
+        return NSColor(srgbRed: CGFloat(v >> 16 & 255) / 255, green: CGFloat(v >> 8 & 255) / 255, blue: CGFloat(v & 255) / 255, alpha: 1)
+    }
 }
 
 /// Claude's plan as light that wanders around the notch: the edge is divided into one piece per step, beginning at the top left. What is
@@ -124,6 +177,8 @@ enum NotchState: Equatable {
         if tour.isEmpty && !m.asks.isEmpty || sessions.contains(where: { $0.status == .waiting }) { return .waiting }
         // Like the wave before: no sign of work while the screen is shared, or if it is switched off.
         guard !m.discreet, m.wave != .off else { return .none }
+        // A colour just chosen in the settings is shown for a moment, even while Claude works.
+        if let p = m.colorPreview { return p.state }
         if let at = sessions.filter({ $0.status == .done }).compactMap(\.doneAt).max() {
             let t = now.timeIntervalSince(at), stays = !sessions.contains { $0.status == .working }
             if (0..<(stays ? glow : flash)).contains(t), !stays || at > m.lastSeen { return .done(at, stays: stays) }
@@ -201,7 +256,7 @@ struct NotchWings: Equatable {
         var notch: CGFloat
         var body: some View {
             HStack(spacing: 0) {
-                (Text(wings.kind).foregroundColor(Theme.gold) + Text(wings.project.isEmpty ? "" : " · " + wings.project).foregroundColor(Theme.soft))
+                (Text(wings.kind).foregroundColor(LightColor.need.ink) + Text(wings.project.isEmpty ? "" : " · " + wings.project).foregroundColor(Theme.soft))
                     .truncationMode(.tail).frame(maxWidth: .infinity, alignment: .leading)
                 Color.clear.frame(width: notch + 2 * inner)
                 Text(wings.matter).foregroundColor(Theme.text).truncationMode(.tail).frame(maxWidth: .infinity, alignment: .trailing)
@@ -223,6 +278,8 @@ struct NotchEdge: Equatable {
     var spare: CGFloat = 0
     /// How strong the light on it shines (`IslandModel.auroraStrength`): brighter, and a little longer.
     var strength = 1.0
+    /// Counts the changes of colours (`IslandModel.lightPaint`): the light is drawn anew then.
+    var paint = 0
     var stretch: CGFloat { 1 + CGFloat(strength - 1) * 0.6 }
 
     /// The whole picture: the notch and the room around it.
@@ -301,7 +358,7 @@ struct NotchLight: View {
         var tones: [Color] {
             switch self {
             case .working(let a): return a?.tones ?? Activity.thinking
-            case .waiting: return [Theme.gold, Color(red: 1, green: 0.74, blue: 0.36)]
+            case .waiting: return LightColor.need.tones
             // All colours at once: the work is done.
             case .done, .finished: return [Activity.write, .read, .run, .web].map { $0.tones[0] }
             }
@@ -314,7 +371,7 @@ struct NotchLight: View {
         // With wings the island itself is the edge; its black is narrower than its frame by the ears of `NotchShape`.
         let wide = NotchWings.width(model) > 0, width = wide ? IslandView.compactWidth(model) - 2 * NotchShape.earWidth : model.notchWidth
         let edge = NotchEdge(left: Self.beside, width: width, strip: model.topInset + IslandView.chin, radius: wide ? 11 : 10, spare: recording ? 14 : 0,
-                             strength: state == .waiting ? 1 : model.auroraStrength)
+                             strength: state == .waiting ? 1 : model.auroraStrength, paint: model.lightPaint)
         ZStack(alignment: .topLeading) {
             if let look = state.look { Glow(look: look, share: plan?.share, edge: edge).transition(.opacity.animation(Motion.fade)) }
             if let plan, let look = state.look { RunningPiece(plan: plan, look: look, edge: edge).transition(.opacity.animation(Motion.fade)) }
@@ -517,20 +574,28 @@ struct NotchLight: View {
         }
     }
 
-    /// What the colours mean, for the settings.
-    struct Legend: View {
+    /// What the colours mean, and the choice of them, for the settings.
+    struct Colors: View {
+        @ObservedObject var model: IslandModel
         var body: some View {
-            let rows: [(Color, String)] = Activity.allCases.map { ($0.tones[0], ["read": "liest", "write": "schreibt", "run": "führt aus", "web": "Internet"][$0.rawValue]!) }
-                + [(Activity.thinking[0], "denkt nach"), (Theme.gold, "braucht dich"), (.clear, "fertig")]
-            HStack(spacing: 12) {
-                ForEach(rows, id: \.1) { row in
-                    HStack(spacing: 5) {
-                        Circle().fill(row.1 == "fertig" ? AnyShapeStyle(AngularGradient(colors: Look.finished.tones + [Look.finished.tones[0]], center: .center)) : AnyShapeStyle(row.0)).overlay(Circle().strokeBorder(.primary.opacity(0.25), lineWidth: 0.5)).frame(width: 9, height: 9)
-                        Text(row.1).font(.caption).foregroundStyle(.secondary)
+            VStack(alignment: .leading, spacing: 10) {
+                HStack {
+                    Text("Farben des Nordlichts")
+                    Spacer()
+                    if !model.lightColors.isEmpty { Button("Zurücksetzen") { model.resetLightColors() }.controlSize(.small) }
+                }
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 16, alignment: .leading), count: 3), alignment: .leading, spacing: 8) {
+                    ForEach(LightColor.allCases, id: \.self) { c in
+                        HStack(spacing: 8) {
+                            ColorPicker("", selection: Binding(get: { c.tones[0] }, set: { model.choose($0, for: c) }), supportsOpacity: false).labelsHidden()
+                            Text(c.title).font(.callout)
+                        }
+                        .accessibilityElement(children: .combine)
                     }
                 }
+                Text("Klick auf ein Feld, um die Farbe zu ändern. Der Notch zeigt sie ein paar Sekunden zur Probe. Ist Claude fertig, leuchten die vier Farben der Arbeit zusammen.")
+                    .font(.caption).foregroundStyle(.secondary)
             }
-            .accessibilityElement(children: .combine)
         }
     }
 }
@@ -952,6 +1017,26 @@ extension NotchLight {
         check(IslandSize.stored(d) == .wide, "Vorgabe ist nicht breit")
         d.set(true, forKey: "slimIsland"); check(IslandSize.stored(d) == .slim, "alte Einstellung „Schmale Insel“ geht verloren")
         d.set("light", forKey: "islandSize"); check(IslandSize.stored(d) == .light, "neue Einstellung gilt nicht")
+
+        // Colours of one's own: kept as text, used at once, and gone after a reset. Nothing of it touches the real settings.
+        let had = LightColor.chosen
+        LightColor.chosen = [:]
+        let cm = IslandModel(persist: false); cm.lightColors = [:]
+        check(LightColor.color("3366CC").flatMap { LightColor.hex(Color(nsColor: $0)) } == "3366CC" && LightColor.color("blau") == nil && LightColor.color("12345G") == nil, "Farbe geht beim Speichern verloren")
+        let was = Look.working(.read).tones, others = Look.working(.write).tones
+        cm.choose(Color(red: 1, green: 0.5, blue: 0), for: .read)
+        check(cm.lightColors == ["read": "FF8000"] && Look.working(.read).tones != was && Look.working(.write).tones == others && Look.finished.tones[1] == Look.working(.read).tones[0], "gewählte Farbe gilt nicht oder ändert andere mit")
+        cm.islandSize = .light; cm.hasNotch = true; cm.wave = .fine; cm.meetingSetting = .off
+        check(NotchState.of(cm) == .working(.read), "neue Farbe wird nicht zur Probe gezeigt")
+        cm.choose(.black, for: .need)
+        check(LightColor.need.ink != LightColor.need.tones[0] && NotchWings.of(cm) == nil && Flare.Cue.of(cm) == nil, "dunkle Farbe unlesbar, oder die Probe tut wie eine echte Rückfrage")
+        cm.sessions = [ClaudeSession(id: "x", project: "", status: .waiting, message: "", updated: Date())]; cm.choose(.blue, for: .read)
+        check(NotchState.of(cm) == .waiting, "Probe verdeckt eine echte Rückfrage")
+        cm.resetLightColors()
+        check(cm.lightColors.isEmpty && Look.working(.read).tones == was, "Zurücksetzen wirkt nicht")
+        d.set(["read": "00FF00", "quatsch": "00FF00", "web": "xyz"], forKey: LightColor.key)
+        check(LightColor.stored(d) == ["read": "00FF00"], "ungültige Einträge werden übernommen")
+        LightColor.chosen = had
 
         // Even the strongest light fits into its room.
         let most = NotchEdge(left: beside, width: 185, strip: 33, strength: IslandModel.auroraRange.upperBound).stretch

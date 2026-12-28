@@ -39,7 +39,7 @@ Wenn ein Knopf eine Funktion des Modells aufruft, ruft der Treiber genau diese F
 | Knopf | Funktion | Prüfung |
 |---|---|---|
 | Reiter Überblick / Fokus / Mixer / Ablage | `selectTab` | S14, E11 |
-| WLAN-Symbol | öffnet Systemeinstellungen | – öffnet eine App |
+| Zahnrad | öffnet die Einstellungen von Lotse, Insel klappt zu | – öffnet ein Fenster |
 | Ordner-Symbol | Menü Schnellzugriff | G (`showFolders`); Menü braucht Klick |
 
 ## Überblick

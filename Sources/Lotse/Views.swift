@@ -1281,10 +1281,8 @@ struct TopRow: View {
                 }
                 .font(Theme.system(TypeScale.small)).foregroundStyle(Theme.faint).lineLimit(1).padding(.trailing, 8)
             }
-            tool("wifi", "WLAN-Einstellungen öffnen") {
-                NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.wifi-settings-extension")!)
-            }
             tool("folder", "Schnellzugriff auf deine Ordner") { model.showFolders?() }
+            tool("gearshape", "Einstellungen von Lotse") { model.openSettings?() }
         } else if case .recording(let since) = model.recState, model.mode == .compact {
             // Ein laufender Mitschnitt hat Vorrang vor allem anderen – er darf nie unbemerkt weiterlaufen.
             TimelineView(.periodic(from: .now, by: 1)) { ctx in

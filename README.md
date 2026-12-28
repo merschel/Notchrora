@@ -47,7 +47,7 @@ Das Skript prüft die Voraussetzungen, legt einmalig ein eigenes Signatur-Zertif
 
 ## Einrichten
 
-Alles ist freiwillig und lässt sich später nachholen: Rechtsklick auf die Insel → Einstellungen … → Hilfe → „Einrichtung erneut öffnen“.
+Alles ist freiwillig und lässt sich später nachholen: Zahnrad oben rechts in der offenen Insel → Hilfe → „Einrichtung erneut öffnen“.
 
 | Schritt | Wozu | Was du tust |
 |---|---|---|
