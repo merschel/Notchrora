@@ -50,9 +50,9 @@
 
 /* DockEvent */
 "d MMM" = "d. MMM";
-"from %@" = "ab %@";
-"from tomorrow" = "ab morgen";
-"from tomorrow %@" = "ab morgen %@";
+"from %@ until %@" = "ab %@ bis %@";
+"from tomorrow until %@" = "ab morgen bis %@";
+"from tomorrow %@ until %@" = "ab morgen %@ bis %@";
 "now · until %@" = "läuft · bis %@";
 "in %@ min · %@" = "in %@ Min · %@";
 "tomorrow · %@ – %@" = "morgen · %@ – %@";
@@ -100,7 +100,6 @@
 "Sign in to Claude Code again" = "Claude Code neu anmelden";
 "Sign in to Claude" = "Claude neu anmelden";
 "100% left" = "noch 100 %";
-"resets Wed 20:00" = "frei morgen 20:00";
 "–% left" = "noch – %";
 "%@%% left" = "noch %@ %%";
 "resets –:––" = "frei –:––";
@@ -119,6 +118,8 @@
 "LEAVE IN %@ MIN · EVENT %@ – %@" = "LOSGEHEN IN %@ MIN · TERMIN %@ – %@";
 "LEAVE NOW" = "JETZT LOSGEHEN";
 "YOU’RE %@ MIN LATE" = "DU BIST %@ MIN SPÄT DRAN";
+"%@ m" = "%@ m";
+"%@ km" = "%@ km";
 "%@ hr" = "%@ Std";
 "%@ hr %@ min" = "%@ Std %@ Min";
 "Time to leave" = "Losgehen";
@@ -364,6 +365,7 @@
 "Same as system" = "Wie das System";
 "Behaviour" = "Bedienung";
 "Expand after" = "Aufklappen nach";
+"%@ s" = "%@ s";
 "How long the pointer has to rest on the pill before the island expands." = "So lange muss der Zeiger auf der Pille ruhen, bevor die Insel aufklappt.";
 "What the island shows" = "Was die Insel zeigt";
 "“Focus, clipboard, events” tab" = "Reiter „Fokus, Zwischenablage, Termine“";

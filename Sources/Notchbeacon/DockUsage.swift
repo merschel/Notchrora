@@ -51,7 +51,7 @@ enum UsageText {
         var cal = Calendar(identifier: .gregorian)
         cal.timeZone = TimeZone(identifier: "Europe/Berlin")!
         let now = cal.date(from: DateComponents(year: 2026, month: 12, day: 20, hour: 14, minute: 0))!   // Sonntag
-        func check(_ got: String, _ want: String) { if got != want { out.append("Nutzung am Dock: erwartet „\(want)“, bekommen „\(got)“") } }
+        func check(_ got: String, _ want: String) { if got != want, ["de", "en"].contains(Lang.code) { out.append("Nutzung am Dock: erwartet „\(want)“, bekommen „\(got)“") } }
         check(reset(now.addingTimeInterval(4 * 3600 + 40 * 60), now: now, calendar: cal), Lang.sample("frei 18:40", "resets 18:40"))
         check(reset(now.addingTimeInterval(19 * 3600), now: now, calendar: cal), Lang.sample("frei morgen 9:00", "resets Mon 9:00"))
         check(reset(now.addingTimeInterval(3 * 86400), now: now, calendar: cal), Lang.sample("frei Mi 14:00", "resets Wed 14:00"))
@@ -138,7 +138,12 @@ struct UsagePlan: Equatable {
     /// Die längsten Texte. Passen sie mit der kleinsten Lücke neben das Dock, bleibt die Pille breit, egal was gerade darin steht:
     /// So wechselt sie nicht mit jedem Text zwischen breit und schmal.
     static let widest = UsagePlan(slots: ["5 Stunden", "Woche", "Woche (nur Fable)"].map {
-        Slot(label: $0, percent: 0, missing: false, left: L("100% left"), reset: L("resets Wed 20:00")) })
+        Slot(label: $0, percent: 0, missing: false, left: L("100% left"), reset: longestReset) })
+    /// The widest line a reset can have: which weekday, or whether „morgen“, depends on the language.
+    private static let longestReset: String = {
+        let cal = Calendar.current, now = cal.date(bySettingHour: 12, minute: 0, second: 0, of: Date()) ?? Date()
+        return (1...7).map { UsageText.reset(now.addingTimeInterval(Double($0) * 86400 + 8 * 3600), now: now) }.max { Theme.textWidth($0, TypeScale.caption) < Theme.textWidth($1, TypeScale.caption) } ?? ""
+    }()
 
     init(slots: [Slot], login: Bool = false) { self.slots = slots; self.login = login }
 

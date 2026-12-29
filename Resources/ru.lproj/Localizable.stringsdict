@@ -1,0 +1,426 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>%lld new emails</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld новое письмо</string>
+			<key>few</key>
+			<string>%lld новых письма</string>
+			<key>many</key>
+			<string>%lld новых писем</string>
+			<key>other</key>
+			<string>%lld новых письма</string>
+		</dict>
+	</dict>
+	<key>%lld reminders</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld напоминание</string>
+			<key>few</key>
+			<string>%lld напоминания</string>
+			<key>many</key>
+			<string>%lld напоминаний</string>
+			<key>other</key>
+			<string>%lld напоминания</string>
+		</dict>
+	</dict>
+	<key>%lld messages</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld сообщение</string>
+			<key>few</key>
+			<string>%lld сообщения</string>
+			<key>many</key>
+			<string>%lld сообщений</string>
+			<key>other</key>
+			<string>%lld сообщения</string>
+		</dict>
+	</dict>
+	<key>%lld sessions</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld сессия</string>
+			<key>few</key>
+			<string>%lld сессии</string>
+			<key>many</key>
+			<string>%lld сессий</string>
+			<key>other</key>
+			<string>%lld сессии</string>
+		</dict>
+	</dict>
+	<key>%lld waiting</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld ждёт</string>
+			<key>few</key>
+			<string>%lld ждут</string>
+			<key>many</key>
+			<string>%lld ждут</string>
+			<key>other</key>
+			<string>%lld ждут</string>
+		</dict>
+	</dict>
+	<key>%lld files: %@</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%1$#@n@: %2$@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld файл</string>
+			<key>few</key>
+			<string>%lld файла</string>
+			<key>many</key>
+			<string>%lld файлов</string>
+			<key>other</key>
+			<string>%lld файла</string>
+		</dict>
+	</dict>
+	<key>%lld files parked</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>Положено: %#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld файл</string>
+			<key>few</key>
+			<string>%lld файла</string>
+			<key>many</key>
+			<string>%lld файлов</string>
+			<key>other</key>
+			<string>%lld файла</string>
+		</dict>
+	</dict>
+	<key>%lld files saved</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>Сохранено: %#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld файл</string>
+			<key>few</key>
+			<string>%lld файла</string>
+			<key>many</key>
+			<string>%lld файлов</string>
+			<key>other</key>
+			<string>%lld файла</string>
+		</dict>
+	</dict>
+	<key>%lld minutes done. Time for a break.</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@ позади. Пора сделать перерыв.</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld минута</string>
+			<key>few</key>
+			<string>%lld минуты</string>
+			<key>many</key>
+			<string>%lld минут</string>
+			<key>other</key>
+			<string>%lld минуты</string>
+		</dict>
+	</dict>
+	<key>%lld sessions working</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld сессия работает</string>
+			<key>few</key>
+			<string>%lld сессии работают</string>
+			<key>many</key>
+			<string>%lld сессий работают</string>
+			<key>other</key>
+			<string>%lld сессии работают</string>
+		</dict>
+	</dict>
+	<key>%lld items are still missing</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>Остался %lld пункт</string>
+			<key>few</key>
+			<string>Осталось %lld пункта</string>
+			<key>many</key>
+			<string>Осталось %lld пунктов</string>
+			<key>other</key>
+			<string>Осталось %lld пункта</string>
+		</dict>
+	</dict>
+	<key>PDF · %lld pages</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>PDF · %#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld страница</string>
+			<key>few</key>
+			<string>%lld страницы</string>
+			<key>many</key>
+			<string>%lld страниц</string>
+			<key>other</key>
+			<string>%lld страницы</string>
+		</dict>
+	</dict>
+	<key>%lld sessions working · %@</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%1$#@n@ · %2$@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld сессия работает</string>
+			<key>few</key>
+			<string>%lld сессии работают</string>
+			<key>many</key>
+			<string>%lld сессий работают</string>
+			<key>other</key>
+			<string>%lld сессии работают</string>
+		</dict>
+	</dict>
+	<key>%@ has been working for %lld minutes</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%1$@ работает уже %2$#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld минуту</string>
+			<key>few</key>
+			<string>%lld минуты</string>
+			<key>many</key>
+			<string>%lld минут</string>
+			<key>other</key>
+			<string>%lld минуты</string>
+		</dict>
+	</dict>
+	<key>%@ has %lld questions</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%1$@ задаёт %2$#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld вопрос</string>
+			<key>few</key>
+			<string>%lld вопроса</string>
+			<key>many</key>
+			<string>%lld вопросов</string>
+			<key>other</key>
+			<string>%lld вопроса</string>
+		</dict>
+	</dict>
+	<key>and %lld more sessions</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>и ещё %#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld сессия</string>
+			<key>few</key>
+			<string>%lld сессии</string>
+			<key>many</key>
+			<string>%lld сессий</string>
+			<key>other</key>
+			<string>%lld сессии</string>
+		</dict>
+	</dict>
+	<key>%lld tool calls</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld вызов инструментов</string>
+			<key>few</key>
+			<string>%lld вызова инструментов</string>
+			<key>many</key>
+			<string>%lld вызовов инструментов</string>
+			<key>other</key>
+			<string>%lld вызова инструментов</string>
+		</dict>
+	</dict>
+	<key>resets in %lld days</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>сброс: %#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld день</string>
+			<key>few</key>
+			<string>%lld дня</string>
+			<key>many</key>
+			<string>%lld дней</string>
+			<key>other</key>
+			<string>%lld дня</string>
+		</dict>
+	</dict>
+	<key>%lld events</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld событие</string>
+			<key>few</key>
+			<string>%lld события</string>
+			<key>many</key>
+			<string>%lld событий</string>
+			<key>other</key>
+			<string>%lld события</string>
+		</dict>
+	</dict>
+	<key>%lld images</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld изображение</string>
+			<key>few</key>
+			<string>%lld изображения</string>
+			<key>many</key>
+			<string>%lld изображений</string>
+			<key>other</key>
+			<string>%lld изображения</string>
+		</dict>
+	</dict>
+	<key>Show %lld payments</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>Показать %#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>%lld платёж</string>
+			<key>few</key>
+			<string>%lld платежа</string>
+			<key>many</key>
+			<string>%lld платежей</string>
+			<key>other</key>
+			<string>%lld платежа</string>
+		</dict>
+	</dict>
+</dict>
+</plist>

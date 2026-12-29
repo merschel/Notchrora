@@ -133,7 +133,7 @@ private struct GeneralPane: View {
                 LabeledContent(L("Expand after")) {
                     HStack {
                         Slider(value: $model.hoverDelay, in: 0.05...1.0, step: 0.05).frame(width: 180)
-                        Text(String(format: "%.2f s", model.hoverDelay)).monospacedDigit().frame(width: 52, alignment: .trailing)
+                        Text(L("\(String(format: "%.2f", locale: Lang.locale, model.hoverDelay)) s")).monospacedDigit().frame(width: 52, alignment: .trailing)
                     }
                 }
                 Text(L("How long the pointer has to rest on the pill before the island expands."))

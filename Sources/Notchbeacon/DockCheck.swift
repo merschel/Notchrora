@@ -143,9 +143,18 @@ import SwiftUI
         return Gaps(left: pt(x0) - pad, right: pad + width - pt(x1 + 1), top: pt(y0) - pad, bottom: pad + height - pt(y1 + 1))
     }
 
+    /// How far a text reaches below its baseline.
+    private static func tail(_ s: String) -> Double {
+        let line = CTLineCreateWithAttributedString(NSAttributedString(string: s, attributes: [.font: NSFont(name: "Geist", size: TypeScale.caption) ?? .systemFont(ofSize: TypeScale.caption)]))
+        return max(0, -CTLineGetBoundsWithOptions(line, .useGlyphPathBounds).minY)
+    }
+
     static func selfTest() -> [String] {
         var out: [String] = []
+        // The narrow version ends with the names. In other languages they can have letters below the baseline, like the „д“ in „Неделя“.
+        let below = UsagePlan(usage([42, 42, 42], day: 3)).slots.map { tail($0.name) }.max() ?? 0
         for narrow in [false, true] { for h in heights {
+            let edge = narrow ? edge - below : edge
             let name = "Nutzung am Dock \(Int(h)) pt \(narrow ? "schmal" : "breit")"
             guard let r = measure(height: h, narrow: narrow, percent: [100, 100, 100]) else { out.append("\(name): nicht messbar"); continue }
             if r.solid.least < edge { out.append("\(name): Abstand links / rechts / oben / unten \(r.solid.text) pt, mindestens \(Int(edge))") }
@@ -154,7 +163,7 @@ import SwiftUI
             if r.glow.least < 0 { out.append("\(name): Schein abgeschnitten, \(r.glow.text) pt") }
             if r.between < edge { out.append("\(name): Spalten nur \(r.between) pt auseinander") }
             // Mitte an Zeilen ohne Unterlänge („frei Mo 20:00“): von der Versalhöhe bis zur Grundlinie.
-            if let c = measure(height: h, narrow: narrow, percent: [42, 42, 42], day: 3), abs(c.center) > 0.5 {
+            if let c = measure(height: h, narrow: narrow, percent: [42, 42, 42], day: 3), abs(c.center) > 0.5 + (narrow ? below / 2 : 0) {
                 out.append("\(name): Inhalt \(c.center) pt außer der Mitte")
             }
             let login = usage([], login: true), lw = width(login, height: h, narrow: narrow)

@@ -18,11 +18,12 @@ enum DockEvent {
     }()
 
     /// Letzter Tag eines Eintrags: Endet er um Mitternacht, ist es der Tag davor („bis einschließlich“).
-    static func until(_ e: CalEvent) -> String {
+    static func until(_ e: CalEvent) -> String { L("until \(lastDay(e))") }
+    private static func lastDay(_ e: CalEvent) -> String {
         let cal = Calendar.current
         let midnight = cal.startOfDay(for: e.end) == e.end
         let last = midnight ? e.end.addingTimeInterval(-1) : e.end
-        return L("until \(dayMonth.string(from: last))") + (midnight ? "" : ", \(Fmt.time.string(from: e.end))")
+        return dayMonth.string(from: last) + (midnight ? "" : ", \(Fmt.time.string(from: e.end))")
     }
 
     /// Ob das Widget stehen soll: ein Termin in den nächsten acht Stunden, oder rechts läuft Musik
@@ -39,9 +40,9 @@ enum DockEvent {
             // Über Tage: kein Countdown, nicht dringend; nur, ab wann und bis wann.
             if e.start <= now { return (until(e), false) }
             let cal = Calendar.current
-            let from = cal.isDate(e.start, inSameDayAs: now) ? L("from \(start)")
-                : cal.startOfDay(for: e.start) == e.start ? L("from tomorrow") : L("from tomorrow \(start)")
-            return ("\(from) \(until(e))", false)
+            let last = lastDay(e)
+            return (cal.isDate(e.start, inSameDayAs: now) ? L("from \(start) until \(last)")
+                : cal.startOfDay(for: e.start) == e.start ? L("from tomorrow until \(last)") : L("from tomorrow \(start) until \(last)"), false)
         }
         if e.start <= now { return (L("now · until \(end)"), true) }
         let mins = Int(ceil(e.start.timeIntervalSince(now) / 60))
@@ -60,6 +61,7 @@ enum DockEvent {
     static func selfTest() -> [String] {
         var bad: [String] = []
         func check(_ ok: Bool, _ what: String) { if !ok { bad.append("Termin am Dock: \(what)") } }
+        func says(_ e: CalEvent, _ now: Date, _ de: String, _ en: String, _ urgent: Bool) -> Bool { let l = line(e, now: now); return Lang.says(l.text, de, en) && l.urgent == urgent }
         let cal = Calendar.current
         let now = cal.date(from: DateComponents(year: 2026, month: 11, day: 26, hour: 13, minute: 35))!
         func ev(_ id: String, _ from: Double, _ len: Double = 60, allDay: Bool = false) -> CalEvent {
@@ -69,18 +71,18 @@ enum DockEvent {
         check(pick([ev("ganztags", -600, 1440, allDay: true), ev("vorbei", -120), ev("später", 200), ev("gleich", 25)], now: now)?.id == "gleich",
               "nimmt nicht den nächsten Termin")
         check(pick([ev("übermorgen", 30 * 60)], now: now) == nil, "Termin in mehr als 24 Stunden")
-        check(line(ev("x", 25), now: now) == (Lang.sample("in 25 Min · 14:00", "in 25 min · 14:00"), true), "Zeile kurz vorher: \(line(ev("x", 25), now: now))")
-        check(line(ev("x", -10, 40), now: now) == (Lang.sample("läuft · bis 14:05", "now · until 14:05"), true), "Zeile läuft: \(line(ev("x", -10, 40), now: now))")
+        check(says(ev("x", 25), now, "in 25 Min · 14:00", "in 25 min · 14:00", true), "Zeile kurz vorher: \(line(ev("x", 25), now: now))")
+        check(says(ev("x", -10, 40), now, "läuft · bis 14:05", "now · until 14:05", true), "Zeile läuft: \(line(ev("x", -10, 40), now: now))")
         check(line(ev("x", 145), now: now) == ("16:00 – 17:00", false), "Zeile später: \(line(ev("x", 145), now: now))")
-        check(line(ev("x", 20 * 60), now: now).text.hasPrefix(Lang.sample("morgen", "tomorrow")), "Zeile morgen")
+        check(says(ev("x", 20 * 60), now, "morgen · 09:35 – 10:35", "tomorrow · 09:35 – 10:35", false), "Zeile morgen")
         // Abwesenheit über Tage: echte Termine gehen vor, die Zeile nennt den letzten Tag einschließlich.
         let midnight = cal.date(byAdding: .day, value: 1, to: cal.startOfDay(for: now))!
         let ooo = CalEvent(id: "OOO", title: "OOO", start: midnight, end: cal.date(byAdding: .day, value: 9, to: midnight)!, color: .blue, joinURL: nil)
         check(ooo.spansDays, "Abwesenheit wird nicht erkannt")
         check(pick([ooo, ev("später", 200)], now: now)?.id == "später", "Abwesenheit verdrängt einen echten Termin")
         check(pick([ooo], now: now)?.id == "OOO", "Abwesenheit allein wird nicht gezeigt")
-        check(line(ooo, now: now) == (Lang.sample("ab morgen bis 5. Dez.", "from tomorrow until 5 Dec"), false), "Zeile Abwesenheit: \(line(ooo, now: now))")
-        check(line(ooo, now: midnight.addingTimeInterval(3600)) == (Lang.sample("bis 5. Dez.", "until 5 Dec"), false), "Zeile Abwesenheit läuft: \(line(ooo, now: midnight.addingTimeInterval(3600)))")
+        check(says(ooo, now, "ab morgen bis 5. Dez.", "from tomorrow until 5 Dec", false), "Zeile Abwesenheit: \(line(ooo, now: now))")
+        check(says(ooo, midnight.addingTimeInterval(3600), "bis 5. Dez.", "until 5 Dec", false), "Zeile Abwesenheit läuft: \(line(ooo, now: midnight.addingTimeInterval(3600)))")
         check(!Leave.isCandidate(ooo, now: now), "Abwesenheit als Losgehen-Termin")
         check(wanted(ev("x", 145), now: now, musicShown: false), "Termin heute soll stehen")
         check(!wanted(ev("x", 10 * 60), now: now, musicShown: false), "Termin in zehn Stunden ohne Musik soll nicht stehen")

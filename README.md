@@ -6,7 +6,7 @@
 
 <p align="center"><img src="docs/bilder/ueberblick.en.webp" width="840" alt="The open island: music, weather and next event at the top, below them a Claude session at step 3 of 5 with usage levels, and two notifications at the bottom"></p>
 
-> **Languages:** Notchbeacon speaks English and German and follows the language of your Mac. Yours is missing? [Here is how to add it](docs/translating.md).
+> **Languages:** Notchbeacon speaks English, German, Russian and Turkish and follows the language of your Mac. Yours is missing? [Here is how to add it](docs/translating.md).
 
 Notchbeacon sits at the top center of your screen, at the notch of your MacBook or as a pill on an external monitor. Rest the pointer on it and the island opens.
 

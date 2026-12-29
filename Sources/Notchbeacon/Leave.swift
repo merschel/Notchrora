@@ -85,9 +85,9 @@ enum Leave {
     }
 
     static func distance(_ meters: Double) -> String {
-        if meters < 1000 { return "\(Int((meters / 10).rounded()) * 10) m" }
+        if meters < 1000 { return L("\(Int((meters / 10).rounded()) * 10) m") }
         let km = (meters / 100).rounded() / 10
-        return String(format: "%.1f km", locale: Lang.locale, km)
+        return L("\(String(format: "%.1f", locale: Lang.locale, km)) km")
     }
 
     static func duration(_ t: TimeInterval) -> String {
@@ -162,14 +162,14 @@ extension Leave {
         check(!shouldShow(plan, start: start, now: at(13, 30), shown: true), "nur einmal")
 
         let end = at(15, 0)
-        check(headline(leaveAt: at(13, 35), start: start, end: end, now: at(13, 30)) == Lang.sample("LOSGEHEN IN 5 MIN · TERMIN 14:00 – 15:00", "LEAVE IN 5 MIN · EVENT 14:00 – 15:00"), "Kennzeile vorher")
+        check(Lang.says(headline(leaveAt: at(13, 35), start: start, end: end, now: at(13, 30)), "LOSGEHEN IN 5 MIN · TERMIN 14:00 – 15:00", "LEAVE IN 5 MIN · EVENT 14:00 – 15:00"), "Kennzeile vorher")
         check(headline(leaveAt: at(13, 35), start: start, end: end, now: at(13, 35)) == L("LEAVE NOW"), "Kennzeile jetzt")
-        check(headline(leaveAt: at(13, 35), start: start, end: end, now: at(13, 42)) == Lang.sample("DU BIST 7 MIN SPÄT DRAN", "YOU’RE 7 MIN LATE"), "Kennzeile spät")
+        check(Lang.says(headline(leaveAt: at(13, 35), start: start, end: end, now: at(13, 42)), "DU BIST 7 MIN SPÄT DRAN", "YOU’RE 7 MIN LATE"), "Kennzeile spät")
 
-        check(distance(7400) == Lang.sample("7,4 km", "7.4 km"), "Entfernung km: \(distance(7400))")
-        check(distance(850) == "850 m", "Entfernung m: \(distance(850))")
-        check(duration(1080) == Lang.sample("18 Min", "18 min"), "Dauer Min")
-        check(duration(3900) == Lang.sample("1 Std 5 Min", "1 hr 5 min"), "Dauer Std")
+        check(Lang.says(distance(7400), "7,4 km", "7.4 km"), "Entfernung km: \(distance(7400))")
+        check(Lang.says(distance(850), "850 m", "850 m"), "Entfernung m: \(distance(850))")
+        check(Lang.says(duration(1080), "18 Min", "18 min"), "Dauer Min")
+        check(Lang.says(duration(3900), "1 Std 5 Min", "1 hr 5 min"), "Dauer Std")
 
         let addr = "Musterstraße 1, 20357 Hamburg"
         if let u = mapsURL(address: addr, mode: .transit), let c = URLComponents(url: u, resolvingAgainstBaseURL: false) {
