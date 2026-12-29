@@ -19,7 +19,7 @@ enum Agent: String, CaseIterable, Identifiable {
         }
     }
 
-    /// Im Flügel neben der Aussparung sind nur 54 pt Platz.
+    /// Kurz, für die Kopfzeile eines Hinweises am Notch.
     var short: String {
         switch self {
         case .grok: return "Grok"

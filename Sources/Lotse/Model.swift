@@ -134,20 +134,6 @@ struct ShelfItem: Identifiable, Equatable {
     }
 }
 
-enum WaveStyle: String, CaseIterable {
-    case fine, bold, comet, breath, outline, off
-    var title: String {
-        switch self {
-        case .fine: return "Feine Welle"
-        case .bold: return "Kräftige Welle"
-        case .comet: return "Komet (Lichtpunkt läuft am Rand entlang)"
-        case .breath: return "Atem (Rand glimmt auf und ab)"
-        case .outline: return "Umriss (Licht läuft um die ganze Pille)"
-        case .off: return "Aus"
-        }
-    }
-}
-
 struct ClaudeSession: Identifiable {
     enum Status { case working, waiting, done }
     let id: String
@@ -263,12 +249,14 @@ final class IslandModel: ObservableObject {
         didSet { Theme.palette = palette; if loaded { UserDefaults.standard.set(palette.rawValue, forKey: "palette") } }
     }
 
-    /// Wie die Ruhe-Pille zeigt, dass Claude arbeitet.
-    @Published var wave: WaveStyle = WaveStyle(rawValue: UserDefaults.standard.string(forKey: "wave") ?? "") ?? .fine {
-        didSet { if loaded { UserDefaults.standard.set(wave.rawValue, forKey: "wave") } }
+    /// Whether the light at the notch shows that Claude works and is done. When Claude needs you, it always shines.
+    @Published var workLight = IslandModel.storedWorkLight() {
+        didSet { if loaded { UserDefaults.standard.set(workLight, forKey: "workLight") } }
     }
-    /// Bis dahin läuft die Welle zur Ansicht, auch wenn Claude gerade nicht arbeitet.
-    @Published var wavePreviewUntil = Date.distantPast
+    /// Until 29.12.2026 there was a choice of waves (`wave`), one of them „Aus“.
+    static func storedWorkLight(_ d: UserDefaults = .standard) -> Bool { d.object(forKey: "workLight") as? Bool ?? (d.string(forKey: "wave") != "off") }
+    /// Until then the light shines for trying it out, even if Claude is not working.
+    @Published var lightPreviewUntil = Date.distantPast
 
     // Mitschnitt eines Calls (nur Ton)
     @Published var recState: RecState = .idle {
@@ -365,6 +353,8 @@ final class IslandModel: ObservableObject {
                     title: ask.agent.waits, body: ask.summary.isEmpty ? ask.detail : ask.summary,
                     sessionID: ask.sessionID, agent: ask.agent), open: true)
     }
+    /// With a notch the closed island is nothing but light around it (`NotchLight`). Opening it does not widen the notch: the island grows out
+    /// of it, with a neck as wide as the notch and below it a body with four round corners (`IslandShape`). Without one it is a pill.
     @Published var hasNotch = false
     @Published var notchWidth: CGFloat = 0
     @Published var topInset: CGFloat = 28
@@ -441,16 +431,12 @@ final class IslandModel: ObservableObject {
     @Published var shelfMinutes = UserDefaults.standard.object(forKey: "shelfMinutes") as? Int ?? 30 {
         didSet { if loaded { UserDefaults.standard.set(shelfMinutes, forKey: "shelfMinutes") }; pruneShelf() }
     }
-    /// Width of the closed island at the notch (Settings → Aussehen).
-    @Published var islandSize = IslandSize.stored() {
-        didSet { if loaded { UserDefaults.standard.set(islandSize.rawValue, forKey: "islandSize") } }
-    }
-    /// Shows the work display for 20 seconds, even if Claude is not working (after a change in the settings).
-    func previewWave() {
-        wavePreviewUntil = Date().addingTimeInterval(20)
+    /// Shows the light for 20 seconds, even if Claude is not working (after a change in the settings).
+    func previewLight() {
+        lightPreviewUntil = Date().addingTimeInterval(20)
         DispatchQueue.main.asyncAfter(deadline: .now() + 20.5) { [weak self] in self?.now = Date() }
     }
-    /// „Nur Licht“: the island also opens by itself when Claude is done or needs you (Settings → Aussehen). Off: the light says it.
+    /// At the notch: the island also opens by itself when Claude is done or needs you (Settings → Aussehen). Off: the light says it.
     @Published var claudeOpens = UserDefaults.standard.bool(forKey: "claudeOpens") {
         didSet { if loaded { UserDefaults.standard.set(claudeOpens, forKey: "claudeOpens") } }
     }
@@ -470,8 +456,8 @@ final class IslandModel: ObservableObject {
     }
     /// Claude's notice stays closed, because the light at the notch (and its wings) already says the same.
     func lightSays(_ n: Notice) -> Bool {
-        guard lightOnly, !claudeOpens, n.kind == .claude, n.sessionID != nil, !sessions.contains(where: { $0.id == "tour" }) else { return false }
-        return n.needsYou || n.title == n.agent.finished && !discreet && wave != .off
+        guard hasNotch, !claudeOpens, n.kind == .claude, n.sessionID != nil, !sessions.contains(where: { $0.id == "tour" }) else { return false }
+        return n.needsYou || n.title == n.agent.finished && !discreet && workLight
     }
     /// Colours chosen for the light at the notch (`LightColor`).
     @Published var lightColors = LightColor.chosen {
@@ -500,12 +486,6 @@ final class IslandModel: ObservableObject {
         paintWork = work
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.15, execute: work)
     }
-    /// The closed island is nothing but light below the notch.
-    var lightOnly: Bool { islandSize == .light && hasNotch }
-    /// The open island does not widen the notch but grows out of it: a neck as wide as the notch, below it a body with four round corners.
-    var bubble: Bool { lightOnly }
-    /// The head of the island stands to the left and right of the notch.
-    var beside: Bool { hasNotch && !bubble }
     /// How strong the northern lights shine while Claude works and when it is done (Settings → Aussehen). Gold always has its full strength.
     static let auroraRange = 0.6...2.0, auroraUsual = 1.4
     @Published var auroraStrength = min(auroraRange.upperBound, max(auroraRange.lowerBound, UserDefaults.standard.object(forKey: "auroraStrength") as? Double ?? auroraUsual)) {
@@ -611,7 +591,7 @@ final class IslandModel: ObservableObject {
     @Published var dockEventOn: Bool = UserDefaults.standard.object(forKey: "dockEventOn") as? Bool ?? true {
         didSet { if loaded { UserDefaults.standard.set(dockEventOn, forKey: "dockEventOn") } }
     }
-    /// Der Termin steht unten am Dock: Die Laufschrift oben nennt ihn dann nicht noch einmal.
+    /// Der Termin steht unten am Dock: Die Pille oben nennt ihn dann nicht noch einmal.
     @Published var dockEventHint = false
     /// Die Ablage hat links keinen Platz mehr neben dem Termin und liegt solange an seiner Stelle.
     @Published var dockShelfCovers = false

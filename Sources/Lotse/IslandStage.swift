@@ -4,9 +4,9 @@ import SwiftUI
 
 /// Auf- und Zuklappen der Insel, geführt vom Fensterserver (wie `LipMorphView` bei der Musik-Lippe). SwiftUI legte Fläche, Schatten und Inhalt
 /// in jedem Bild neu aus; bei 120 Hz sind dafür 8,3 ms Zeit, und auf den Sparkernen fehlte so jedes zweite Bild (gemessen am 27.12.2026).
-/// Jetzt springt der Aufbau in SwiftUI sofort auf die Endgröße, und nur der Ausschnitt wandert. Fläche, Notch-Streifen, Kante und Schatten malt
+/// Jetzt springt der Aufbau in SwiftUI sofort auf die Endgröße, und nur der Ausschnitt wandert. Fläche, Kante und Schatten malt
 /// unterwegs diese Ansicht; in Ruhe malt sie wieder `IslandSurface`, hier gibt es dann keinen Ausschnitt und keine Lage.
-/// Gilt für Wechsel von `IslandModel.mode`. Inhaltswechsel bei offener Insel (Reiter, Woche, Listen) führt weiter SwiftUI.
+/// Nur ohne Notch, dort wächst die Insel aus dem Notch heraus (`IslandShape`). Gilt für Wechsel von `IslandModel.mode`. Inhaltswechsel bei offener Insel (Reiter, Woche, Listen) führt weiter SwiftUI.
 final class IslandStage: NSView {
     enum Curve {
         case ease(Double), spring(response: Double, damping: Double)
@@ -30,17 +30,17 @@ final class IslandStage: NSView {
             }
         }
     }
-    /// Wie die Insel in Ruhe aussieht: Größe samt Ohren, Ecken, und ob sie die schwarze Pille am Notch ist.
-    struct Look: Equatable { var size: CGSize, radius: CGFloat, bare: Bool, shadow: Bool }
+    /// Wie die Insel in Ruhe aussieht: Größe samt Ohren, Ecken, Schatten.
+    struct Look: Equatable { var size: CGSize, radius: CGFloat, shadow: Bool }
 
     let host: HostView
     private final class Pane: NSView { override var isFlipped: Bool { true } }
     private let clip = Pane(), under = Pane(), over = Pane()
     private let cut = CAShapeLayer()
-    private let shade = CALayer(), fill = CAGradientLayer(), fillCut = CAShapeLayer(), bare = CALayer(), band = CALayer()
+    private let shade = CALayer(), fill = CAGradientLayer(), fillCut = CAShapeLayer()
     private let rim = CAGradientLayer(), rimCut = CAShapeLayer()
     /// Ab hier läuft die Bewegung: der Stand in Ruhe oder, beim Abbruch, der gerade gezeigte.
-    private struct Start { var path: CGPath?, height: CGFloat, shadow: Float, bare: Float, rim: Float }
+    private struct Start { var path: CGPath?, height: CGFloat, shadow: Float }
     private var turn = 0, from: Start?, target: Look?, curve = Curve.ease(0.35)
 
     init(model: IslandModel) {
@@ -57,9 +57,7 @@ final class IslandStage: NSView {
         rim.startPoint = fill.startPoint; rim.endPoint = fill.endPoint
         rim.colors = [CGColor(gray: 1, alpha: 0.05), CGColor(gray: 1, alpha: 0.22)]
         rimCut.fillColor = nil; rimCut.strokeColor = .black; rimCut.lineWidth = 1
-        bare.backgroundColor = .black; band.backgroundColor = .black
         under.layer?.addSublayer(shade); under.layer?.addSublayer(fill)
-        fill.addSublayer(bare); fill.addSublayer(band)
         over.layer?.addSublayer(rim)
         show(model)
     }
@@ -83,8 +81,8 @@ final class IslandStage: NSView {
         guard #available(macOS 26.0, *), !UserDefaults.standard.bool(forKey: "inselSwiftUI") else { return false }
         // Niedriger als die Ohren hat die Form andere Stücke, Core Animation zöge die Punkte dann quer durch die Fläche.
         guard let last, last.size.height > 2 * NotchShape.earWidth else { return false }
-        // The bubble (`IslandShape`) is led by SwiftUI: this view only knows the outline of `NotchShape`.
-        return !m.bubble && m.glass == .liquid && !Motion.reduced && LightRing.live && window != nil && !LayoutProbe.active
+        // At the notch (`IslandShape`) SwiftUI leads: this view only knows the outline of `NotchShape`.
+        return !m.hasNotch && m.glass == .liquid && !Motion.reduced && LightRing.live && window != nil && !LayoutProbe.active
     }
 
     /// Letzter gemeldeter Stand in Ruhe oder das Ziel der laufenden Bewegung.
@@ -96,9 +94,9 @@ final class IslandStage: NSView {
         guard able(m), let last else { finish(); return false }
         curve = c
         let mine = turn
-        from = clip.layer?.mask == nil ? Start(path: path(last), height: last.size.height + 1, shadow: last.shadow ? 0.45 : 0, bare: last.bare ? 1 : 0, rim: last.bare ? 0 : 1) : shown()
+        from = clip.layer?.mask == nil ? Start(path: path(last), height: last.size.height + 1, shadow: last.shadow ? 0.45 : 0) : shown()
         CATransaction.begin(); CATransaction.setDisableActions(true)
-        if clip.layer?.mask == nil { rest(last, m) }
+        if clip.layer?.mask == nil { rest(last) }
         clip.layer?.mask = cut; under.isHidden = false; over.isHidden = false
         CATransaction.commit()
         target = nil
@@ -119,7 +117,7 @@ final class IslandStage: NSView {
         target = look; last = look
         turn += 1
         let mine = turn
-        run(from: base, to: look, m) { [weak self, weak m] in self?.close(m, turn: mine) }
+        run(from: base, to: look) { [weak self, weak m] in self?.close(m, turn: mine) }
         // Mehrere Meldungen im selben Durchgang gehören zum selben Start; danach beginnt eine neue Größe dort, wo die Form steht.
         if first { DispatchQueue.main.async { [weak self] in self?.from = nil } }
         // Verdeckt oder im Vollbild meldet der Fensterserver das Ende nicht sicher.
@@ -128,7 +126,7 @@ final class IslandStage: NSView {
 
     private func shown() -> Start {
         func now(_ x: CALayer) -> CALayer { x.presentation() ?? x }
-        return Start(path: cut.presentation()?.path ?? cut.path, height: now(fill).bounds.height, shadow: now(shade).shadowOpacity, bare: now(bare).opacity, rim: now(rim).opacity)
+        return Start(path: cut.presentation()?.path ?? cut.path, height: now(fill).bounds.height, shadow: now(shade).shadowOpacity)
     }
 
     private func path(_ l: Look) -> CGPath {
@@ -136,25 +134,22 @@ final class IslandStage: NSView {
     }
 
     /// Lagen ohne Bewegung auf diesen Stand setzen.
-    private func rest(_ l: Look, _ m: IslandModel) {
+    private func rest(_ l: Look) {
         let p = path(l), all = bounds, scale = window?.backingScaleFactor ?? 2
         for s in [cut, fillCut, rimCut] { s.frame = all; s.path = p; s.contentsScale = scale }
         for g in [fill, rim] { g.anchorPoint = .zero; g.position = .zero; g.bounds = CGRect(x: 0, y: 0, width: all.width, height: l.size.height + 1); g.contentsScale = scale }
         // Der Verlauf ist so hoch wie die Insel; seine Maske darf er nicht beschneiden.
         fill.colors = Theme.tones.surface.map { (NSColor($0).usingColorSpace(.sRGB) ?? .black).cgColor }
         shade.frame = all; shade.shadowPath = p; shade.shadowOpacity = l.shadow ? 0.45 : 0
-        bare.frame = all; bare.opacity = l.bare ? 1 : 0
-        band.frame = CGRect(x: 0, y: 0, width: all.width, height: m.hasNotch ? m.topInset : 0)
-        rim.opacity = l.bare ? 0 : 1
     }
 
-    private func run(from start: Start, to l: Look, _ m: IslandModel, done: @escaping () -> Void) {
+    private func run(from start: Start, to l: Look, done: @escaping () -> Void) {
         let was: [(CALayer, String, Any?)] = [(cut, "path", start.path), (fillCut, "path", start.path), (rimCut, "path", start.path), (shade, "shadowPath", start.path),
-            (shade, "shadowOpacity", start.shadow), (bare, "opacity", start.bare), (rim, "opacity", start.rim),
+            (shade, "shadowOpacity", start.shadow),
             (fill, "bounds.size.height", start.height), (rim, "bounds.size.height", start.height)]
         CATransaction.begin(); CATransaction.setDisableActions(true)
         CATransaction.setCompletionBlock(done)
-        rest(l, m)
+        rest(l)
         for (layer, key, value) in was {
             let a = curve.animation(key)
             a.fromValue = value
@@ -175,7 +170,7 @@ final class IslandStage: NSView {
     private func finish() {
         CATransaction.begin(); CATransaction.setDisableActions(true)
         clip.layer?.mask = nil; under.isHidden = true; over.isHidden = true
-        for l in [cut, fillCut, rimCut, shade, bare, rim, fill] as [CALayer] { l.removeAllAnimations() }
+        for l in [cut, fillCut, rimCut, shade, rim, fill] as [CALayer] { l.removeAllAnimations() }
         CATransaction.commit()
         target = nil; from = nil
     }
@@ -199,14 +194,14 @@ final class IslandStage: NSView {
         let live = LightRing.live
         LightRing.live = true
         defer { LightRing.live = live }
-        let m = Demo.build(mode: "expanded", notch: true).0
+        let m = Demo.build(mode: "expanded", notch: false).0
         m.mode = .compact; m.glass = .liquid
         let stage = IslandStage(model: m)
         let win = NSWindow(contentRect: CGRect(x: -4000, y: -4000, width: 920, height: 800), styleMask: .borderless, backing: .buffered, defer: false)
         win.isReleasedWhenClosed = false; win.contentView = stage
         wait(0.3)
         let small = stage.last
-        check(small?.bare == true, "Ruhelage nicht gemeldet")
+        check(small != nil, "Ruhelage nicht gemeldet")
         func resting(_ when: String) {
             check(!m.morphing && stage.clip.layer?.mask == nil && stage.under.isHidden && stage.over.isHidden, "\(when): Ausschnitt oder Lagen bleiben stehen")
         }

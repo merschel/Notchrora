@@ -2,29 +2,6 @@ import AppKit
 import QuartzCore
 import SwiftUI
 
-/// How much room the closed island takes at the notch (Settings → Aussehen).
-enum IslandSize: String, CaseIterable {
-    /// Text on both sides, 120 pt each.
-    case wide
-    /// Beacon and one short value, 60 pt each side or a little more.
-    case slim
-    /// No island at all. The state is translucent light around the notch (`NotchLight`).
-    case light
-
-    var title: String {
-        switch self {
-        case .wide: return "Breit mit Text"
-        case .slim: return "Schmal"
-        case .light: return "Nur Licht am Notch"
-        }
-    }
-
-    /// Until 28.12.2026 this was a switch for the slim island (`slimIsland`).
-    static func stored(_ d: UserDefaults = .standard) -> IslandSize {
-        d.string(forKey: "islandSize").flatMap(IslandSize.init) ?? (d.bool(forKey: "slimIsland") ? .slim : .wide)
-    }
-}
-
 /// What Claude is doing right now, read from the kind of its last tool call. It decides the colour of the light at the notch.
 enum Activity: String, CaseIterable {
     case read, write, run, web
@@ -166,7 +143,7 @@ struct PlanSteps: Equatable {
     }
 
     @MainActor static func of(_ m: IslandModel) -> PlanSteps? {
-        guard !m.discreet, m.wave != .off else { return nil }
+        guard !m.discreet, m.workLight else { return nil }
         let tour = m.sessions.filter { $0.id == "tour" }, sessions = tour.isEmpty ? m.sessions : tour
         guard let s = sessions.first(where: { $0.status == .working && $0.planTotal > 0 }) ?? sessions.first(where: { $0.status == .waiting && $0.planTotal > 0 }) else { return nil }
         return PlanSteps(done: s.planDone, total: s.planTotal, since: s.planStepAt ?? s.startedAt ?? s.updated)
@@ -187,7 +164,7 @@ enum NotchState: Equatable {
         let tour = m.sessions.filter { $0.id == "tour" }, sessions = tour.isEmpty ? m.sessions : tour
         if tour.isEmpty && !m.asks.isEmpty || sessions.contains(where: { $0.status == .waiting }) { return .waiting }
         // Like the wave before: no sign of work while the screen is shared, or if it is switched off.
-        guard !m.discreet, m.wave != .off else { return .none }
+        guard !m.discreet, m.workLight else { return .none }
         // A colour just chosen in the settings is shown for a moment, even while Claude works.
         if let p = m.colorPreview { return p.state }
         if let at = sessions.filter({ $0.status == .done }).compactMap(\.doneAt).max() {
@@ -196,7 +173,7 @@ enum NotchState: Equatable {
         }
         // The session whose steps are shown also gives the colour.
         if let s = sessions.first(where: { $0.status == .working && $0.planTotal > 0 }) ?? sessions.first(where: { $0.status == .working }) { return .working(s.activity) }
-        return m.now < m.wavePreviewUntil ? .working(nil) : .none
+        return m.now < m.lightPreviewUntil ? .working(nil) : .none
     }
 
     var look: NotchLight.Look? {
@@ -211,7 +188,7 @@ enum NotchState: Equatable {
     /// How many sessions work side by side; 0 for a single one, and wherever the light does not show either. Not while the island has grown to
     /// the sides: there is text then.
     @MainActor static func parallel(_ m: IslandModel) -> Int {
-        guard m.lightOnly, !m.discreet, m.wave != .off, NotchWings.width(m) == 0 else { return 0 }
+        guard m.hasNotch, !m.discreet, m.workLight, NotchWings.width(m) == 0 else { return 0 }
         let tour = m.sessions.filter { $0.id == "tour" }, n = (tour.isEmpty ? m.sessions : tour).filter { $0.status == .working }.count
         return n > 1 ? n : 0
     }
@@ -288,7 +265,7 @@ struct NotchWings: Equatable {
     private var left: String { kind + (after.isEmpty ? "" : " · " + after) }
 
     @MainActor private static func said(_ m: IslandModel) -> NotchWings? {
-        guard m.lightOnly, NotchState.of(m) == .waiting else { return nil }
+        guard m.hasNotch, NotchState.of(m) == .waiting else { return nil }
         if m.sessions.contains(where: { $0.id == "tour" }) { return NotchWings(kind: "Freigabe", project: "Vorführung", matter: "App neu bauen") }
         guard let a = m.asks.first(where: { !$0.later }) else {
             // Put off with „Später“: the golden light alone remains.
@@ -869,7 +846,7 @@ struct Flare: Equatable {
         var goesOn = false
 
         @MainActor static func of(_ m: IslandModel) -> Cue? {
-            guard m.lightOnly, !m.discreet else { return nil }
+            guard m.hasNotch, !m.discreet else { return nil }
             switch NotchState.of(m) {
             case .waiting:
                 let tour = m.sessions.contains { $0.id == "tour" }
@@ -1350,15 +1327,16 @@ extension GlowLayerView {
 extension NotchLight {
     @MainActor static func selfTest() -> [String] {
         var out: [String] = []
-        func check(_ ok: Bool, _ what: String) { if !ok { out.append("Nur Licht: \(what)") } }
+        func check(_ ok: Bool, _ what: String) { if !ok { out.append("Licht am Notch: \(what)") } }
 
         // Setting: the old switch counts until something new is chosen.
         let suite = "local.lotse.selftest.island", d = UserDefaults(suiteName: suite)!
         d.removePersistentDomain(forName: suite)
         defer { d.removePersistentDomain(forName: suite) }
-        check(IslandSize.stored(d) == .wide, "Vorgabe ist nicht breit")
-        d.set(true, forKey: "slimIsland"); check(IslandSize.stored(d) == .slim, "alte Einstellung „Schmale Insel“ geht verloren")
-        d.set("light", forKey: "islandSize"); check(IslandSize.stored(d) == .light, "neue Einstellung gilt nicht")
+        check(IslandModel.storedWorkLight(d), "Nordlicht ist ab Werk aus")
+        d.set("breath", forKey: "wave"); check(IslandModel.storedWorkLight(d), "eine alte Welle schaltet das Nordlicht aus")
+        d.set("off", forKey: "wave"); check(!IslandModel.storedWorkLight(d), "die alte Einstellung „Aus“ geht verloren")
+        d.set(true, forKey: "workLight"); check(IslandModel.storedWorkLight(d), "neue Einstellung gilt nicht")
 
         // Colours of one's own: kept as text, used at once, and gone after a reset. Nothing of it touches the real settings.
         let had = LightColor.chosen
@@ -1368,7 +1346,7 @@ extension NotchLight {
         let was = Look.working(.read).tones, others = Look.working(.write).tones
         cm.choose(Color(red: 1, green: 0.5, blue: 0), for: .read)
         check(cm.lightColors == ["read": "FF8000"] && Look.working(.read).tones != was && Look.working(.write).tones == others && Look.finished.tones[1] == Look.working(.read).tones[0], "gewählte Farbe gilt nicht oder ändert andere mit")
-        cm.islandSize = .light; cm.hasNotch = true; cm.wave = .fine; cm.meetingSetting = .off
+        cm.hasNotch = true; cm.workLight = true; cm.meetingSetting = .off
         check(NotchState.of(cm) == .working(.read), "neue Farbe wird nicht zur Probe gezeigt")
         cm.choose(.black, for: .need)
         check(LightColor.need.ink != LightColor.need.tones[0] && NotchWings.of(cm) == nil && Flare.Cue.of(cm) == nil, "dunkle Farbe unlesbar, oder die Probe tut wie eine echte Rückfrage")
@@ -1440,13 +1418,13 @@ extension NotchLight {
             ("fertig gesehen", NotchState.none, false, { m in m.sessions = [m.sessions[0]]; m.sessions[0].status = .done; m.sessions[0].doneAt = Date(); m.setHover(true); m.setHover(false) }),
             ("fertig vorbei", NotchState.none, false, { m in m.sessions = [m.sessions[0]]; m.sessions[0].status = .done; m.sessions[0].doneAt = Date().addingTimeInterval(-NotchState.glow - 1) }),
             ("Besprechung", NotchState.none, false, { m in m.sessions.removeAll { $0.status != .working }; m.inCall = true }),
-            ("Anzeige aus", NotchState.none, false, { m in m.sessions.removeAll { $0.status != .working }; m.wave = .off }),
+            ("Anzeige aus", NotchState.none, false, { m in m.sessions.removeAll { $0.status != .working }; m.workLight = false }),
         ]
         for (name, want, steps, change) in states {
             for recording in [false, true] {
                 let m = Demo.build(mode: "compact", notch: true).0
-                m.meetingSetting = .auto; m.asks = []; m.wave = .fine
-                m.islandSize = .light; m.auroraStrength = 1
+                m.meetingSetting = .auto; m.asks = []; m.workLight = true
+                m.auroraStrength = 1
                 change(m)
                 if recording { m.recState = .recording(since: now) }
                 let got = NotchState.of(m)
@@ -1495,7 +1473,7 @@ extension NotchLight {
             guard let img = LayoutCheck.render(m), let px = LayoutCheck.Pixels(img) else { check(false, "\(mode): kein Bild"); continue }
             let xs = (px.w / 2 - 72)..<(px.w / 2 + 72), black = xs.filter { px.lum($0, 32) < 40 }.count
             check(wide ? black == xs.count : black == 0, "\(mode): Schwarz steht unter dem Notch \(wide ? "nicht über die ganze Breite" : "über") (\(black) von \(xs.count))")
-            check(m.lightOnly && xs.allSatisfy { px.lum($0, 30) < 40 }, "\(mode): Insel endet schon über der Unterkante des Notch")
+            check(m.hasNotch && xs.allSatisfy { px.lum($0, 30) < 40 }, "\(mode): Insel endet schon über der Unterkante des Notch")
         }
 
         // Sessions side by side: one dot each on the left, from two on. Counted in the picture, as bright spots down the left side.
@@ -1506,7 +1484,7 @@ extension NotchLight {
         }
         func island(_ working: Int, _ others: [ClaudeSession.Status] = []) -> IslandModel {
             let m = Demo.build(mode: "compact", notch: true).0
-            m.asks = []; m.wave = .fine; m.meetingSetting = .off; m.islandSize = .light; m.auroraStrength = 1
+            m.asks = []; m.workLight = true; m.meetingSetting = .off; m.auroraStrength = 1
             m.sessions = (0..<working).map { session($0, .working) } + others.enumerated().map { session(100 + $0.offset, $0.element) }
             return m
         }
@@ -1532,9 +1510,9 @@ extension NotchLight {
         asking.asks[0].later = true
         check(dots(asking).left == 2, "nach „Später“ fehlen die Punkte")
         let quiet = island(3); quiet.meetingSetting = .on; check(dots(quiet).left == 0, "Punkte in der Besprechung")
-        let off = island(3); off.wave = .off; check(dots(off).left == 0, "Punkte trotz „Aus“")
+        let off = island(3); off.workLight = false; check(dots(off).left == 0, "Punkte trotz „Aus“")
         let taped = island(3); taped.recState = .recording(since: now); check(dots(taped).left == 3, "Mitschnitt verdrängt die Punkte")
-        let wideIsland = island(3); wideIsland.islandSize = .wide; check(NotchState.parallel(wideIsland) == 0, "Punkte an der breiten Insel")
+        let pill = island(3); pill.hasNotch = false; check(NotchState.parallel(pill) == 0, "Punkte ohne Notch")
         // In a living window: one more session brings a dot and leaves the light as it is.
         do {
             let live = LightRing.live
@@ -1565,7 +1543,7 @@ extension NotchLight {
         send("PreToolUse", ["tool_name": "mcp__ccd_turn__update_plan", "tool_input": ["advance": true]]); check(steps() == [2, 3], "Plan geht nach einer Zwischennachricht verloren: \(steps())")
 
         // Answered in Claude: „wartet“ ends at once, even if the finished call names other details than the request did.
-        fed.islandSize = .light; fed.hasNotch = true; fed.notchWidth = 185; fed.meetingSetting = .off; fed.wave = .fine; fed.claudeOpens = false; fed.islandVisible = true
+        fed.hasNotch = true; fed.notchWidth = 185; fed.meetingSetting = .off; fed.workLight = true; fed.claudeOpens = false; fed.islandVisible = true
         func waits() -> Bool { !fed.asks.isEmpty || fed.sessions.first?.status == .waiting || NotchWings.of(fed) != nil }
         func request(_ tool: String, _ input: [String: Any]) { send("PermissionRequest", ["tool_name": tool, "tool_input": input]) }
         let choice: [String: Any] = ["questions": [["question": "A?", "options": [["label": "x"]]]]]
@@ -1585,7 +1563,7 @@ extension NotchLight {
 
         // While something else is still running, „fertig“ only flashes.
         let both = Demo.build(mode: "compact", notch: true).0
-        both.asks = []; both.wave = .fine; both.meetingSetting = .off; both.islandSize = .light
+        both.asks = []; both.workLight = true; both.meetingSetting = .off
         both.sessions = [both.sessions[0], both.sessions[0]]; both.sessions[1].status = .done; both.sessions[1].doneAt = Date()
         check(NotchState.of(both).look == .done, "Fertig neben laufender Arbeit blitzt nicht nur auf")
         both.sessions[1].doneAt = Date().addingTimeInterval(-3)
@@ -1593,7 +1571,7 @@ extension NotchLight {
 
         // The big flash: once per occasion, never in a call, never after it was seen.
         let f = Demo.build(mode: "compact", notch: true).0
-        f.asks = []; f.wave = .fine; f.meetingSetting = .off; f.islandSize = .light; f.sessions = [f.sessions[0]]
+        f.asks = []; f.workLight = true; f.meetingSetting = .off; f.sessions = [f.sessions[0]]
         func flashes() -> Bool { f.flare = nil; f.light(.of(f), moving: true); return f.flare != nil }
         f.sessions[0].status = .working; check(!flashes(), "Aufleuchten bei der Arbeit")
         f.sessions[0].status = .waiting; f.sessions[0].updated = Date()
@@ -1616,13 +1594,13 @@ extension NotchLight {
 
         // Claude's notices stay closed, but nothing is ever answered unseen.
         let m = Demo.build(mode: "compact", notch: true).0
-        m.asks = []; m.wave = .fine; m.meetingSetting = .off; m.islandSize = .light; m.claudeOpens = false; m.islandVisible = true
+        m.asks = []; m.workLight = true; m.meetingSetting = .off; m.claudeOpens = false; m.islandVisible = true
         m.sessions = [m.sessions[0]]; m.sessions[0].status = .waiting
         let sid = m.sessions[0].id
         func note(_ title: String) -> Notice { Notice(kind: .claude, appID: nil, appName: "Claude", title: title, body: "x", sessionID: sid) }
         var ask = PermissionAsk(id: "w", sessionID: sid, project: "lotse", tool: "Bash", detail: "rm -rf build\nsudo reboot")
         m.asks = [ask]; m.post(note(Agent.claude.waits))
-        check(m.mode == .compact, "Rückfrage klappt trotz „Nur Licht“ auf")
+        check(m.mode == .compact, "Rückfrage klappt am Notch von selbst auf")
         check(NotchWings.of(m) == NotchWings(kind: "Freigabe", project: "lotse", matter: "rm -rf build"), "Seiten zeigen die Freigabe falsch")
         check(m.visibleAsk == nil, "Freigabe gilt als gesehen, obwohl nur die Seiten zu sehen sind")
         ask.risk = "löscht"; m.asks = [ask]; check(NotchWings.of(m)?.kind == "Riskante Freigabe", "Seiten verschweigen das Risiko")
@@ -1633,10 +1611,10 @@ extension NotchLight {
         ask.later = false; m.asks = [ask]; m.resurfaceAsk()
         check(m.mode == .peek && m.visibleAsk?.id == "w", "Kürzel holt die Freigabe nicht hervor")
         m.mode = .compact; m.asks = []; m.sessions[0].status = .done; m.sessions[0].doneAt = Date(); m.post(note(Agent.claude.finished))
-        check(m.mode == .compact, "Fertig klappt trotz „Nur Licht“ auf")
+        check(m.mode == .compact, "Fertig klappt am Notch von selbst auf")
         m.claudeOpens = true; m.post(note(Agent.claude.finished)); check(m.mode == .peek, "Schalter „von selbst aufklappen“ wirkt nicht")
-        m.mode = .compact; m.claudeOpens = false; m.wave = .off; m.post(note(Agent.claude.finished)); check(m.mode == .peek, "Ohne Licht verschwindet „fertig“ spurlos")
-        m.mode = .compact; m.wave = .fine; m.islandSize = .wide; m.post(note(Agent.claude.finished)); check(m.mode == .peek, "Breite Insel klappt nicht mehr auf")
+        m.mode = .compact; m.claudeOpens = false; m.workLight = false; m.post(note(Agent.claude.finished)); check(m.mode == .peek, "Ohne Licht verschwindet „fertig“ spurlos")
+        m.mode = .compact; m.workLight = true; m.hasNotch = false; m.post(note(Agent.claude.finished)); check(m.mode == .peek, "Ohne Notch klappt „fertig“ nicht auf")
         m.mode = .compact
 
         // The light on black at some moments: how much green in each column below the notch, and how far down it reaches.

@@ -37,13 +37,6 @@ enum Motion {
     /// Abstand für `TimelineView`, wenn etwas Langsames nicht jedes Bild braucht: ein ganzer Teil des Bildschirmtakts nahe an `fps`.
     /// 20 oder 30 Bilder/s auf 50 Hz wechseln zwischen zwei und drei Bildern Abstand, das sieht man als Ruckeln.
     static func evenInterval(_ fps: Double) -> TimeInterval { (max(1, (displayRate / fps).rounded(.down)) - 0.1) / displayRate }
-    /// Tempo nahe an `points` je Sekunde, bei dem in jedem n-ten Bild genau ein Pixel (oder in jedem Bild n Pixel) vergeht.
-    static func evenSpeed(_ points: Double) -> Double {
-        let perFrame = points * Double(NSScreen.main?.backingScaleFactor ?? 2) / displayRate
-        if perFrame >= 1 { return points / perFrame * perFrame.rounded() }
-        let n = (1 / perFrame).rounded(.down), fast = 1 / n, slow = 1 / (n + 1)
-        return points / perFrame * (fast - perFrame < perFrame - slow ? fast : slow)
-    }
 
     /// Drücken: Der Knopf gibt sofort nach (0,96) und federt beim Loslassen zurück, beides in 0,1 s.
     static let pressScale: CGFloat = 0.96
@@ -63,7 +56,7 @@ enum Motion {
     static let swap = AnyTransition.asymmetric(insertion: .opacity.animation(.easeInOut(duration: 0.2).delay(leaveTime)),
                                                removal: .opacity.animation(leave))
 
-    /// Text, Laufzeit und Leuchtlinie der kleinen Insel: kommen, sobald sie Platz hat, und sind weg, bevor etwas über sie wandert.
+    /// Text und Laufzeit der kleinen Insel, Licht am Notch: kommen, sobald sie Platz hat, und sind weg, bevor etwas über sie wandert.
     /// Mit „Bewegung reduzieren“ springt die Pille, deshalb geht das Alte im selben Bild.
     static var follow: AnyTransition {
         reduced ? .asymmetric(insertion: .opacity.animation(fade), removal: .identity)

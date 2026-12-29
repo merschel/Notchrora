@@ -11,7 +11,7 @@ import SwiftUI
     static func selfTest() -> [String] {
         var out: [String] = []
         for mode in modes {
-            let (m, _) = Demo.build(mode: mode, notch: true)
+            let (m, _) = Demo.build(mode: mode, notch: false)
             guard let img = render(m) else { out.append("Abstände \(mode): kein Bild"); continue }
             out += measure(img, mode: mode)
         }
@@ -21,7 +21,6 @@ import SwiftUI
         out += lensTest()
         out += LensOrbit.selfTest()
         out += textTest()
-        out += slimTest()
         out += NotchLight.selfTest()
         out += bubbleTest()
         out += setupTest()
@@ -40,7 +39,7 @@ import SwiftUI
 
     /// Die unteren Ecken der Inselform sind Kreisbögen, auf 0,1 pt genau. Die Bilder oben (Maßstab 1) sehen
     /// die 2 pt einer quadratischen Kurve nicht.
-    /// „Nur Licht“: the open island grows out of the notch. At every moment only the neck stands in the menu bar, as wide as the notch, and the
+    /// The open island grows out of the notch. At every moment only the neck stands in the menu bar, as wide as the notch, and the
     /// body below hangs on it in one piece.
     static func bubbleTest() -> [String] {
         var out: [String] = []
@@ -66,8 +65,7 @@ import SwiftUI
         // Painted: the menu bar beside the notch stays free in every view, the body stands below it.
         for mode in ["expanded", "work", "stow", "peek", "ask", "question", "mail", "done", "drop", "setup"] {
             let m = Demo.build(mode: mode, notch: true).0
-            m.islandSize = .light
-            guard m.bubble, let img = render(m), let p = Pixels(img) else { out.append("Popup \(mode): kein Bild"); continue }
+            guard let img = render(m), let p = Pixels(img) else { out.append("Popup \(mode): kein Bild"); continue }
             let from = Int((CGFloat(p.w) - m.notchWidth) / 2), to = p.w - from, high = Int(m.topInset) - Int(IslandShape.flare)
             let covered = (0..<high).contains { y in (Array(from - 200..<from - 2) + Array(to + 2..<to + 200)).contains { p.lum($0, y) < 110 } }
             if covered { out.append("Popup \(mode): verdeckt die Menüleiste neben dem Notch") }
@@ -108,7 +106,7 @@ import SwiftUI
             _ = render(m)
             TextFit.probe = nil
             measured[notch, default: 0] += got.count
-            if got.isEmpty, !notch, !TopRow.status(for: m).text.isEmpty {   // am Notch steht der volle Text, wenn er in den Flügel passt
+            if got.isEmpty, !notch, !TopRow.status(for: m).text.isEmpty {   // zugeklappt steht am Notch kein Text
                 out.append("Text \(name): nichts gemessen") }
             let full = m.mode == .compact && !notch && IslandView.compactWidth(m) >= 520
             for (text, width) in got where !full {
@@ -156,66 +154,11 @@ import SwiftUI
                 check("Hinweis \(mode)", demo: mode, notch: notch)
             }
         }
-        for notch in [false, true] where measured[notch, default: 0] < 20 {
+        // Closed at the notch there is no such text, only in the hints.
+        for notch in [false, true] where measured[notch, default: 0] < (notch ? 10 : 20) {
             out.append("Text \(notch ? "mit" : "ohne") Notch: nur \(measured[notch, default: 0]) Texte gemessen")
         }
         if CommandLine.arguments.contains("--text-report") { print("Texte gemessen: ohne Notch \(measured[false]!), mit Notch \(measured[true]!)") }
-        return out
-    }
-
-    /// Slim island: the trail always fits its side, the island really is slimmer, and hints keep their full width.
-    static func slimTest() -> [String] {
-        var out: [String] = []
-        let hour = Date().addingTimeInterval(-4000), minutes = Date().addingTimeInterval(-1500)
-        func session(_ since: Date?, plan: Int) -> (IslandModel) -> Void {
-            { m in m.sessions[0].startedAt = since; m.sessions[0].planTotal = plan }
-        }
-        let states: [(String, Bool, (IslandModel) -> Void)] = [
-            ("ruht", false, { $0.sessions = [] }),
-            ("arbeitet", true, session(minutes, plan: 0)), ("arbeitet über eine Stunde", true, session(hour, plan: 0)),
-            ("Plan mit Uhr", true, session(minutes, plan: 5)), ("Plan ohne Uhr", true, session(nil, plan: 5)),
-            ("eine Mitteilung", true, { $0.unread = 1 }), ("99 Mitteilungen", true, { $0.unread = 120 }),
-            ("Besprechung", true, { $0.inCall = true }),
-            ("Fokus", true, { $0.sessions = []; $0.focusEnd = Date().addingTimeInterval(1500) }),
-            ("Mitschnitt", true, { $0.recState = .recording(since: minutes) }),
-            ("Mitschnitt über eine Stunde", true, { $0.recState = .recording(since: hour) }),
-        ]
-        for (name, hasTrail, change) in states {
-            let (m, _) = Demo.build(mode: "compact", notch: true)
-            m.unread = 0; m.track = nil; m.events = []; m.asks = []
-            change(m)
-            let full = IslandView.compactWidth(m)
-            m.islandSize = .slim
-            let slim = IslandView.compactWidth(m), room = (slim - m.notchWidth) / 2 - TopRow.slimChrome
-            var got: CGFloat = 0
-            TextFit.probe = { if $0 == TopRow.slimProbe { got = max(got, $1) } }
-            _ = render(m)
-            TextFit.probe = nil
-            if CommandLine.arguments.contains("--text-report") { print("Schmale Insel \(name): \(Int(slim)) statt \(Int(full)) pt, rechts \(got) von \(room) pt") }
-            if hasTrail, got < 5 { out.append("Schmale Insel \(name): rechts steht nichts") }
-            if got > room + 0.5 { out.append("Schmale Insel \(name): rechts \(got) pt, Platz ist für \(room)") }
-            if slim > full - 40 { out.append("Schmale Insel \(name): \(Int(slim)) statt \(Int(full)) pt ist nicht schmal") }
-        }
-        // Painted width of the header strip: everything that is not the magenta backdrop.
-        func painted(_ m: IslandModel) -> Int {
-            guard let img = render(m), let px = Pixels(img) else { return 0 }
-            return (0..<px.w).filter { x in
-                let i = (10 * px.w + x) * 4
-                return px.data[i] < 200 || px.data[i + 1] > 55 || px.data[i + 2] < 200
-            }.count
-        }
-        for mode in ["compact", "peek", "ask", "mail", "brief", "expanded"] {
-            let (m, _) = Demo.build(mode: mode, notch: true)
-            let full = painted(m)
-            m.islandSize = .slim
-            let slim = painted(m)
-            if CommandLine.arguments.contains("--text-report") { print("Schmale Insel, \(mode): gezeichnet \(slim) statt \(full) pt") }
-            if full < 300 { out.append("Schmale Insel \(mode): nichts gemessen") }
-            if mode == "compact" ? slim > full - 40 : slim != full { out.append("Schmale Insel, „\(mode)“: \(slim) statt \(full) pt breit") }
-            m.islandSize = .light
-            // As a popup nothing of it may stand beside the notch in the menu bar (`bubbleTest` looks at the rest).
-            if mode != "compact", abs(CGFloat(painted(m)) - m.notchWidth) > 2 { out.append("Nur Licht, „\(mode)“: in der Menüleiste \(painted(m)) statt \(Int(m.notchWidth)) pt breit") }
-        }
         return out
     }
 
@@ -305,7 +248,7 @@ import SwiftUI
 
         // Unter der Kopfzeile (dort darf der kleine Ring warnen) sieht die Karte bei 10 und bei 97 % gleich aus.
         let cards = [10.0, 97.0].map { p -> Pixels? in
-            let (m, _) = Demo.build(mode: "setup", notch: true)
+            let (m, _) = Demo.build(mode: "setup", notch: false)
             for i in m.limits.indices where m.limits[i].label == "5 Stunden" { m.limits[i].percent = p }
             return render(m).flatMap(Pixels.init)
         }
@@ -400,7 +343,7 @@ import SwiftUI
     /// Für `--layout-report`: misst alle Insel-Ansichten und gibt die Werte aus, ohne zu bewerten.
     static func report(_ modes: [String]) {
         for mode in modes {
-            let (m, _) = Demo.build(mode: mode, notch: true)
+            let (m, _) = Demo.build(mode: mode, notch: false)
             guard let img = render(m) else { print("\(mode): kein Bild"); continue }
             var v = Values(left: nil, right: nil, bottom: nil, cornerL: nil, cornerR: nil, width: 0, height: 0)
             _ = measure(img, mode: mode, into: &v)
@@ -482,15 +425,19 @@ import SwiftUI
     ]
 
     /// Zeichnet die Fläche einfarbig (`LayoutProbe`) und misst den Abstand des Inhalts zu allen vier Seiten.
-    /// Oben zählt ab dem Notch-Streifen, gemessen wird die oberste bzw. unterste Kante des Inhalts (Schrift ohne Zeilenluft).
+    /// Oben zählt ab der Kopfzeile, gemessen wird die oberste bzw. unterste Kante des Inhalts (Schrift ohne Zeilenluft).
     static func probeTest() -> [String] {
         var out: [String] = []
         let before = LayoutProbe.active
         LayoutProbe.active = true
         defer { LayoutProbe.active = before }
-        for (mode, sides) in probeModes {
-            let (m, _) = Demo.build(mode: mode, notch: true)
-            guard let img = render(m), let p = Pixels(img), let s = probeSides(p) else { out.append("Abstände \(mode): Probebild nicht messbar"); continue }
+        for (name, all, notch) in probeModes.flatMap({ [($0.mode, $0.sides, false), ($0.mode, $0.sides, true)] }) {
+            let (m, _) = Demo.build(mode: name, notch: notch)
+            // At the notch the black of the neck fades into the upper part: there the tabs count, and their sides and lower edge.
+            if notch, m.mode != .expanded { continue }
+            let mode = name + (notch ? " am Notch" : ""), sides = notch ? all.subtracting(["oben"]) : all
+            let head = Int(m.topInset) + (notch ? Int(IslandShape.gap) + 48 : 0)
+            guard let img = render(m), let p = Pixels(img), let s = probeSides(p, below: head) else { out.append("Abstände \(mode): Probebild nicht messbar"); continue }
             for (corner, dx) in [("Ecke unten links", 1), ("Ecke unten rechts", -1)] where sides.contains(corner) {
                 guard let g = probeCorner(p, dx: dx) else { out.append("Abstände \(mode): \(corner) nichts gefunden"); continue }
                 if abs(g - Double(Raster.edge)) > 2.5 {
@@ -515,7 +462,7 @@ import SwiftUI
         LayoutProbe.active = true
         defer { LayoutProbe.active = before }
         for mode in Set(probeModes.map(\.0) + modes + ["home-idle", "shelf", "to-claude-multi"]).sorted() {
-            let (m, _) = Demo.build(mode: mode, notch: true)
+            let (m, _) = Demo.build(mode: mode, notch: false)
             guard let img = render(m), let p = Pixels(img) else { out.append("Kanten \(mode): kein Bild"); continue }
             func back(_ x: Int, _ y: Int) -> Bool { let (r, g, b) = p.rgb(x, y); return r > 200 && g < 60 && b > 200 }
             let mid = p.w / 2, top = Int(NotchShape.earWidth) + 1
@@ -552,7 +499,8 @@ import SwiftUI
         return nil
     }
 
-    static func probeSides(_ p: Pixels) -> [String: Int]? {
+    /// `top`: first row below the head.
+    static func probeSides(_ p: Pixels, below top: Int) -> [String: Int]? {
         func blue(_ x: Int, _ y: Int) -> Bool { let (r, g, b) = p.rgb(x, y); return r < 12 && g < 12 && b > 243 }
         func magenta(_ x: Int, _ y: Int) -> Bool { let (r, g, b) = p.rgb(x, y); return r > 200 && g < 60 && b > 200 }
         func black(_ x: Int, _ y: Int) -> Bool { let (r, g, b) = p.rgb(x, y); return max(r, g, b) < 8 }
@@ -561,9 +509,7 @@ import SwiftUI
         guard let bottom = (0..<p.h).last(where: { !magenta(mid, $0) }) else { return nil }
         let yb = bottom - 3
         guard let l0 = (0..<p.w).first(where: { blue($0, yb) }), let r0 = (0..<p.w).last(where: { blue($0, yb) }) else { return nil }
-        // Unterkante des Notch-Streifens: letzte schwarze Zeile am linken Rand der Fläche.
-        guard let band = (0..<bottom).last(where: { black(l0 + 2, $0) && black(r0 - 2, $0) }) else { return nil }
-        let top = band + 1
+        guard top + 2 < bottom else { return nil }
         var left: [Int] = [], right: [Int] = [], tops: [Int] = [], bottoms: [Int] = []
         for y in (top + 1)..<(bottom - 1) {
             guard let e = (0..<p.w).first(where: { blue($0, y) || (content($0, y) && !black($0, y)) }),

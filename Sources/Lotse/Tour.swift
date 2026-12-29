@@ -12,7 +12,7 @@ extension IslandModel {
         demo.startedAt = Date()
         withAnimation(Motion.content) { sessions.insert(demo, at: 0) }
         // Light only: everything happens around the notch, so the island stays closed.
-        let closed = lightOnly
+        let closed = hasNotch
         if pinnedOpen == closed { togglePinned() }
         tab = .home
 

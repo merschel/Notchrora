@@ -193,36 +193,22 @@ private struct GeneralPane: View {
                     ForEach([GlassStyle.liquid, .frosted, .solid], id: \.self) { Text($0.title).tag($0) }
                 }
                 if model.hasNotch {
-                    Picker("Zugeklappte Insel", selection: Binding(get: { model.islandSize }, set: { size in
-                        model.islandSize = size
-                        model.previewWave()
-                    })) {
-                        ForEach(IslandSize.allCases, id: \.self) { Text($0.title).tag($0) }
-                    }
-                    Text(model.islandSize == .wide ? "Neben dem Notch stehen Text, Laufzeit und Zähler."
-                         : model.islandSize == .slim ? "Neben dem Notch stehen nur das Leuchtfeuer und Laufzeit oder Zähler. Texte siehst du, sobald du mit der Maus auf die Insel gehst."
-                         : "Statt der Insel leuchtet ein durchsichtiges Nordlicht um den Notch, seine Farbe zeigt, was Claude gerade tut (Farben unten). Hat Claude einen Plan, wandert es unter dem Notch von links nach rechts: Am hellsten ist es dort, wo Claude gerade arbeitet, links davon ist alles fertig. Bis acht Schritte hat die Linie am Rand ein Stück je Schritt. Braucht Claude dich, leuchtet alles in einer eigenen Farbe (Gold) und viel größer. Arbeiten mehrere Sessions zugleich, steht links am Rand ein weißer Punkt je Session (vier heißt: vier oder mehr). Ein roter Halbkreis oben rechts heißt Mitschnitt. Alles andere siehst du, sobald du mit der Maus auf den Notch gehst.")
+                    Text("Um den Notch leuchtet ein durchsichtiges Nordlicht, seine Farbe zeigt, was Claude gerade tut (Farben unten). Hat Claude einen Plan, wandert es unter dem Notch von links nach rechts: Am hellsten ist es dort, wo Claude gerade arbeitet, links davon ist alles fertig. Bis acht Schritte hat die Linie am Rand ein Stück je Schritt. Braucht Claude dich, leuchtet alles in einer eigenen Farbe (Gold) und viel größer. Arbeiten mehrere Sessions zugleich, steht links am Rand ein weißer Punkt je Session (vier heißt: vier oder mehr). Ein roter Halbkreis oben rechts heißt Mitschnitt. Alles andere siehst du, sobald du mit der Maus auf den Notch gehst.")
                         .font(.caption).foregroundStyle(.secondary)
-                    if model.islandSize == .light {
-                        NotchLight.Colors(model: model)
-                        LabeledContent("Stärke des Nordlichts") {
-                            Slider(value: Binding(get: { model.auroraStrength }, set: { model.auroraStrength = ($0 * 10).rounded() / 10; model.previewWave() }), in: IslandModel.auroraRange)
-                                .frame(width: 190)
-                            Text("\(Int((model.auroraStrength * 100).rounded())) %").monospacedDigit().foregroundStyle(.secondary).frame(width: 48, alignment: .trailing)
-                        }
-                        Toggle("Bei Claude von selbst aufklappen", isOn: $model.claudeOpens)
-                        Text("Aus: Das Licht leuchtet einmal groß auf. Ist Claude fertig, leuchten danach alle Farben weiter, bis du mit der Maus auf den Notch gehst, höchstens eine Minute. Braucht Claude dich, wächst der Notch zur Seite und nennt den Grund. Erlauben und beantworten kannst du, sobald du mit der Maus darauf gehst.")
-                            .font(.caption).foregroundStyle(.secondary)
+                    Toggle("Nordlicht, wenn Claude arbeitet oder fertig ist", isOn: Binding(get: { model.workLight }, set: { on in
+                        model.workLight = on
+                        if on { model.previewLight() }
+                    }))
+                    NotchLight.Colors(model: model)
+                    LabeledContent("Stärke des Nordlichts") {
+                        Slider(value: Binding(get: { model.auroraStrength }, set: { model.auroraStrength = ($0 * 10).rounded() / 10; model.previewLight() }), in: IslandModel.auroraRange)
+                            .frame(width: 190)
+                        Text("\(Int((model.auroraStrength * 100).rounded())) %").monospacedDigit().foregroundStyle(.secondary).frame(width: 48, alignment: .trailing)
                     }
+                    Toggle("Bei Claude von selbst aufklappen", isOn: $model.claudeOpens)
+                    Text("Aus: Das Licht leuchtet einmal groß auf. Ist Claude fertig, leuchten danach alle Farben weiter, bis du mit der Maus auf den Notch gehst, höchstens eine Minute. Braucht Claude dich, wächst der Notch zur Seite und nennt den Grund. Erlauben und beantworten kannst du, sobald du mit der Maus darauf gehst.")
+                        .font(.caption).foregroundStyle(.secondary)
                 }
-                Picker("Anzeige, wenn Claude arbeitet", selection: Binding(get: { model.wave }, set: { style in
-                    model.wave = style
-                    model.previewWave()
-                })) {
-                    ForEach(WaveStyle.allCases, id: \.self) { Text($0.title).tag($0) }
-                }
-                Text(model.lightOnly ? "Bei „Nur Licht am Notch“ ist es immer das Nordlicht, „Aus“ schaltet es ab." : "Nach dem Umstellen läuft die Anzeige 20 Sekunden zur Ansicht an der Pille.")
-                    .font(.caption).foregroundStyle(.secondary)
             }
             Section("Das Leuchtfeuer") {
                 LabeledContent("Arbeitet, Plan, braucht dich, Limit-Warnung, fertig") {
@@ -479,9 +465,9 @@ extension Demo {
         let m = IslandModel(persist: false)
         m.calendars = [CalendarChoice(id: "1", title: "Arbeit", account: "Google", enabled: true),
                        CalendarChoice(id: "2", title: "Privat", account: "Google", enabled: true)]
-        // LOTSE_ISLAND=light: as at a notch with „Nur Licht“; LOTSE_SCROLL=600 shows what lies further down.
+        // LOTSE_NOTCH=1: as at a notch; LOTSE_SCROLL=600 shows what lies further down.
         let env = ProcessInfo.processInfo.environment
-        if let size = env["LOTSE_ISLAND"].flatMap(IslandSize.init) { m.hasNotch = true; m.notchWidth = 185; m.islandSize = size }
+        if env["LOTSE_NOTCH"] != nil { m.hasNotch = true; m.notchWidth = 185 }
         let host = NSHostingView(rootView: SettingsView(model: m, tab: tab))
         host.frame = NSRect(x: 0, y: 0, width: 760, height: 540)
         let w = NSWindow(contentRect: host.frame, styleMask: [.titled], backing: .buffered, defer: false)

@@ -27,7 +27,7 @@ enum Theme {
     /// Exakt die Schrift der Menüleiste („Datei, Bearbeiten …“): Systemschrift, 13 pt, normal.
     static let bar = Font(NSFont.menuBarFont(ofSize: 0))
     /// Schrift der Insel: Geist (OFL, liegt im App-Paket). Fehlt sie, bleibt es bei der Systemschrift.
-    /// Die Flügel neben der Notch nutzen bewusst die Menüleistenschrift (`bar`, `system`).
+    /// Die Kopfzeile der Insel und der Text neben dem Notch nutzen bewusst die Menüleistenschrift (`bar`, `system`).
     static func font(_ size: CGFloat, _ weight: Font.Weight = .regular) -> Font {
         geistLoaded ? Font.custom("Geist", size: size).weight(weight) : system(size, weight)
     }
@@ -91,7 +91,6 @@ struct Tones {
     var surface: [Color]         // dunkle Fläche der Insel
     var tint: Color
     var cover: [Color]           // Platzhalter ohne Albumbild
-    var wave: [Color]            // Arbeitsanzeige
     var chosen: [Color]          // gewählte Fläche (Hover-Kacheln der Ablage)
 
     private static func c(_ r: Double, _ g: Double, _ b: Double) -> Color { Color(red: r, green: g, blue: b) }
@@ -101,7 +100,6 @@ struct Tones {
         button: [c(0.90, 0.95, 1.0), c(0.70, 0.83, 0.98)],
         surface: [c(0.02, 0.025, 0.035), c(0.075, 0.09, 0.125)], tint: c(0.07, 0.085, 0.12),
         cover: [c(0.30, 0.47, 0.68), c(0.18, 0.28, 0.44)],
-        wave: [c(0.66, 0.82, 1.0), c(0.70, 0.62, 1.0), c(1.0, 0.66, 0.84), c(0.66, 0.82, 1.0)],
         chosen: [c(0.32, 0.44, 0.62), c(0.25, 0.36, 0.53)])
 
     /// Abgegriffen vom warmen Lichtstreifen eines dunklen Beton-Hintergrunds: ein einziger Akzent, neutrale Flächen.
@@ -110,7 +108,6 @@ struct Tones {
         button: [c(1.0, 0.93, 0.80), c(0.98, 0.79, 0.54)],
         surface: [c(0.028, 0.025, 0.022), c(0.10, 0.09, 0.08)], tint: c(0.10, 0.09, 0.08),
         cover: [c(0.62, 0.43, 0.24), c(0.36, 0.24, 0.13)],
-        wave: [c(1.0, 0.72, 0.42), c(1.0, 0.88, 0.66), c(0.94, 0.55, 0.26), c(1.0, 0.72, 0.42)],
         chosen: [c(0.60, 0.43, 0.24), c(0.50, 0.35, 0.19)])
 
     /// Die Farben des App-Symbols: Nachtblau bis Petrol, Aqua Splash (#85CED1, wie `UsageTone.aqua`) als Akzent,
@@ -120,7 +117,6 @@ struct Tones {
         button: [c(0.86, 0.96, 0.96), c(0.56, 0.82, 0.83)],
         surface: [c(0.012, 0.022, 0.05), c(0.04, 0.085, 0.14)], tint: c(0.035, 0.075, 0.13),
         cover: [c(0.20, 0.47, 0.53), c(0.10, 0.22, 0.45)],
-        wave: [c(0.52, 0.81, 0.82), c(0.42, 0.66, 1.0), c(0.62, 0.52, 1.0), c(0.52, 0.81, 0.82)],
         chosen: [c(0.14, 0.44, 0.52), c(0.11, 0.34, 0.44)])
 
     /// Flächen wie „Limette auf Kohle“ (fast schwarz, neutral), Akzent Aqua Splash (#85CED1, wie `UsageTone.aqua`).
@@ -129,7 +125,6 @@ struct Tones {
         button: [c(0.86, 0.96, 0.96), c(0.56, 0.82, 0.83)],
         surface: [c(0.02, 0.022, 0.02), c(0.075, 0.08, 0.072)], tint: c(0.07, 0.075, 0.068),
         cover: [c(0.22, 0.44, 0.46), c(0.10, 0.20, 0.22)],
-        wave: [c(0.52, 0.81, 0.82), c(0.80, 0.94, 0.95), c(0.40, 0.66, 0.86), c(0.52, 0.81, 0.82)],
         chosen: [c(0.22, 0.42, 0.44), c(0.17, 0.34, 0.36)])
 
     /// Fast schwarze, neutrale Flächen und ein einziger greller Akzent.
@@ -138,7 +133,6 @@ struct Tones {
         button: [c(0.93, 1.0, 0.72), c(0.76, 0.94, 0.36)],
         surface: [c(0.02, 0.022, 0.02), c(0.075, 0.08, 0.072)], tint: c(0.07, 0.075, 0.068),
         cover: [c(0.42, 0.56, 0.18), c(0.20, 0.28, 0.10)],
-        wave: [c(0.78, 0.96, 0.36), c(0.94, 1.0, 0.70), c(0.36, 0.86, 0.56), c(0.78, 0.96, 0.36)],
         chosen: [c(0.40, 0.52, 0.18), c(0.32, 0.42, 0.14)])
 }
 
@@ -280,7 +274,7 @@ struct NotchShape: Shape {
     }
 }
 
-/// Outline of the island. Usually `NotchShape`; as a bubble (`IslandModel.bubble`) it hangs on the notch: the neck is as wide as the notch and
+/// Outline of the island. Usually `NotchShape`; at a notch it hangs on that as a bubble: the neck is as wide as the notch and
 /// ends below the menu bar, from there it opens in hollow curves into the body with four round corners. Beside the notch nothing is covered.
 struct IslandShape: Shape {
     var bottomRadius: CGFloat
@@ -588,8 +582,7 @@ struct IslandView: View {
     /// Auch die Maus-Prüfung rechnet hiermit – sie darf sich nicht auf die zuletzt gemessene Größe verlassen.
     static func compactWidth(_ model: IslandModel) -> CGFloat {
         do {
-            if model.lightOnly { return model.notchWidth + 2 * NotchWings.width(model) }      // hidden behind the notch, unless Claude needs you
-            if model.hasNotch { return model.notchWidth + 2 * (TopRow.slim(model) ? TopRow.slimWing(model) : wing) }
+            if model.hasNotch { return model.notchWidth + 2 * NotchWings.width(model) }      // hidden behind the notch, unless Claude needs you
             let s = TopRow.status(for: model)
             let w = ceil((s.text as NSString).size(withAttributes: [.font: NSFont.menuBarFont(ofSize: 0)]).width)
             let trail = TopRow.hasTrail(model)
@@ -603,47 +596,34 @@ struct IslandView: View {
         }
     }
 
-    /// Width of the island on each side of the notch.
-    static let wing: CGFloat = 120
-
     private var width: CGFloat {
-        let wings = model.beside ? model.notchWidth + 2 * Self.wing : 0
         switch model.mode {
         case .compact: return compactWidth
         case .peek:
             // Gerade: Ungerade Breiten stehen mittig auf halben Punkten, bei 1x rutschen Linse und Symbole dann um einen halben Pixel.
-            return (max(peekWidth(wings), headerNeed) / 2).rounded(.up) * 2
-        case .drop: return max(model.dropSessions.isEmpty ? 380 : 600, wings, headerNeed)
+            return (peekWidth / 2).rounded(.up) * 2
+        case .drop: return model.dropSessions.isEmpty ? 380 : 600
         case .expanded:
             // Eine Breite für alle Reiter: So bleiben die Symbole der Kopfzeile beim Wechsel an ihrem Platz,
             // nur die Höhe und der Inhalt darunter ändern sich.
-            return max(760, wings)
+            return 760
         }
     }
 
-    /// Am Notch: so breit, dass der Text der Kopfzeile ganz in den linken Flügel passt – gekürzt wird erst ab 200 Punkten.
-    private var headerNeed: CGFloat {
-        guard model.beside else { return 0 }
-        let s = TopRow.status(for: model)
-        let w = ceil(((s.short.isEmpty ? s.text : s.short) as NSString).size(withAttributes: [.font: NSFont.menuBarFont(ofSize: 0)]).width)
-        return model.notchWidth + 12 + 44 + 2 * (min(w, 200) + 20)      // Aussparung mit Luft, Ränder, je Flügel Punkt + Text
-    }
-
-    private func peekWidth(_ wings: CGFloat) -> CGFloat {
-        // Hints keep their full width even when the closed island is slim.
-        let compactWidth = model.bubble ? 300 : model.hasNotch ? wings : self.compactWidth
+    private var peekWidth: CGFloat {
+        // At the notch a hint hangs below it and has nothing to do with the width of the closed island.
+        let compactWidth = model.hasNotch ? 300 : self.compactWidth
         do {
-            if model.peekAsk != nil { return max(560, wings) }
+            if model.peekAsk != nil { return 560 }
             // Kurze Bestätigungen bleiben eine schmale Pille; alles andere wird eine Karte.
-            if let n = model.peekNotice, n.bigCard { return max(540, wings) }
+            if let n = model.peekNotice, n.bigCard { return 540 }
             if let n = model.peekNotice, let c = n.card { return max(c == "mail" ? 430 : 344, compactWidth) }
             if let n = model.peekNotice, n.brief {
                 let font = NSFont(name: "Geist-Medium", size: 13) ?? NSFont.systemFont(ofSize: 12, weight: .semibold)
                 let w = ((n.title + "  " + n.body) as NSString).size(withAttributes: [.font: font]).width
-                // Die Pille behält die Breite der Kopfzeile: Der Notch bekommt nur ein „Kinn".
                 return max(min(ceil(w) + 84, 470), compactWidth)
             }
-            return max(470, wings)
+            return 470
         }
     }
 
@@ -664,52 +644,32 @@ struct IslandView: View {
         }
     }
 
-    /// Am Notch liegt die Leuchtlinie um ihre halbe Breite tiefer: So schließt sie genau an die schwarze Unterkante an (`stripHeight`),
-    /// die unter der Aussparung liegt. Mit mehr Abstand blieb dazwischen ein Streifen Hintergrund stehen.
-    static let chin: CGFloat = 0.7
-    /// Height of the closed island. „Nur Licht“ hides it completely behind the notch: down to the lower edge of the menu bar it stuck out by 1 pt,
+    /// Height of the closed island. At the notch it hides completely behind it: down to the lower edge of the menu bar it stuck out by 1 pt,
     /// and only in the middle, because its black is narrower than the notch by the ears (29.12.2026).
     static func strip(_ m: IslandModel) -> CGFloat {
-        m.lightOnly && m.mode == .compact && m.notchHeight > 0 && NotchWings.width(m) == 0 ? min(m.notchHeight, m.topInset) : m.topInset
+        m.hasNotch && m.mode == .compact && m.notchHeight > 0 && NotchWings.width(m) == 0 ? min(m.notchHeight, m.topInset) : m.topInset
     }
     /// Height of the head in the bubble.
     static let bubbleHead: CGFloat = 40
 
-    /// Geht die Insel auf, ist die Leuchtlinie im selben Bild weg: Ihr Ausblenden läge sonst quer über der Fläche, die `IslandStage` darunter malt.
+    /// Geht die Insel auf, ist das Licht im selben Bild weg: Sein Ausblenden läge sonst quer über der wachsenden Fläche.
     private var hidden: Hidden { Hidden(on: model.mode != .compact) }
     private struct Hidden: ViewModifier {
         var on: Bool
         func body(content: Content) -> some View { ZStack { content }.opacity(on ? 0 : 1).transaction(value: on) { $0.animation = nil } }
     }
 
-    /// „Nur Licht“ lies behind the island, whatever display is chosen for working.
-    @ViewBuilder private var trail: some View {
-        if model.lightOnly {
-            if model.mode == .compact, !model.morphing {
-                NotchLight(model: model).offset(y: NotchLight.below)
-                    .allowsHitTesting(false).transition(Motion.follow)
-            }
-        } else if model.mode == .compact, !model.morphing, !model.discreet, model.wave != .off,
-           model.sessions.contains(where: { $0.status == .working }) || model.now < model.wavePreviewUntil {
-            Group {
-                if model.wave == .outline {
-                    OutlineGlow(radius: radius)
-                } else {
-                    WorkWave(style: model.wave).frame(height: 22).padding(.horizontal, 12).offset(y: 19 + (model.hasNotch ? IslandView.chin : 0))
-                }
-            }
-            .allowsHitTesting(false)
-            // Weg, bevor die Insel aufgeht: Sonst läge die Linie quer über der wachsenden Karte.
-            // Und erst da, wenn die Pille breit ist, sonst schwebte sie daneben.
-            .transition(Motion.follow)
+    @ViewBuilder private var light: some View {
+        if model.hasNotch, model.mode == .compact {
+            NotchLight(model: model).offset(y: NotchLight.below).allowsHitTesting(false).transition(Motion.follow)
         }
     }
 
     var body: some View {
         VStack(spacing: 0) {
-            // As a bubble the head stands in the body below the notch, otherwise beside it in the menu bar.
-            if model.bubble, model.mode != .compact { Color.clear.frame(height: model.topInset + IslandShape.gap) }
-            TopRow(model: model).frame(height: model.bubble && model.mode != .compact ? model.mode == .expanded ? Self.bubbleHead : Self.bubbleHead - 6 : Self.strip(model))
+            // At the notch the head stands in the body below it.
+            if model.hasNotch, model.mode != .compact { Color.clear.frame(height: model.topInset + IslandShape.gap) }
+            TopRow(model: model).frame(height: model.hasNotch && model.mode != .compact ? model.mode == .expanded ? Self.bubbleHead : Self.bubbleHead - 6 : Self.strip(model))
                 // Während `IslandStage` die Form führt, springt der Aufbau; Reiter und Text der Kopfzeile blenden trotzdem ineinander.
                 .transaction { if model.morphing { $0.animation = Motion.small } }
             switch model.mode {
@@ -728,7 +688,7 @@ struct IslandView: View {
                 }
                 // Jeder Reiter füllt die ganze Breite: Ein schmalerer Inhalt ließ die Kopfzeile seitlich überstehen.
                 // Fläche = Breite minus Ohren; darin überall `Raster.edge` Rand.
-                .padding(.horizontal, Raster.edge).padding(.top, model.bubble ? 2 : Raster.edge).padding(.bottom, Raster.edge)
+                .padding(.horizontal, Raster.edge).padding(.top, model.hasNotch ? 2 : Raster.edge).padding(.bottom, Raster.edge)
                 .frame(width: width - 2 * NotchShape.earWidth)
                 .frame(maxWidth: .infinity)
                 .id(model.tab)
@@ -737,20 +697,18 @@ struct IslandView: View {
         }
         .frame(width: width)
         .fixedSize(horizontal: false, vertical: true)
-        .modifier(IslandSurface(style: model.glass, compact: model.mode == .compact, expanded: model.mode == .expanded, away: model.morphing, bareEdge: model.lightOnly && model.mode == .compact,
+        .modifier(IslandSurface(style: model.glass, compact: model.mode == .compact, expanded: model.mode == .expanded, away: model.morphing,
                                 notch: model.hasNotch, topInset: Self.strip(model), radius: radius,
-                                neck: model.bubble ? model.notchWidth : 0, open: model.bubble && NotchWings.width(model) > 0 && model.mode == .compact ? 0 : 1))
+                                neck: model.hasNotch ? model.notchWidth : 0, open: NotchWings.width(model) > 0 && model.mode == .compact ? 0 : 1))
         // „Bewegung reduzieren“: Die Insel springt auf ihre Größe und blendet nur ein.
-        .modifier(ReducedFade(value: model.mode, strip: model.bubble ? 0 : model.topInset, radius: 11))
-        // Arbeitet Claude, zeigt die Ruhe-Pille das mit einer Lichtspur am Rand. Am Notch liegt sie hinter der Pille: Ihr Schein reichte sonst
-        // mit harter Kante in das Schwarz. Der Umriss liegt immer darüber, er gehört auf die Kante.
-        .background(alignment: .bottom) { if model.lightOnly || model.hasNotch && model.wave != .outline { trail.modifier(hidden) } }
-        .overlay(alignment: .bottom) { if !model.lightOnly, !model.hasNotch || model.wave == .outline { trail.modifier(hidden) } }
+        .modifier(ReducedFade(value: model.mode, strip: model.hasNotch ? 0 : model.topInset, radius: 11))
+        // Hinter der Insel: Der Schein reichte sonst mit harter Kante in das Schwarz.
+        .background(alignment: .bottom) { light.modifier(hidden) }
         // Hinter der Fläche, damit auch sie mitwächst: Davor sprang die kleine Insel in einem Bild auf die neue Breite.
         .animation(model.morphing ? nil : model.widthMotion, value: width)
         .background(SizeReport(report: { [radius] size in
             model.pillSize = size
-            model.stage?.report(.init(size: size, radius: radius, bare: model.hasNotch && model.mode == .compact, shadow: model.mode != .compact), model)
+            model.stage?.report(.init(size: size, radius: radius, shadow: model.mode != .compact), model)
         }) { Color.clear })
         // Führt `IslandStage` die Bewegung, springt der Aufbau; Übergänge mit eigener Zeit (Text, Karten, Zeichen) laufen weiter.
         .transaction { if model.morphing { $0.animation = nil } }
@@ -792,132 +750,19 @@ struct BehindBlur: NSViewRepresentable {
 
 /// Die Fläche der Insel. Im Liquid-Glass-Stil gilt: zugeklappt und beim Kurz-Hinweis ist die Insel EIN Stück
 /// klares Glas; aufgeklappt gibt es keinen Kasten mehr – jede Kachel ist ihr eigenes Glasstück.
-/// Die Arbeitswelle am unteren Rand der Pille, in mehreren Spielarten.
-struct WorkWave: View {
-    var style: WaveStyle = .fine
-    /// Fester Zeitpunkt für Vergleichsbilder.
-    var at: Double? = nil
-    @ObservedObject private var sight = RingSight.shared
-
-    static var colors: [Color] { Theme.tones.wave }
-    static let breathSpeed = 1.6, cometSpeed = 1.1
-    /// Die Linie blendet an beiden Enden auf 24 pt aus, gleich wie breit die Insel ist. Mit 16 % der Breite wurde sie am Notch so langsam hell,
-    /// dass die gerade Unterkante links abzufallen schien.
-    static func fade(_ width: CGFloat) -> CGFloat { min(0.16, 24 / max(width, 1)) }
-    /// Glimmen: Stärke zur Zeit `t`.
-    static func breath(_ t: Double) -> Double { 0.35 + 0.65 * (0.5 + 0.5 * sin(t * breathSpeed)) }
-    /// Länge des Schweifs (−1…1): in der Mitte voll, vor der Umkehr läuft er zusammen.
-    static func tail(_ t: Double) -> Double { let c = cos(t * cometSpeed); return c / max(abs(c), 0.35) }
-    /// Nach dieser Zeit wiederholt sich die Welle ohne Sprung (alle Läufe darin sind Vielfache von 0,3).
-    static let wavePeriod = 2 * Double.pi / 0.3
-
-    /// Zwei gegenläufige Wellenberge plus ein feines Kräuseln; zu den Enden hin flach.
-    static func line(_ size: CGSize, t: Double, bold: Bool) -> Path {
-        var path = Path()
-        let w = size.width, steps = max(2, Int(w / 2))
-        for i in 0...steps {
-            let x = w * CGFloat(i) / CGFloat(steps), u = Double(x / w)
-            let a = exp(-pow((u - (0.5 + 0.42 * sin(t * 0.9))) / 0.09, 2))
-            let b = exp(-pow((u - (0.5 + 0.36 * sin(t * 0.6 + 2.1))) / 0.13, 2)) * 0.6
-            let ripple = sin(u * 26 - t * 3.3) * 0.12
-            let y = 3 + CGFloat((a + b + ripple) * sin(u * .pi)) * (bold ? 11 : 6)
-            if i == 0 { path.move(to: CGPoint(x: x, y: y)) } else { path.addLine(to: CGPoint(x: x, y: y)) }
-        }
-        return path
-    }
-
-    var body: some View {
-        if LightRing.live && !Theme.calm {
-            WaveLayers(style: style, running: sight.visible).allowsHitTesting(false).accessibilityHidden(true)
-        } else {
-            painted(at ?? Probe.time ?? 0.8)
-        }
-    }
-
-    /// Standbild: für Probebilder und „Bewegung reduzieren“.
-    private func painted(_ t: Double) -> some View {
-            Canvas { g, size in
-                let w = size.width
-                let shift = CGFloat((t * 0.12).truncatingRemainder(dividingBy: 1)) * w
-                let shade = GraphicsContext.Shading.linearGradient(Gradient(colors: Self.colors + Self.colors),
-                                                                   startPoint: CGPoint(x: -w + shift, y: 0), endPoint: CGPoint(x: w + shift, y: 0))
-                switch style {
-                case .comet:
-                    // Ein heller Punkt mit Schweif pendelt am Rand entlang.
-                    let u = 0.5 + 0.46 * sin(t * 1.1)
-                    let dir = CGFloat(Self.tail(t))
-                    let x = w * CGFloat(u)
-                    var line = Path(); line.move(to: CGPoint(x: 0, y: 3)); line.addLine(to: CGPoint(x: w, y: 3))
-                    g.stroke(line, with: .color(Theme.accent.opacity(0.18)), lineWidth: 1)
-                    let tail = Path { p in p.move(to: CGPoint(x: x - dir * 70, y: 3)); p.addLine(to: CGPoint(x: x, y: 3)) }
-                    let fade = GraphicsContext.Shading.linearGradient(Gradient(colors: [.clear, Self.colors[1], .white]),
-                                                                      startPoint: CGPoint(x: x - dir * 70, y: 3), endPoint: CGPoint(x: x, y: 3))
-                    var glow = g; glow.addFilter(.blur(radius: 5))
-                    glow.stroke(tail, with: fade, style: StrokeStyle(lineWidth: 6, lineCap: .round))
-                    g.stroke(tail, with: fade, style: StrokeStyle(lineWidth: 1.8, lineCap: .round))
-                case .breath:
-                    // Der ganze Rand glimmt langsam auf und ab.
-                    let k = Self.breath(t)
-                    var line = Path(); line.move(to: CGPoint(x: 0, y: 3)); line.addLine(to: CGPoint(x: w, y: 3))
-                    var glow = g; glow.addFilter(.blur(radius: 7)); glow.opacity = k
-                    glow.stroke(line, with: shade, style: StrokeStyle(lineWidth: 9, lineCap: .round))
-                    var sharp = g; sharp.opacity = 0.4 + 0.6 * k
-                    sharp.stroke(line, with: shade, style: StrokeStyle(lineWidth: 1.4, lineCap: .round))
-                default:
-                    let bold = style == .bold
-                    let path = Self.line(size, t: t, bold: bold)
-                    var glow = g; glow.addFilter(.blur(radius: bold ? 8 : 5))
-                    glow.stroke(path, with: shade, style: StrokeStyle(lineWidth: bold ? 8 : 5, lineCap: .round))
-                    g.stroke(path, with: shade, style: StrokeStyle(lineWidth: bold ? 2.2 : 1.4, lineCap: .round, lineJoin: .round))
-                }
-            }
-        // Zu den Rändern hin ausblenden, damit die Linie aus der Pille herauswächst.
-        .mask(GeometryReader { g in
-            let e = Self.fade(g.size.width)
-            LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: e),
-                                   .init(color: .black, location: 1 - e), .init(color: .clear, location: 1)],
-                           startPoint: .leading, endPoint: .trailing)
-        })
-        .accessibilityHidden(true)
-    }
-}
-
-/// Spielart „Umriss": Ein Lichtband läuft um Seiten und Unterkante der Pille.
-struct OutlineGlow: View {
-    var radius: CGFloat
-    @ObservedObject private var sight = RingSight.shared
-
-    var body: some View {
-        if LightRing.live && !Theme.calm {
-            WaveLayers(style: .outline, radius: radius, running: sight.visible).allowsHitTesting(false).accessibilityHidden(true)
-        } else {
-            let shape = NotchShape(bottomRadius: radius)
-            let paint = AngularGradient(colors: [.clear, Theme.tones.wave[0], Theme.tones.wave[1], Theme.tones.wave[2], .clear], center: .center, angle: .zero)
-            ZStack {
-                shape.stroke(paint, lineWidth: 5).blur(radius: 5)
-                shape.stroke(paint, lineWidth: 1.5)
-            }
-            // Die Oberkante liegt am Bildschirmrand – dort kein Licht.
-            .mask(LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.45)],
-                                 startPoint: .top, endPoint: .bottom).padding(-12))
-            .accessibilityHidden(true)
-        }
-    }
-}
-
 struct IslandSurface: ViewModifier {
     var style: GlassStyle
     var compact: Bool
     var expanded: Bool
     /// Fläche, Kante und Schatten malt gerade `IslandStage`, die auch den Ausschnitt führt.
     var away = false
-    /// No edge and no shadow: the closed island hides behind the notch and must not show around it.
-    var bareEdge = false
     var notch: Bool
     var topInset: CGFloat
     var radius: CGFloat
     var neck: CGFloat = 0, open: CGFloat = 1
 
+    /// No edge and no shadow: the closed island hides behind the notch and must not show around it.
+    private var bare: Bool { notch && compact }
     private var shape: IslandShape { IslandShape(bottomRadius: radius, neck: neck, strip: topInset, open: open) }
     private static var tint: Color { Theme.tones.tint }
 
@@ -938,13 +783,12 @@ struct IslandSurface: ViewModifier {
     }
 
     func body(content: Content) -> some View {
-        if LayoutProbe.active, !(notch && compact) {
+        if LayoutProbe.active, !bare {
             // Zum Ausmessen: Fläche einfarbig blau, Notch-Streifen schwarz, ohne Kante und Schatten.
             content.background(notchBand).clipShape(shape).background(shape.fill(LayoutProbe.surface))
         } else if #available(macOS 26.0, *), style == .liquid {
             // Am Notch ist die Pille schwarz ohne Kante (der Notch selbst ist Hardware, kein Glas). Bewusst dieselbe Ansicht in anderer
             // Farbe und kein eigener Zweig: Sonst blendete beim Öffnen eine fertige große Insel über die noch wachsende Pille.
-            let bare = notch && compact
                 // Dunkle Fläche um alles (bewusst so), die Kacheln darauf sind eigene Glasstücke.
                 // Die Fläche ist bewusst kein Glas und kein Elternteil mit Maske – sonst würden die Kacheln matt.
                 // Goldenes Licht der Rückfrage: hinter dem Inhalt und hinter dem Notch-Streifen, der schwarz bleibt.
@@ -976,8 +820,8 @@ struct IslandSurface: ViewModifier {
                 notchBand
             })
             .clipShape(shape)
-            .overlay(rim.opacity(bareEdge ? 0 : 1))
-            .shadow(color: .black.opacity(bareEdge ? 0 : compact ? 0.1 : 0.4), radius: compact ? 6 : 26, y: compact ? 2 : 12)
+            .overlay(rim.opacity(bare ? 0 : 1))
+            .shadow(color: .black.opacity(bare ? 0 : compact ? 0.1 : 0.4), radius: compact ? 6 : 26, y: compact ? 2 : 12)
     }
 }
 
@@ -995,8 +839,6 @@ struct TopRow: View {
     }
 
     private var status: Status { Self.status(for: model) }
-    /// So weit darf der Lichthof des Punkts (`Dot`: 6 pt, mal 2,6) über den linken Flügel hinausragen.
-    private static let glow: CGFloat = 6
 
     static func status(for model: IslandModel) -> Status {
         if model.mode == .peek, let n = model.peekNotice, !n.small {
@@ -1021,7 +863,7 @@ struct TopRow: View {
         }
         let busy = model.sessions.contains { $0.status == .working }
         // Arbeitet Claude, zeigt die Pille, woran – der nächste Termin drängt sich erst fünf Minuten vorher vor.
-        // Steht der Termin unten neben dem Dock, nennt ihn die Laufschrift nicht noch einmal.
+        // Steht der Termin unten neben dem Dock, nennt ihn die Pille nicht noch einmal.
         if !model.dockEventHint, let e = model.nextEvent, e.start.timeIntervalSince(model.now) < (busy ? 300 : 3600),
            !busy || e.start.timeIntervalSince(model.now) > -60 {
             // Läuft der Termin schon, sagt die Pille, welcher es ist und bis wann – „läuft" allein erklärt nichts.
@@ -1046,7 +888,7 @@ struct TopRow: View {
             let text = what.isEmpty ? "\(s.agent.name) arbeitet · \(s.project)" : "\(s.project) · \(what)"
             return Status(text: hide ? "\(s.agent.name) arbeitet" : text, short: s.agent.short, color: Theme.accent, pulsing: true)
         }
-        // Ist die Musik-Lippe am rechten Rand an, bleibt oben nur das Cover: die Flügel gehören dann Claude, Terminen und Mitteilungen.
+        // Ist die Musik-Lippe am rechten Rand an, bleibt oben nur das Cover: Der Platz gehört dann Claude, Terminen und Mitteilungen.
         if let t = model.track, t.isPlaying { return Status(text: model.dockMusicHint ? "" : "\(t.title) · \(t.artist)") }
         if !model.dockEventHint, let e = model.nextEvent, e.start.timeIntervalSince(model.now) < 8 * 3600 {
             let time = Fmt.time.string(from: e.start)
@@ -1054,12 +896,6 @@ struct TopRow: View {
         }
         // Nichts los: Datum und Uhr stehen schon in der Menüleiste – die Pille zeigt dann nur das Leuchtfeuer.
         return Status(text: "")
-    }
-
-    /// Der Statustext, aufgeteilt auf die beiden Flügel am Notch: vor und nach dem ersten „ · ".
-    static func halves(_ s: Status) -> (String, String) {
-        guard let r = s.text.range(of: " · ") else { return (s.text, "") }
-        return (String(s.text[..<r.lowerBound]), String(s.text[r.upperBound...]))
     }
 
     /// Ob rechts in der Ruhe-Pille etwas steht (Zähler, Timer, Arbeitsdauer, Besprechungsmodus).
@@ -1071,7 +907,7 @@ struct TopRow: View {
 
     var body: some View {
         ZStack {
-            if model.lightOnly, model.mode == .compact {
+            if model.hasNotch, model.mode == .compact {
                 ZStack {
                     if let w = NotchWings.of(model) { NotchWings.Row(wings: w, notch: model.notchWidth).transition(Motion.follow) }
                 }
@@ -1087,25 +923,7 @@ struct TopRow: View {
         HStack(spacing: 8) {
             // Ohne Notch und ohne etwas zu melden bleibt nur das Leuchtfeuer, mittig. Es ist dieselbe Ansicht wie mit Text und wandert
             // beim Wechsel an seinen Platz, statt an einer Stelle zu verschwinden und an der anderen aufzutauchen.
-            let alone = model.mode == .compact && !model.hasNotch && status.text.isEmpty && !Self.hasTrail(model)
-                if model.beside {
-                    // Am Notch: zwei gleich breite Flügel, dazwischen die Aussparung. Was nicht in einen Flügel
-                    // passt, wird gekürzt – hinter der Aussparung könnte es niemand lesen.
-                    // Links 6 pt weiter offen: Der Lichthof des Punkts ragt über dessen Rahmen hinaus und wäre sonst gerade abgeschnitten.
-                    HStack(spacing: 8) { if model.mode == .expanded { tabs } else { lead } }
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(.leading, Self.glow).clipped().padding(.leading, -Self.glow)
-                    Color.clear.frame(width: max(0, model.notchWidth + 12 - 16))      // 6 Punkte Luft je Seite, abzüglich der Abstände
-                    HStack(spacing: 8) {
-                        if Self.slim(model) { trail.fixedSize().background { TextFit(text: Self.slimProbe) } }      // no room for ticker text
-                        else if model.mode == .compact, case .recording = model.recState { trail }      // der Mitschnitt bleibt immer sichtbar
-                        // Arbeitet Claude einen Plan ab, gehört der Flügel dem Fortschritt – keine Laufschrift darüber.
-                        else if model.mode == .compact, workingForTrail?.planTotal ?? 0 > 0, model.unread == 0, !model.discreet, !model.focusRunning { trail }
-                        else if model.mode == .compact { Ticker(full: Self.halves(status).1, alignment: .trailing, stay: !Self.hasTrail(model), color: Theme.soft) { trail } }
-                        else { trail }
-                    }
-                    .frame(maxWidth: .infinity, alignment: .trailing).clipped()
-                } else {
+            let alone = model.mode == .compact && status.text.isEmpty && !Self.hasTrail(model)
                 if model.mode == .compact {
                     // Ring, Text und Laufzeit wandern als ein Stück: Neues kommt gleich im richtigen Abstand herein, statt an seinem Ziel zu
                     // warten, wo der Ring noch darüberliefe.
@@ -1130,14 +948,13 @@ struct TopRow: View {
                     Spacer(minLength: 10)
                     trail
                 }
-                }
         }
         .padding(.horizontal, model.mode == .expanded ? Raster.side : 22)
     }
 
     @ViewBuilder private var lead: some View {
         let s = status
-        let alone = !model.hasNotch && s.text.isEmpty && !Self.hasTrail(model)
+        let alone = s.text.isEmpty && !Self.hasTrail(model)
         if model.mode == .compact, !alone, model.islandCover, let t = model.track, t.isPlaying, !s.pulsing {
             Cover(image: t.artwork, size: 16, radius: 4)
         } else if model.mode == .compact {
@@ -1148,14 +965,7 @@ struct TopRow: View {
         } else {
             Dot(color: s.color, pulsing: s.pulsing).id("\(s.pulsing)-\(model.mode == .peek)")
         }
-        if Self.slim(model) {
-            EmptyView()      // the beacon alone; the text shows once the island opens
-        } else if model.hasNotch, model.mode == .compact {
-            // Zugeklappt am Notch: links, worum es geht (danach das Kurzwort), rechts die Einzelheit (danach Laufzeit oder Zähler).
-            Ticker(full: Self.halves(s).0) {
-                Text(s.short).font(Theme.bar).foregroundStyle(Theme.text).lineLimit(1).background { TextFit(text: s.short) }
-            }
-        } else if !(alone && model.mode == .compact) {
+        if !(alone && model.mode == .compact) {
             let text = model.hasNotch && !(s.short.isEmpty && model.mode == .peek) ? s.short : s.text
             Text(text)
                 .font(Theme.bar).foregroundStyle(Theme.text).lineLimit(1).background { TextFit(text: text) }
@@ -1179,10 +989,10 @@ struct TopRow: View {
 
     /// VoiceOver erfährt den Zustand der KI schon aus dem Statustext oder rechts aus Schrittzahl und Laufzeit: Dann schweigt das Leuchtfeuer.
     private var agentSaid: Bool {
-        if !Self.slim(model), status.text.hasPrefix(speaker.name) || status.text.contains("Sessions arbeiten") { return true }
+        if status.text.hasPrefix(speaker.name) || status.text.contains("Sessions arbeiten") { return true }
         if case .recording = model.recState { return false }
         guard mood == .working, !model.discreet, model.unread == 0, !model.focusRunning, let s = workingForTrail else { return false }
-        return Self.slim(model) ? s.startedAt != nil : s.planTotal > 0 || s.startedAt != nil
+        return s.planTotal > 0 || s.startedAt != nil
     }
 
     private var tabs: some View {
@@ -1230,7 +1040,7 @@ struct TopRow: View {
         return ""
     }
 
-    /// Die arbeitende Session für den rechten Flügel: zuerst eine mit Plan, sonst eine mit Startzeit.
+    /// Die arbeitende Session für die rechte Seite der Pille: zuerst eine mit Plan, sonst eine mit Startzeit.
     private var workingForTrail: ClaudeSession? { Self.workingForTrail(model) }
     static func workingForTrail(_ model: IslandModel) -> ClaudeSession? {
         let w = model.sessions.filter { $0.status == .working }
@@ -1248,35 +1058,10 @@ struct TopRow: View {
         return (s.planTotal > 0 ? 40 : 0) + (s.planTotal > 0 && clock != nil ? 8 : 0) + (clock ?? 0)
     }
 
-    /// Slim closed island at the notch: beacon on the left, only the short trail on the right, no text.
-    static func slim(_ model: IslandModel) -> Bool { model.islandSize == .slim && model.hasNotch && model.mode == .compact }
-    /// Name under which the self-test finds the measured trail of the slim island.
-    static let slimProbe = "slim-trail"
-
-    /// Width per side of the slim island: 60 pt, more only if the trail needs it. Both sides are equal, so the island stays centered.
-    static func slimWing(_ model: IslandModel) -> CGFloat { max(60, slimTrail(model) + slimChrome) }
-    /// Outer padding 22 plus the air next to the notch (6), as laid out in `row`.
-    static let slimChrome: CGFloat = 28
-
-    /// Space the trail needs, in the same order of precedence as `trail`. Clocks count with a fixed number of digits,
-    /// so the island does not change its width at ten minutes; the hour is anticipated because the width is not recomputed every second.
-    static func slimTrail(_ model: IslandModel) -> CGFloat {
-        func clock(_ seconds: TimeInterval) -> CGFloat {
-            let font = NSFont.monospacedDigitSystemFont(ofSize: NSFont.menuBarFont(ofSize: 0).pointSize, weight: .regular)
-            return ceil(((seconds >= 3540 ? "0:00:00" : "00:00") as NSString).size(withAttributes: [.font: font]).width)
-        }
-        if case .recording(let since) = model.recState { return 11 + clock(Date().timeIntervalSince(since)) }
-        if model.unread > 0 { return 24 }
-        if model.discreet { return 16 }
-        if model.focusRunning { return 16 + clock(model.focusRemaining()) }
-        guard let s = workingForTrail(model) else { return 0 }
-        return s.startedAt.map { clock(Date().timeIntervalSince($0)) } ?? 40
-    }
-
     @ViewBuilder private var trail: some View {
         if model.mode == .expanded {
             if !note.isEmpty {
-                // Passt der Projektname nicht in den Flügel, bleibt nur „fertig in …" – die Session steht darunter.
+                // Passt der Projektname nicht hinein, bleibt nur „fertig in …" – die Session steht darunter.
                 ViewThatFits(in: .horizontal) {
                     Text(note).fixedSize()
                     Text(note.range(of: "fertig in ").map { String(note[$0.lowerBound...]) } ?? note).fixedSize()
@@ -1316,8 +1101,7 @@ struct TopRow: View {
         } else if model.mode == .compact, let s = workingForTrail {
             HStack(spacing: 8) {
                 // Hat Claude einen Plan, füllt sich mit jedem erledigten Schritt ein schmaler Balken.
-                // The slim island has no room for it; there the beacon's ring shows the plan.
-                if s.planTotal > 0, !Self.slim(model) || s.startedAt == nil {
+                if s.planTotal > 0 {
                     PlanTrack(done: s.planDone, total: s.planTotal).frame(width: 40)
                         .help("Schritt \(min(s.planDone + 1, s.planTotal)) von \(s.planTotal)")
                         .accessibilityLabel("\(s.agent.name) hat \(s.planDone) von \(s.planTotal) Schritten erledigt")
@@ -1359,85 +1143,6 @@ struct FitLine: View {
                 }
             }
         }
-    }
-}
-
-/// Laufschrift in einem Flügel neben der Aussparung: Ändert sich der Text, läuft er einmal durch
-/// (Anfang kurz stehen lassen, dann bis zum Ende schieben), danach steht wieder der Ruhe-Inhalt (`rest`):
-/// links das Kurzwort, rechts Laufzeit oder Zähler. Zwischen zwei Läufen liegen mindestens 12 Sekunden Ruhe –
-/// sonst liefe sie bei jeder kleinen Änderung los und würde ständig am Blickrand zappeln.
-struct Ticker<Rest: View>: View {
-    let full: String
-    var alignment: Alignment = .leading
-    /// Passt der Text ganz in den Flügel: bleibt er stehen, oder macht er nach ein paar Sekunden Platz (rechts, wenn dort
-    /// sonst Laufzeit oder Zähler stehen)?
-    var stay = true
-    var color: Color = Theme.text
-    @ViewBuilder var rest: Rest
-    @State private var latest = ""          // der aktuelle Text, für die Schleife unten
-    @State private var shown = ""           // der Text, der gerade durchläuft
-    @State private var start: Date?
-    @State private var wing: CGFloat = 0
-    private var still: Bool { Motion.reduced }
-
-    /// Rund 34 pt/s, auf den Takt des Bildschirms gelegt: Text steht nur auf ganzen Pixeln scharf, also rückt er in jedem n-ten Bild
-    /// genau einen Pixel. Bei 34 pt/s auf 50 Hz wären es mal ein, mal zwei Bilder je Pixel, das ruckelt.
-    private static var speed: Double { Motion.evenSpeed(34) }
-    private static var lead: Double { 0.9 }
-    private static var hold: Double { 1.1 }
-    private static var pause: Double { 12 }
-    private static func width(_ s: String) -> CGFloat {
-        ceil((s as NSString).size(withAttributes: [.font: NSFont.menuBarFont(ofSize: 0)]).width)
-    }
-
-    var body: some View {
-        GeometryReader { g in
-            Group {
-                if let start, !shown.isEmpty {
-                    let over = max(0, Self.width(shown) - g.size.width)
-                    TimelineView(.animation(paused: over == 0)) { ctx in
-                        let t = ctx.date.timeIntervalSince(start)
-                        label(shown).fixedSize().offset(x: -min(max(0, (t - Self.lead) * Self.speed), over))
-                    }
-                    .frame(width: g.size.width, alignment: over > 0 ? .leading : alignment).clipped()
-                    .mask(LinearGradient(stops: [.init(color: over > 0 ? .clear : .black, location: 0), .init(color: .black, location: 0.08),
-                                                 .init(color: .black, location: 0.9), .init(color: over > 0 ? .clear : .black, location: 1)],
-                                         startPoint: .leading, endPoint: .trailing))
-                    .transition(.opacity)
-                } else if stay, !full.isEmpty, Self.width(full) <= g.size.width {
-                    label(full).transition(.opacity)         // passt ganz: dann steht einfach der volle Text da
-                } else {
-                    rest.transition(.opacity)
-                }
-            }
-            .frame(width: g.size.width, height: g.size.height, alignment: alignment)
-            .onChange(of: g.size.width, initial: true) { _, w in wing = w }
-        }
-        .onChange(of: full, initial: true) { _, f in latest = f }
-        // Eine Schleife statt eines Laufs je Änderung: Ein laufender Text wird zu Ende gezeigt, auch wenn inzwischen
-        // ein neuer da ist – sonst käme bei schnellen Wechseln nie einer durch.
-        .task {
-            var done = ""
-            while !Task.isCancelled {
-                let text = latest
-                let fits = Self.width(text) <= wing
-                if text == done || text.isEmpty || wing <= 0 || (fits && stay) || (!fits && still) {
-                    if text.isEmpty { done = "" }
-                    try? await Task.sleep(for: .seconds(0.3)); continue
-                }
-                shown = text; done = text
-                withAnimation(.easeInOut(duration: 0.3)) { start = Date() }
-                let over = max(0, Self.width(text) - wing)
-                try? await Task.sleep(for: .seconds(fits ? 4 : Self.lead + over / Self.speed + Self.hold))
-                withAnimation(.easeInOut(duration: 0.3)) { start = nil }
-                try? await Task.sleep(for: .seconds(Self.pause))
-            }
-        }
-        .accessibilityLabel(full)
-    }
-
-    private func label(_ s: String) -> some View {
-        Text(s).font(Theme.bar).foregroundStyle(color).lineLimit(1)
     }
 }
 

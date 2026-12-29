@@ -263,7 +263,7 @@ final class DockEventWindow {
         Self.current = spot
         let seen = DockPill.show(panel, at: model.dockShelfCovers ? nil : spot)
         shadow.sync()
-        // Steht der Termin dauerhaft unten, gehört er nicht mehr in die Laufschrift – auch wenn die Ablage ihn kurz verdeckt.
+        // Steht der Termin dauerhaft unten, gehört er nicht mehr in die Pille oben – auch wenn die Ablage ihn kurz verdeckt.
         // Fährt das Dock automatisch weg, bleibt er oben, sonst wäre er meistens nirgends zu sehen.
         let hint = !DockSpot.autohide && (seen || (model.dockShelfCovers && spot != nil))
         if model.dockPlace == .dock, model.dockEventHint != hint { model.dockEventHint = hint }

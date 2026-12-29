@@ -29,7 +29,6 @@ final class Stage {
         }
         m.shelf = []
         m.glass = real.glass; m.hasNotch = real.hasNotch; m.notchWidth = real.notchWidth; m.notchHeight = real.notchHeight; m.notchRoom = real.notchRoom; m.topInset = real.topInset
-        m.islandSize = real.islandSize
         m.dockEventHint = real.dockEventHint; m.dockMusicHint = real.dockMusicHint; m.islandVisible = real.islandVisible
         target = m.mode
         m.mode = .compact
