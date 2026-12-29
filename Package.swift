@@ -2,12 +2,12 @@
 import PackageDescription
 
 let package = Package(
-    name: "Lotse",
+    name: "Notchbeacon",
     platforms: [.macOS(.v14)],
     targets: [
         .executableTarget(
-            name: "Lotse",
-            path: "Sources/Lotse",
+            name: "Notchbeacon",
+            path: "Sources/Notchbeacon",
             linkerSettings: [.linkedLibrary("sqlite3")]
         )
     ]

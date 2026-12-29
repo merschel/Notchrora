@@ -3,7 +3,7 @@
 build/
 build.log
 
-# Probebilder (werden mit `Lotse --snapshot` neu erzeugt)
+# Probebilder (werden mit `Notchbeacon --snapshot` neu erzeugt)
 preview/
 
 .DS_Store

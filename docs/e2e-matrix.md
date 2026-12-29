@@ -1,10 +1,10 @@
-# Lotse – Testmatrix
+# Notchbeacon – Testmatrix
 
 Stand 20.12.2026. Hier steht jede Ansicht, jeder Knopf, jede Geste und jedes Fenster, das der Code anbietet, und wie es geprüft wird.
 
 **Spalte „Prüfung“**
 - **S**: im Selbsttest `--selftest` (`IslandFlow` in `Drive.swift`). Läuft ohne App und ohne Bildschirm bei jedem Bau.
-- **E**: in der laufenden App über den Testtreiber `LotseDrive` (`scripts/e2e.sh`). Die Nummer ist das Szenario in `scripts/e2e-szenarien.json`.
+- **E**: in der laufenden App über den Testtreiber `BeaconDrive` (`scripts/e2e.sh`). Die Nummer ist das Szenario in `scripts/e2e-szenarien.json`.
 - **G**: nur bis zur Grenze geprüft. Der Knopf ist an seine Funktion angeschlossen (E21 `wired`), ausgelöst wird er nicht, weil er nach außen wirkt (Musik, Claude, Mitschnitt, Apps oder Webseiten öffnen).
 - **P**: Probebild (`--snapshot`) ohne Ablauf.
 - **–**: nicht automatisch prüfbar. Der Grund steht in der Zeile.
@@ -38,7 +38,7 @@ Wenn ein Knopf eine Funktion des Modells aufruft, ruft der Treiber genau diese F
 | Knopf | Funktion | Prüfung |
 |---|---|---|
 | Reiter Überblick / Fokus / Ablage | `selectTab` | S14, E11 |
-| Zahnrad | öffnet die Einstellungen von Lotse, Insel klappt zu | – öffnet ein Fenster |
+| Zahnrad | öffnet die Einstellungen von Notchbeacon, Insel klappt zu | – öffnet ein Fenster |
 | Ordner-Symbol | Menü Schnellzugriff | G (`showFolders`); Menü braucht Klick |
 
 ## Überblick
@@ -115,7 +115,7 @@ Wenn ein Knopf eine Funktion des Modells aufruft, ruft der Treiber genau diese F
 | Musik am rechten Rand: Maus an den Rand → fährt heraus, Maus weg → nach 0,6 s zu | `DockSpot.selfTest` (Rand, öffnen, halten, schließen) – echte Mausbewegung nicht simulierbar |
 | Schmale Fassung (180 Punkt), wenn 300 nicht neben das Dock passen | `DockSpot.selfTest` (schmal rechts/links); P `dock-usage-narrow`, `dock-event-narrow` |
 | Musik-Lippe rechts mittig (9 × 80), öffnet nur auf der Lippe, hält offen über dem Menü, Bildschirm mit Dock sonst Hauptbildschirm, Fortschritt; Menü 180 hoch, ohne Musik 140 | `LipSpot.selfTest`; P `dock-music-lippe-zu`, `-leer`, `-auf`, `-auf-leer` |
-| Lautstärke des Raums in der Lippe: Ziel (Sonos, Gruppe, Spotify-Gerät, Mac), Griff folgt sofort, Zwischenwerte zusammengefasst, Quelle bestätigt oder nimmt zurück, Griff an beiden Enden bündig | `RoomVolume.selfTest`, `KnobTrack.selfTest`; P `dock-music-lippe-auf` mit `LOTSE_VOLUME=0`, `100`, `x`; Treiber `tap volume-plus`/`volume-minus` (stellt die echte Lautstärke, in keinem Szenario). Von Hand: ziehen, Maus dabei aus dem Menü, Gruppe |
+| Lautstärke des Raums in der Lippe: Ziel (Sonos, Gruppe, Spotify-Gerät, Mac), Griff folgt sofort, Zwischenwerte zusammengefasst, Quelle bestätigt oder nimmt zurück, Griff an beiden Enden bündig | `RoomVolume.selfTest`, `KnobTrack.selfTest`; P `dock-music-lippe-auf` mit `BEACON_VOLUME=0`, `100`, `x`; Treiber `tap volume-plus`/`volume-minus` (stellt die echte Lautstärke, in keinem Szenario). Von Hand: ziehen, Maus dabei aus dem Menü, Gruppe |
 | Ablage am Dock: Datei ablegen, ✕, ✦ | – braucht echtes Ziehen; Lage: `DockShelfLayout.selfTest` |
 
 ## Andere Fenster

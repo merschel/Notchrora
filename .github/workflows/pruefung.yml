@@ -23,7 +23,7 @@ jobs:
         with:
           persist-credentials: false
       - run: ./build.sh --no-install
-      - run: .build/release/Lotse --selftest
+      - run: .build/release/Notchbeacon --selftest
 
   skripte:
     name: Shell-Skripte

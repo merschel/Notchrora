@@ -7,8 +7,8 @@ Schön, dass du helfen willst. Fehlerberichte und Pull Requests sind auf Deutsch
 Du brauchst macOS 26 und Apples Command Line Tools.
 
 ```bash
-./build.sh --no-install            # baut nach build/Lotse.app
-.build/release/Lotse --selftest    # Regeln, Abläufe, Hooks, Abstände
+./build.sh --no-install            # baut nach build/Notchbeacon.app
+.build/release/Notchbeacon --selftest    # Regeln, Abläufe, Hooks, Abstände
 shellcheck ./*.sh scripts/*.sh     # Skripte (brew install shellcheck)
 ```
 
@@ -26,4 +26,4 @@ Lies den Abschnitt „Weiterbauen“ in der [CLAUDE.md](CLAUDE.md). Die Fallstri
 
 ## Pull Requests
 
-Ein Thema je Pull Request, mit einem Satz zum Warum. Ändert sich etwas Sichtbares, häng ein Probebild an (`Lotse --snapshot <png> <modus> --notch`). Bei größeren Umbauten bitte zuerst ein Issue öffnen.
+Ein Thema je Pull Request, mit einem Satz zum Warum. Ändert sich etwas Sichtbares, häng ein Probebild an (`Notchbeacon --snapshot <png> <modus> --notch`). Bei größeren Umbauten bitte zuerst ein Issue öffnen.
