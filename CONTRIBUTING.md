@@ -1,29 +1,31 @@
-# Mitmachen
+# Contributing
 
-Schön, dass du helfen willst. Fehlerberichte und Pull Requests sind auf Deutsch oder Englisch willkommen.
+Great that you want to help. Please write bug reports and pull requests in English.
 
-## Bauen und testen
+## Build and test
 
-Du brauchst macOS 26 und Apples Command Line Tools.
+You need macOS 26 and Apple's Command Line Tools.
 
 ```bash
-./build.sh --no-install            # baut nach build/Notchbeacon.app
-.build/release/Notchbeacon --selftest    # Regeln, Abläufe, Hooks, Abstände
-shellcheck ./*.sh scripts/*.sh     # Skripte (brew install shellcheck)
+./build.sh --no-install            # builds into build/Notchbeacon.app
+.build/release/Notchbeacon --selftest    # rules, flows, hooks, spacing
+shellcheck ./*.sh scripts/*.sh     # scripts (brew install shellcheck)
+scripts/check-translations.py      # missing or wrong translations
 ```
 
-`./build.sh` ohne Zusatz ersetzt die installierte App und startet sie neu. Abläufe in der laufenden App prüft `scripts/e2e.sh`, was dabei abgedeckt ist, steht in [docs/e2e-matrix.md](docs/e2e-matrix.md).
+`./build.sh` without the option replaces the installed app and restarts it. `scripts/e2e.sh` checks flows in the running app; what it covers is listed in [docs/e2e-matrix.md](docs/e2e-matrix.md) (in German).
 
-## Bevor du etwas änderst
+## Before you change something
 
-Lies den Abschnitt „Weiterbauen“ in der [CLAUDE.md](CLAUDE.md). Die Fallstricke dort sind alle echt vorgekommen.
+Read the section “Weiterbauen” in [CLAUDE.md](CLAUDE.md). It is in German; Claude or a translator will get you through it. Every pitfall listed there has really happened.
 
-- Zu einem Fehler gehört ein Fall im Selbsttest, der ohne die Korrektur scheitert.
-- Texte in der Oberfläche sind deutsch und duzen.
-- Ins Protokoll kommen keine Termin-, Projekt-, Datei- oder Kontonamen.
-- Neue Verbindungen nach außen gehören in die Tabelle „Privacy“ der README.md und in „Datenschutz“ der README.de.md. Beide Fassungen sagen dasselbe.
-- Bilder und Testdaten zeigen nie echte Termine, Namen oder Mitteilungen.
+- A bug fix comes with a case in the self-test that fails without the fix.
+- New code comments are in English.
+- Texts in the interface are written in English, as `L("Later")`, and need a German translation; other languages are welcome. [docs/translating.md](docs/translating.md) explains how.
+- No names of events, projects, files or accounts go into the log.
+- New connections to the outside belong in the “Privacy” table of README.md and in “Datenschutz” in README.de.md. Both versions say the same.
+- Images and test data never show real events, names or notifications.
 
-## Pull Requests
+## Pull requests
 
-`main` ist geschützt, jede Änderung kommt über einen Pull Request. Ein Thema je Pull Request, mit einem Satz zum Warum. Ändert sich etwas Sichtbares, häng ein Probebild an (`Notchbeacon --snapshot <png> <modus> --notch`). Bei größeren Umbauten bitte zuerst ein Issue öffnen.
+`main` is protected, so every change goes through a pull request. One topic per pull request, with a sentence on why. If something visible changes, attach a preview image (`Notchbeacon --snapshot <png> <mode> --notch`). For larger changes, please open an issue first.

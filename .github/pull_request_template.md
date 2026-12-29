@@ -1,8 +1,8 @@
-## Was und warum
+## What and why
 
-## Geprüft
+## Checked
 
-- [ ] `./build.sh --no-install` und `.build/release/Notchbeacon --selftest`
-- [ ] Zu einem Fehler gibt es einen Fall im Selbsttest
-- [ ] Probebild angehängt, falls sich etwas Sichtbares ändert
-- [ ] Keine echten Termine, Namen oder Mitteilungen in Bildern, Tests und Protokoll
+- [ ] `./build.sh --no-install` and `.build/release/Notchbeacon --selftest`
+- [ ] A bug fix comes with a case in the self-test
+- [ ] Preview image attached if something visible changes
+- [ ] No real events, names or notifications in images, tests or the log
