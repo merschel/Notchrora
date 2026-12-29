@@ -1330,9 +1330,7 @@ extension NotchLight {
         func check(_ ok: Bool, _ what: String) { if !ok { out.append("Licht am Notch: \(what)") } }
 
         // Setting: the old switch counts until something new is chosen.
-        let suite = "local.notchbeacon.selftest.island", d = UserDefaults(suiteName: suite)!
-        d.removePersistentDomain(forName: suite)
-        defer { d.removePersistentDomain(forName: suite) }
+        let d = TestDefaults()
         check(IslandModel.storedWorkLight(d), "Nordlicht ist ab Werk aus")
         d.set("breath", forKey: "wave"); check(IslandModel.storedWorkLight(d), "eine alte Welle schaltet das Nordlicht aus")
         d.set("off", forKey: "wave"); check(!IslandModel.storedWorkLight(d), "die alte Einstellung „Aus“ geht verloren")

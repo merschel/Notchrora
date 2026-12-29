@@ -69,8 +69,7 @@ enum Corner {
     static func selfTest() -> [String] {
         var out: [String] = []
         func check(_ ok: Bool, _ what: String) { if !ok { out.append("Ecken: \(what)") } }
-        let suite = "local.notchbeacon.selftest.corners", d = UserDefaults(suiteName: suite)!
-        d.removePersistentDomain(forName: suite); defer { d.removePersistentDomain(forName: suite) }
+        let d = TestDefaults()
         check(DockPlace.stored(d) == .corners, "Vorgabe sind nicht die Ecken")
         d.set("dock", forKey: "dockPlace"); check(DockPlace.stored(d) == .dock, "Einstellung gilt nicht")
 

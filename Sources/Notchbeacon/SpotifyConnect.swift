@@ -478,9 +478,9 @@ enum TokenFile {
         let (oldDir, oldKey, oldDefaults) = (dir, migratedKey, defaults)
         let suite = "notchbeacon-selftest-\(UUID().uuidString)"
         dir = FileManager.default.temporaryDirectory.appendingPathComponent(suite, isDirectory: true)
-        defaults = UserDefaults(suiteName: suite)!
+        defaults = TestDefaults()
         quiet = true
-        defer { quiet = false; try? FileManager.default.removeItem(at: dir); defaults.removePersistentDomain(forName: suite)
+        defer { quiet = false; try? FileManager.default.removeItem(at: dir)
                 dir = oldDir; migratedKey = oldKey; defaults = oldDefaults }
         let reads = Keychain.reads
         if !write("probe", "eins") || read("probe") != "eins" { bad.append("Token-Datei: schreiben/lesen") }
