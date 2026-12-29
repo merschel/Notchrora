@@ -10,7 +10,7 @@ Lotse sitzt oben in der Mitte des Bildschirms, am Notch des MacBooks oder als Pi
 
 ## Was Lotse kann
 
-- **Claude Code im Blick:** laufende Sessions mit Status, Fortschritt und Dauer, dazu die Nutzung der letzten fünf Stunden und der Woche. Wer in der Menüleiste nichts verdeckt haben will, stellt auf „Nur Licht am Notch“ um: Dann leuchtet ein Nordlicht um den Notch, dessen Farbe zeigt, was Claude gerade tut, und das mit jedem fertigen Planschritt ein Stück weiter um den Notch wandert. Braucht Claude dich, wächst der Notch zur Seite und nennt den Grund.
+- **Claude Code im Blick:** laufende Sessions mit Status, Fortschritt und Dauer, dazu die Nutzung der letzten fünf Stunden und der Woche. Wer in der Menüleiste nichts verdeckt haben will, stellt auf „Nur Licht am Notch“ um: Dann leuchtet ein Nordlicht um den Notch, dessen Farbe zeigt, was Claude gerade tut, und das mit jedem fertigen Planschritt ein Stück weiter nach rechts wandert. Braucht Claude dich, wächst der Notch zur Seite und nennt den Grund.
 - **Fragen aus der Insel beantworten:** Stellt Claude Code eine Frage mit einer Antwort, klickst du sie direkt an, auch wenn Claude gerade vorn ist. Im Chat erscheint sie erst mit „In Claude beantworten“ oder nach 45 Sekunden. „Später“ hält sie bis zu zehn Minuten in der kleinen Insel offen.
 - **Freigaben aus der Insel:** erlauben oder ablehnen, ohne das Fenster zu wechseln. Bei riskanten Befehlen nennt Lotse den Grund und sperrt das Tastenkürzel zum Erlauben.
 - **Andere Coding-KIs:** Codex, GitHub Copilot in VS Code, Grok Build (früher Cursor) und Antigravity erscheinen auf Wunsch genauso. Was dabei geht, steht [weiter unten](#andere-coding-kis).

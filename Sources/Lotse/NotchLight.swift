@@ -117,42 +117,42 @@ enum LightColor: String, CaseIterable {
     }
 }
 
-/// Claude's plan as light that wanders around the notch: the edge is divided into one piece per step, beginning at the top left. What is
-/// finished shines strongly, the rest faintly. Pure arithmetic, shared by the painted picture and the layers.
+/// Claude's plan as light that wanders along the lower edge of the notch, from left to right. Its front is where Claude is working: brightest
+/// there, calm where the plan is finished, faint where it is still open. Pure arithmetic, shared by the painted picture and the layers.
 struct PlanSteps: Equatable {
     var done: Int
     var total: Int
     /// Since when the running step is being worked on.
     var since: Date
 
-    /// More steps than this share a piece, otherwise the pieces would be hardly longer than the gaps.
-    static let most = 24
+    /// So many steps are shown as single pieces. More cannot be counted at a glance; they are one line without gaps.
+    static let single = 8
     /// Between two pieces.
     static let gap: CGFloat = 3
-    /// After `pace` seconds the running piece has 63 % of its way behind it, after two minutes two thirds.
+    /// After `pace` seconds the running step has 63 % of its way behind it, after two minutes two thirds.
     static let pace = 110.0
 
-    enum Part: Equatable { case done, running, open }
-    var count: Int { min(max(total, 1), Self.most) }
-    private var perPiece: Double { Double(max(total, 1)) / Double(count) }
-    /// Pieces already finished.
-    var filled: Int { done >= total ? count : Int(Double(max(done, 0)) / perPiece + 1e-9) }
-    func part(_ i: Int) -> Part { i < filled ? .done : i == filled ? .running : .open }
+    var count: Int { max(total, 1) }
+    var filled: Int { min(max(done, 0), count) }
+    var over: Bool { filled == count }
+    static func gap(of n: Int) -> CGFloat { n <= single ? gap : 0 }
 
-    /// How much of the running piece is lit after `t` seconds in this step (0…1). Never quite full: that means finished.
-    func fill(after t: Double) -> Double {
-        let inside = Double(max(done, 0)) / perPiece - Double(filled)
-        return 0.1 + 0.75 * min(1, max(0, inside + (1 - exp(-max(0, t) / Self.pace)) / perPiece))
-    }
+    /// How much of the running step is lit after `t` seconds (0…1). Never quite full: that means finished.
+    static func fill(after t: Double) -> Double { 0.1 + 0.75 * (1 - exp(-max(0, t) / pace)) }
+    /// How much of the whole line is lit after `t` seconds in this step (0…1).
+    func share(after t: Double) -> Double { over ? 1 : (Double(filled) + Self.fill(after: t)) / Double(count) }
 
-    /// Where piece `i` of `n` lies on the edge.
+    /// Where piece `i` of `n` lies on the edge. Only the straight lower edge carries steps: in the corners they looked chopped, beside the menu bar they got lost.
     static func piece(_ i: Int, of n: Int, _ edge: NotchEdge) -> ClosedRange<CGFloat> {
-        let w = (edge.length - edge.spare) / CGFloat(n)
-        return CGFloat(i) * w + (i == 0 ? 0 : gap / 2)...(i == n - 1 && edge.spare == 0 ? edge.length : CGFloat(i + 1) * w - gap / 2)
+        let w = edge.flat / CGFloat(n), a = edge.side + edge.arc + CGFloat(i) * w, half = gap(of: n) / 2
+        return a + half...a + w - half
     }
-    /// So many of the pieces are finished.
-    struct Share: Hashable { var done: Int; var of: Int }
-    var share: Share { Share(done: filled, of: count) }
+    /// Where the front of the light is (x in the picture). Once all is finished it has left the notch on the right.
+    func front(after t: Double, _ edge: NotchEdge) -> CGFloat {
+        if over { return edge.left + edge.width + PlanMask.beyond }
+        let r = Self.piece(filled, of: count, edge)
+        return edge.at(r.lowerBound + (r.upperBound - r.lowerBound) * Self.fill(after: t)).p.x
+    }
 
     @MainActor static func of(_ m: IslandModel) -> PlanSteps? {
         guard !m.discreet, m.wave != .off else { return nil }
@@ -373,8 +373,8 @@ struct NotchLight: View {
         let edge = NotchEdge(left: Self.beside, width: width, strip: model.topInset + IslandView.chin, radius: wide ? 11 : 10, spare: recording ? 14 : 0,
                              strength: state == .waiting ? 1 : model.auroraStrength, paint: model.lightPaint)
         ZStack(alignment: .topLeading) {
-            if let look = state.look { Glow(look: look, share: plan?.share, edge: edge).transition(.opacity.animation(Motion.fade)) }
-            if let plan, let look = state.look { RunningPiece(plan: plan, look: look, edge: edge).transition(.opacity.animation(Motion.fade)) }
+            if let look = state.look { Glow(look: look, plan: plan, edge: edge).transition(.opacity.animation(Motion.fade)) }
+            if let plan, let look = state.look { PlanLine(plan: plan, look: look, edge: edge).transition(.opacity.animation(Motion.fade)) }
             // A running recording must never go unnoticed, whatever else is shown.
             if recording { RecordTab(edge: edge) }
         }
@@ -414,32 +414,27 @@ struct NotchLight: View {
         /// Nil: the wash with the bright line at the edge.
         var fold: Int?
         var look: Look
-        var share: PlanSteps.Share?
+        /// With a plan the light is a little longer and stronger, `PlanMask` takes away from it; the line at the edge is drawn by `PlanLine`.
+        var steps = false
         var edge: NotchEdge
 
         static let folds = 6, period = 7.0
+        /// With a plan: so much longer and stronger is the light at its front than the usual one.
+        static let more: CGFloat = 1.15, power = 1.7
         /// Strength of picture `k`, `x` being the sine of its phase.
         static func strength(_ x: Double) -> Double { 0.58 + 0.42 * x }
         static func phase(_ k: Int) -> Double { -Double(k) / Double(folds) }
 
         static func noise(_ a: Int, _ b: Int) -> Double { let x = sin(Double(a) * 12.9898 + Double(b) * 78.233) * 43758.5453; return x - x.rounded(.down) }
 
-        /// 1 where the plan is finished, 0 where it is still open, soft in between. Without a plan the light is the same everywhere (nil).
-        private func finished(_ s: CGFloat) -> Double? {
-            guard let share else { return nil }
-            if share.done >= share.of { return 1 }
-            let front = PlanSteps.piece(max(0, share.done - 1), of: share.of, edge).upperBound
-            return share.done == 0 ? 0 : Double(min(1, max(0, (front - s) / 7 + 0.5)))
-        }
         /// How far the light reaches at `s`.
         private func reach(_ s: CGFloat) -> CGFloat {
-            (look.side + (look.full - look.side) * edge.bottom(s)) * (finished(s).map { 0.8 + 0.35 * $0 } ?? 1) * edge.stretch
+            (look.side + (look.full - look.side) * edge.bottom(s)) * (steps ? Self.more : 1) * edge.stretch
         }
         private func weight(_ s: CGFloat) -> Double {
-            if let f = finished(s) { return 0.45 + 0.65 * f }
-            // Without steps the sides fade out upwards, so that the light belongs to the rounding and does not end at the edge of the screen.
+            // The sides fade out upwards, so that the light belongs to the rounding and does not end at the edge of the screen.
             let up = max(0, edge.side - min(s, edge.length - s))
-            return Double(max(0, 1 - up / (look == .waiting ? 40 : 17)))
+            return Double(max(0, 1 - up / (look == .waiting ? 40 : 17))) * (steps ? Self.power : 1)
         }
 
         var body: some View {
@@ -469,20 +464,13 @@ struct NotchLight: View {
                     // A soft shadow of the same shape: on a white window or menu bar pale colours would not be seen at all.
                     var dark = g; dark.addFilter(.blur(radius: 2.5))
                     var wash = g; wash.addFilter(.blur(radius: 2))
-                    for i in 0..<n { let s = (CGFloat(i) + 0.5) * step; veil(dark, s - step / 2 - 0.3, s + step / 2 + 0.3, reach(s), .black, 0.28 * weight(s)) }
+                    for i in 0..<n { let s = (CGFloat(i) + 0.5) * step; veil(dark, s - step / 2 - 0.3, s + step / 2 + 0.3, reach(s), .black, 0.28 * weight(s) / (steps ? Self.power : 1)) }
                     for i in 0..<n {
                         let s = (CGFloat(i) + 0.5) * step
                         veil(wash, s - step / 2 - 0.3, s + step / 2 + 0.3, reach(s) * 0.85, Self.tone(tones, Double(s / edge.length)), 0.5 * weight(s) * edge.strength)
                     }
-                    if let share {
-                        // The line at the edge in one piece per step: so many are done, so many are still to come.
-                        for i in 0..<share.of {
-                            let r = PlanSteps.piece(i, of: share.of, edge), done = i < share.done, line = Path(edge.path(r, out: done ? 1.1 : 0.7))
-                            let color = Self.tone(tones, Double((r.lowerBound + r.upperBound) / 2 / edge.length))
-                            dark.stroke(line, with: .color(.black.opacity(0.45)), lineWidth: done ? 4 : 3)
-                            if done { wash.stroke(line, with: .color(color), lineWidth: 5) }
-                            g.stroke(line, with: .color(done ? Self.tone([color, .white], 0.6) : color.opacity(0.7)), lineWidth: done ? 2.8 : 1.6)
-                        }
+                    if steps {
+                        dark.stroke(Path(edge.path(0...edge.length - edge.spare, out: 1)), with: .color(.black.opacity(0.5)), lineWidth: 3.5)
                         return
                     }
                     // One line, equally strong up to the top on both sides. The pieces overlap a little and are opaque, so no joint shows.
@@ -508,7 +496,7 @@ struct NotchLight: View {
 
     struct Glow: View {
         var look: Look
-        var share: PlanSteps.Share?
+        var plan: PlanSteps?
         var edge: NotchEdge
         @ObservedObject private var sight = RingSight.shared
         @State private var over = false
@@ -518,9 +506,9 @@ struct NotchLight: View {
 
         var body: some View {
             if LightRing.live && !Theme.calm {
-                GlowLayers(look: look, share: share, edge: edge, running: sight.visible)
+                GlowLayers(look: look, plan: plan, edge: edge, running: sight.visible)
             } else {
-                Self.picture(look, share: share, edge: edge, t: 0).opacity(over ? 0 : 1).id(look).transition(.opacity.animation(Motion.fade))
+                Self.picture(look, plan: plan, edge: edge, t: 0).opacity(over ? 0 : 1).id(look).transition(.opacity.animation(Motion.fade))
                     .onAppear {
                         guard look == .done, LightRing.live else { return }
                         DispatchQueue.main.asyncAfter(deadline: .now() + NotchState.flash) { over = true }
@@ -528,49 +516,75 @@ struct NotchLight: View {
             }
         }
 
-        static func picture(_ look: Look, share: PlanSteps.Share?, edge: NotchEdge, t: Double) -> some View {
-            ZStack(alignment: .topLeading) {
-                Veils(fold: nil, look: look, share: share, edge: edge)
+        static func picture(_ look: Look, plan: PlanSteps?, edge: NotchEdge, t: Double) -> some View {
+            let light = ZStack(alignment: .topLeading) {
+                Veils(fold: nil, look: look, steps: plan != nil, edge: edge)
                 ForEach(0..<Veils.folds, id: \.self) { k in
-                    Veils(fold: k, look: look, share: share, edge: edge).opacity(Veils.strength(sin((t / Veils.period + Veils.phase(k)) * 2 * .pi)))
+                    Veils(fold: k, look: look, steps: plan != nil, edge: edge).opacity(Veils.strength(sin((t / Veils.period + Veils.phase(k)) * 2 * .pi)))
                 }
             }
+            return Group { if let plan { light.mask(alignment: .topLeading) { PlanMask.picture(front: plan.front(after: PlanLine.elapsed(plan), edge), edge) } } else { light } }
         }
     }
 
-    // MARK: Running step
+    // MARK: Plan
 
-    /// The piece of the step Claude is working on: it fills slowly along the edge.
-    struct RunningPiece: View {
+    /// The line at the edge while there is a plan: calm at the sides and around the corners, below one piece per step (or one line for many).
+    /// Finished is thick and coloured, open is thin and faint, and a bright tip marks the place where Claude is working.
+    struct PlanLine: View {
         var plan: PlanSteps
         var look: Look
         var edge: NotchEdge
         @ObservedObject private var sight = RingSight.shared
         var body: some View {
             if LightRing.live && !Theme.calm {
-                RunningLayers(plan: plan, look: look, edge: edge, running: sight.visible)
+                PlanLineLayers(plan: plan, look: look, edge: edge, running: sight.visible)
             } else {
-                Self.picture(plan, look: look, edge: edge, fill: plan.fill(after: Self.elapsed ?? Date().timeIntervalSince(plan.since)))
+                Self.picture(plan, look: look, edge: edge, t: Self.elapsed(plan))
             }
         }
 
-        /// For previews: `LOTSE_STEP_T=60` shows the running piece after a minute.
-        private static let elapsed = ProcessInfo.processInfo.environment["LOTSE_STEP_T"].flatMap(Double.init)
-        static let width: CGFloat = 2.8, out: CGFloat = 1.1
+        /// For previews: `LOTSE_STEP_T=60` shows the running step after a minute.
+        private static let fixed = ProcessInfo.processInfo.environment["LOTSE_STEP_T"].flatMap(Double.init)
+        static func elapsed(_ d: PlanSteps) -> Double { fixed ?? Date().timeIntervalSince(d.since) }
 
-        /// The full colour of what Claude is doing, as in the light. Finished pieces are paler, open ones thinner.
-        static func ink(_ d: PlanSteps, look: Look, edge: NotchEdge) -> Color {
-            let r = PlanSteps.piece(min(d.filled, d.count - 1), of: d.count, edge)
-            return Veils.tone([Veils.tone(look.tones, Double((r.lowerBound + r.upperBound) / 2 / edge.length)), .white], 0.12)
+        static let thick: CGFloat = 2.6, thin: CGFloat = 1.5, out: CGFloat = 1.1
+        static let calm = 0.8, open = 0.45
+        /// The tip becomes brighter over this length.
+        static let tip: CGFloat = 26
+
+        static func inks(_ look: Look) -> [Color] { look.tones.map { Veils.tone([$0, .white], 0.1) } }
+        static func bright(_ look: Look) -> Color { Veils.tone([look.tones[0], .white], 0.85) }
+
+        /// Both sides with their corners.
+        static func sides(_ edge: NotchEdge) -> CGPath {
+            let p = CGMutablePath(), a = edge.side + edge.arc
+            p.addPath(edge.path(0...a, out: 0.7)); p.addPath(edge.path(a + edge.flat...edge.length - edge.spare, out: 0.7))
+            return p
         }
+        /// All steps, equally long: the lit share of the path is the lit share of the plan.
+        static func steps(_ n: Int, _ edge: NotchEdge) -> CGPath {
+            let p = CGMutablePath(), d = PlanSteps.gap(of: n) > 0 ? n : 1
+            for i in 0..<d {
+                let r = PlanSteps.piece(i, of: d, edge), whole = d == n ? r : edge.side + edge.arc...edge.side + edge.arc + edge.flat
+                p.move(to: CGPoint(x: edge.at(whole.lowerBound).p.x, y: edge.strip + out)); p.addLine(to: CGPoint(x: edge.at(whole.upperBound).p.x, y: edge.strip + out))
+            }
+            return p
+        }
+        static func tipFrame(_ front: CGFloat, _ edge: NotchEdge) -> CGRect { CGRect(x: front - tip, y: edge.strip + out - thick / 2, width: tip, height: thick) }
 
-        static func picture(_ d: PlanSteps, look: Look, edge: NotchEdge, fill: Double) -> some View {
+        static func picture(_ d: PlanSteps, look: Look, edge: NotchEdge, t: Double) -> some View {
             Canvas { g, _ in
-                guard d.filled < d.count else { return }
-                let r = PlanSteps.piece(d.filled, of: d.count, edge)
-                g.stroke(Path(edge.path(r.lowerBound...(r.lowerBound + (r.upperBound - r.lowerBound) * fill), out: out)), with: .color(ink(d, look: look, edge: edge)), lineWidth: width)
+                let ink = GraphicsContext.Shading.linearGradient(Gradient(colors: inks(look)), startPoint: CGPoint(x: edge.left, y: 0), endPoint: CGPoint(x: edge.left + edge.width, y: 0))
+                let all = Path(steps(d.count, edge))
+                var faint = g; faint.opacity = open; faint.stroke(all, with: ink, lineWidth: thin)
+                var still = g; still.opacity = calm; still.stroke(Path(sides(edge)), with: ink, lineWidth: 1.8)
+                g.stroke(all.trimmedPath(from: 0, to: d.share(after: t)), with: ink, lineWidth: thick)
+                var top = g; top.clip(to: all.strokedPath(StrokeStyle(lineWidth: thick)))
+                let r = tipFrame(d.front(after: t, edge), edge)
+                top.fill(Path(r), with: .linearGradient(Gradient(colors: [bright(look).opacity(0), bright(look)]), startPoint: r.origin, endPoint: CGPoint(x: r.maxX, y: r.minY)))
             }
-            .frame(width: edge.left + edge.width + NotchLight.beside, height: edge.strip + NotchLight.below)
+            .frame(width: edge.room.width, height: edge.room.height)
         }
     }
 
@@ -597,6 +611,60 @@ struct NotchLight: View {
                     .font(.caption).foregroundStyle(.secondary)
             }
         }
+    }
+}
+
+// MARK: - Plan in the light
+
+/// What a plan takes away from the light: a still picture, faint everywhere, and one that moves with the front. That one is calm behind the
+/// front, full at it, and runs out softly ahead. Less light is also shorter light. Only the moving picture changes from step to step.
+struct PlanMask: View {
+    /// The one that moves with the front, or the still one.
+    var moving: Bool
+    var edge: NotchEdge
+
+    /// The light rises to the front over `rise` and runs out ahead of it over `fall`; `beyond` the notch nothing of the front is left to see.
+    static let rise: CGFloat = 34, fall: CGFloat = 38, beyond: CGFloat = NotchLight.beside + rise
+    static let open = 0.25, sides = 0.33, done = 0.3
+
+    /// In the moving picture the front lies here; it reaches back over the whole notch from anywhere.
+    static func origin(_ edge: NotchEdge) -> CGFloat { (edge.room.width + beyond).rounded(.up) }
+    static func size(_ edge: NotchEdge) -> CGSize { CGSize(width: origin(edge) + fall, height: edge.room.height) }
+
+    private static func soft(_ x: CGFloat) -> CGFloat { let x = min(1, max(0, x)); return x * x * (3 - 2 * x) }
+    /// Strength and length of the light (0…1), `x` ahead of the front.
+    static func ahead(_ x: CGFloat) -> (k: Double, long: CGFloat) {
+        if x > 0 { let a = soft(1 - x / fall); return (Double(a), 0.62 + 0.88 * a) }
+        let a = soft(1 + x / rise)
+        return (done + (1 - done) * Double(a), 0.85 + 0.65 * a)
+    }
+
+    var body: some View {
+        Canvas { g, size in
+            let whole = NotchLight.Look.working(nil).full * NotchLight.Veils.more * edge.stretch, right = edge.left + edge.width
+            for i in 0..<Int(size.width.rounded(.up)) {
+                let x = CGFloat(i) + 0.5
+                let (k, long): (Double, CGFloat) = if moving { Self.ahead(x - Self.origin(edge)) } else {
+                    // The sides and corners are a little stronger than the open steps between them.
+                    { let a = Self.soft((min(x - edge.left, right - x) - edge.radius) / 24); return (Self.sides + (Self.open - Self.sides) * Double(a), 0.85 - 0.23 * a) }()
+                }
+                guard k > 0 else { continue }
+                // Full down to the edge, then gone at `long` times the length of the light.
+                let end = whole * long, from = max(0, end - whole * 0.6), h = size.height - edge.strip
+                g.fill(Path(CGRect(x: CGFloat(i), y: 0, width: 1, height: edge.strip)), with: .color(.black.opacity(k * Double(min(1, end / (whole * 0.6))))))
+                g.fill(Path(CGRect(x: CGFloat(i), y: edge.strip, width: 1, height: h)), with: .linearGradient(
+                    Gradient(colors: [.black.opacity(k), .black.opacity(0)]), startPoint: CGPoint(x: 0, y: edge.strip + from), endPoint: CGPoint(x: 0, y: edge.strip + end)))
+            }
+        }
+        .frame(width: moving ? Self.size(edge).width : edge.room.width, height: edge.room.height)
+    }
+
+    static func picture(front: CGFloat, _ edge: NotchEdge) -> some View {
+        ZStack(alignment: .topLeading) {
+            PlanMask(moving: false, edge: edge)
+            PlanMask(moving: true, edge: edge).offset(x: front - origin(edge))
+        }
+        .frame(width: edge.room.width, height: edge.room.height, alignment: .topLeading).clipped()
     }
 }
 
@@ -760,20 +828,20 @@ final class FlareWindow {
 /// Their contents are the painted views above, so both look the same.
 private struct GlowLayers: NSViewRepresentable {
     var look: NotchLight.Look
-    var share: PlanSteps.Share?
+    var plan: PlanSteps?
     var edge: NotchEdge
     var running: Bool
     func makeNSView(context: Context) -> GlowLayerView { GlowLayerView() }
-    func updateNSView(_ v: GlowLayerView, context: Context) { v.set(look, share: share, edge: edge, running: running) }
+    func updateNSView(_ v: GlowLayerView, context: Context) { v.set(look, plan: plan, edge: edge, running: running) }
 }
 
-private struct RunningLayers: NSViewRepresentable {
+private struct PlanLineLayers: NSViewRepresentable {
     var plan: PlanSteps
     var look: NotchLight.Look
     var edge: NotchEdge
     var running: Bool
-    func makeNSView(context: Context) -> RunningLayerView { RunningLayerView() }
-    func updateNSView(_ v: RunningLayerView, context: Context) { v.set(plan, look: look, edge: edge, running: running) }
+    func makeNSView(context: Context) -> PlanLineView { PlanLineView() }
+    func updateNSView(_ v: PlanLineView, context: Context) { v.set(plan, look: look, edge: edge, running: running) }
 }
 
 class NotchLayerView: NSView {
@@ -818,38 +886,84 @@ class NotchLayerView: NSView {
         a.beginTime = now - now.truncatingRemainder(dividingBy: period)
         return a
     }
+
+    /// Growing takes minutes; one animation carries it, Lotse does not wake up for it. A new step wanders there from where the light is now.
+    static let span = 900.0, wander = 0.9
+    /// `value` for the seconds spent in the step; `before` is where it was if the layer has not been on the screen yet.
+    static func grow(_ l: CALayer, _ path: String, _ d: PlanSteps, before: Double?, _ value: (Double) -> Double) {
+        let now = CACurrentMediaTime(), spent = max(0, Date().timeIntervalSince(d.since)), at = value(min(spent, span))
+        let old = before.map { (l.presentation()?.value(forKeyPath: path) as? NSNumber)?.doubleValue ?? $0 }
+        l.removeAnimation(forKey: "grow"); l.removeAnimation(forKey: "wander")
+        l.setValue(at, forKeyPath: path)
+        if !d.over {
+            // Close together at first, where it grows fastest.
+            let g = CAKeyframeAnimation(keyPath: path), times = (0...60).map { pow(Double($0) / 60, 2) }
+            g.values = times.map { value($0 * span) }; g.keyTimes = times.map { NSNumber(value: $0) }
+            g.duration = span; g.fillMode = .both; g.isRemovedOnCompletion = false; g.beginTime = now - spent
+            l.add(g, forKey: "grow")
+        }
+        guard let old, abs(old - at) > 0.0001 else { return }
+        let w = CABasicAnimation(keyPath: path)
+        w.fromValue = old - at; w.toValue = 0.0; w.isAdditive = true; w.duration = wander; w.beginTime = now; w.fillMode = .backwards
+        w.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+        l.add(w, forKey: "wander")
+    }
 }
 
 final class GlowLayerView: NotchLayerView {
     override var wanted: CGSize? { edge?.room }
-    private struct Form: Hashable { var look: NotchLight.Look; var share: PlanSteps.Share? }
-    private var form: Form?, edge: NotchEdge?, running = true
+    private struct Form: Hashable { var look: NotchLight.Look; var steps: Bool }
+    private var form: Form?, plan: PlanSteps?, edge: NotchEdge?, running = true
     private var built: Form?, base: (NotchEdge, CGSize, CGFloat)?
     private var changed = 0.0, pending = false
-    /// A picture is drawn once and kept for as long as the step lasts: Claude goes back and forth between the same few activities all the time.
+    /// A picture is drawn once and kept, steps change nothing about it: Claude goes back and forth between the same few activities all the time.
     private var drawn: [Form: [CGImage?]] = [:]
+    private var masks: (still: CGImage?, moving: CGImage?)?
+    /// The plan the masks stand at.
+    private var stands: PlanSteps?
 
     /// Calls follow each other within fractions of a second. A colour stays at least this long, otherwise the light would flicker.
     static let hold = 1.6, fade = 0.8
 
-    func set(_ look: NotchLight.Look, share: PlanSteps.Share?, edge e: NotchEdge, running on: Bool) { form = Form(look: look, share: share); edge = e; running = on; redo() }
+    func set(_ look: NotchLight.Look, plan d: PlanSteps?, edge e: NotchEdge, running on: Bool) { form = Form(look: look, steps: d != nil); plan = d; edge = e; running = on; redo() }
+
+    /// Moves the light of every picture that shows a plan, also of one fading out. Independent of the colour: a finished step shows at once.
+    private func move(_ d: PlanSteps, _ edge: NotchEdge) {
+        guard stands != d else { return }
+        let before = stands.map { Double($0.front(after: Date().timeIntervalSince($0.since), edge)) }
+        for case let l? in (root.sublayers ?? []).map({ $0.mask?.sublayers?.last }) { Self.grow(l, "position.x", d, before: before) { Double(d.front(after: $0, edge)) } }
+        stands = d
+    }
+    private func mask(_ d: PlanSteps, _ edge: NotchEdge, _ size: CGSize) -> CALayer {
+        let m = masks ?? (Self.image(PlanMask(moving: false, edge: edge), edge.room, 1), Self.image(PlanMask(moving: true, edge: edge), PlanMask.size(edge), 1))
+        masks = m
+        // Soft everywhere, single resolution is enough.
+        let all = CALayer(), moving = Self.layer(m.moving, PlanMask.size(edge), 1)
+        all.frame = CGRect(origin: .zero, size: size)
+        moving.anchorPoint = CGPoint(x: PlanMask.origin(edge) / PlanMask.size(edge).width, y: 0); moving.position = .zero
+        all.addSublayer(Self.layer(m.still, edge.room, 1)); all.addSublayer(moving)
+        Self.grow(moving, "position.x", d, before: nil) { Double(d.front(after: $0, edge)) }
+        return all
+    }
 
     override func build(_ size: CGSize, _ scale: CGFloat) {
         guard let form, let edge else { return }
         run(running)
         let fresh = base.map { $0 != (edge, size, scale) } ?? true
-        if fresh { drawn = [:] } else if built == form { return }
+        if fresh { drawn = [:]; masks = nil; stands = nil } else {
+            if let plan { CATransaction.begin(); CATransaction.setDisableActions(true); move(plan, edge); CATransaction.commit() }
+            if built == form { return }
+        }
         let now = CACurrentMediaTime()
         // Only colours of work wait; that Claude needs you or is done shows at once.
         if !fresh, case .working = form.look, case .working? = built?.look, now - changed < Self.hold {
             if !pending { pending = true; DispatchQueue.main.asyncAfter(deadline: .now() + Self.hold - (now - changed)) { [weak self] in self?.pending = false; self?.redo() } }
             return
         }
-        if built?.share != form.share { drawn = [:] }
         var images: [CGImage?] = drawn[form] ?? []
         if images.isEmpty {
             // First the wash (-1 → nil), then the veils.
-            images = (-1..<NotchLight.Veils.folds).map { Self.image(NotchLight.Veils(fold: $0 < 0 ? nil : $0, look: form.look, share: form.share, edge: edge), size, scale) }
+            images = (-1..<NotchLight.Veils.folds).map { Self.image(NotchLight.Veils(fold: $0 < 0 ? nil : $0, look: form.look, steps: form.steps, edge: edge), size, scale) }
         }
         drawn[form] = images
         CATransaction.begin(); CATransaction.setDisableActions(true)
@@ -868,6 +982,7 @@ final class GlowLayerView: NotchLayerView {
         let group = CALayer(), inner = CALayer()
         group.frame = root.bounds; inner.frame = root.bounds
         group.addSublayer(inner); root.addSublayer(group)
+        if form.steps, let plan { group.mask = mask(plan, edge, size); stands = plan } else { stands = nil }
         for (i, image) in images.enumerated() {
             let l = Self.layer(image, size, scale)
             if i > 0 { l.add(Self.loop("opacity", NotchLight.Veils.period, NotchLight.Veils.phase(i - 1)) { NotchLight.Veils.strength($0) }, forKey: "wander") }
@@ -902,79 +1017,82 @@ final class GlowLayerView: NotchLayerView {
     var tally: (stay: Int, go: Int) { let l = root.sublayers ?? []; return (l.filter { $0.name == nil }.count, l.filter { $0.name != nil }.count) }
 }
 
-final class RunningLayerView: NotchLayerView {
+/// `NotchLight.PlanLine` in layers. A new step only moves them, a new colour only blends them.
+final class PlanLineView: NotchLayerView {
     override var wanted: CGSize? { edge?.room }
+    private typealias Line = NotchLight.PlanLine
     private var plan: PlanSteps?, edge: NotchEdge?, running = true
-    private var built: (PlanSteps, NotchEdge, CGSize, CGFloat)?
-
-    /// Growing takes minutes; one animation carries it, Lotse does not wake up for it.
-    static let span = 900.0
+    private var built: (total: Int, edge: NotchEdge, size: CGSize, scale: CGFloat)?, stands: PlanSteps?
+    private let lit = CAShapeLayer(), tip = CAGradientLayer()
+    private var inks: [CAGradientLayer] = []
 
     /// The colour follows the light: same hold, same fade (`GlowLayerView`).
     private var look = NotchLight.Look.working(nil), shown: NotchLight.Look?, changed = 0.0, pending = false
 
     func set(_ d: PlanSteps, look l: NotchLight.Look, edge e: NotchEdge, running on: Bool) { plan = d; look = l; edge = e; running = on; redo() }
 
-    private func tint(_ d: PlanSteps, _ edge: NotchEdge) {
-        guard shown != look else { return }
+    private func tint(_ again: Bool) {
+        guard again || shown != look else { return }
         let now = CACurrentMediaTime()
-        if shown != nil, now - changed < GlowLayerView.hold {
+        if !again, shown != nil, now - changed < GlowLayerView.hold {
             if !pending { pending = true; DispatchQueue.main.asyncAfter(deadline: .now() + GlowLayerView.hold - (now - changed)) { [weak self] in self?.pending = false; self?.redo() } }
             return
         }
-        CATransaction.begin(); CATransaction.setAnimationDuration(shown == nil ? 0 : GlowLayerView.fade)
+        CATransaction.begin(); defer { CATransaction.commit() }
+        if again || shown == nil { CATransaction.setDisableActions(true) } else { CATransaction.setAnimationDuration(GlowLayerView.fade) }
         shown = look; changed = now
-        let ink = NSColor(NotchLight.RunningPiece.ink(d, look: look, edge: edge)).cgColor
-        for case let l as CAShapeLayer in root.sublayers ?? [] { l.strokeColor = ink }
-        CATransaction.commit()
+        for l in inks { l.colors = Line.inks(look).map { NSColor($0).cgColor } }
+        let c = NSColor(Line.bright(look))
+        tip.colors = [c.withAlphaComponent(0).cgColor, c.cgColor]
     }
 
     override func build(_ size: CGSize, _ scale: CGFloat) {
         guard let d = plan, let edge else { return }
         run(running)
-        defer { tint(d, edge) }
-        if let b = built, b == (d, edge, size, scale) { return }
-        let before = built.flatMap { $0.0.total == d.total && $0.0.filled < d.filled ? $0.0 : nil }
-        built = (d, edge, size, scale)
         CATransaction.begin(); CATransaction.setDisableActions(true)
-        defer { CATransaction.commit() }
+        let same = built.map { $0 == (d.count, edge, size, scale) } ?? false
+        // More or fewer steps than before: the line is new, but the light still wanders there.
+        if let b = built, (b.edge, b.size, b.scale) != (edge, size, scale) { stands = nil }
+        if !same { lines(d.count, edge, size, scale); built = (d.count, edge, size, scale) }
+        if stands != d {
+            let old = stands.map { ($0, Date().timeIntervalSince($0.since)) }
+            Self.grow(lit, "strokeEnd", d, before: old.map { $0.share(after: $1) }) { d.share(after: $0) }
+            Self.grow(tip, "position.x", d, before: old.map { Double($0.front(after: $1, edge)) }) { Double(d.front(after: $0, edge)) }
+            stands = d
+        }
+        CATransaction.commit()
+        tint(!same)
+    }
+
+    private func lines(_ n: Int, _ edge: NotchEdge, _ size: CGSize, _ scale: CGFloat) {
         root.sublayers?.forEach { $0.removeFromSuperlayer() }
         root.frame = CGRect(origin: .zero, size: size)
-        let now = CACurrentMediaTime()
-        func piece(_ i: Int) -> CAShapeLayer {
-            let l = CAShapeLayer()
-            l.path = edge.path(PlanSteps.piece(i, of: d.count, edge), out: NotchLight.RunningPiece.out)
-            l.fillColor = nil; l.strokeColor = NSColor(NotchLight.RunningPiece.ink(d, look: shown ?? look, edge: edge)).cgColor; l.lineWidth = NotchLight.RunningPiece.width; l.contentsScale = scale
+        let steps = Line.steps(n, edge)
+        func stroke(_ l: CAShapeLayer, _ path: CGPath, _ width: CGFloat) -> CAShapeLayer {
+            l.path = path; l.fillColor = nil; l.strokeColor = .black; l.lineWidth = width; l.contentsScale = scale
+            return l
+        }
+        /// Coloured from the left of the notch to its right, visible where `shape` is.
+        func ink(_ shape: CAShapeLayer, _ strength: Double) -> CAGradientLayer {
+            let l = CAGradientLayer()
+            l.frame = root.bounds; l.opacity = Float(strength); l.mask = shape
+            l.startPoint = CGPoint(x: edge.left / size.width, y: 0.5); l.endPoint = CGPoint(x: (edge.left + edge.width) / size.width, y: 0.5)
             root.addSublayer(l)
             return l
         }
-        if d.filled < d.count {
-            let l = piece(d.filled), g = CAKeyframeAnimation(keyPath: "strokeEnd"), steps = 60
-            // Close together at first, where the piece grows fastest.
-            let times = (0...steps).map { pow(Double($0) / Double(steps), 2) }
-            g.values = times.map { d.fill(after: $0 * Self.span) }
-            g.keyTimes = times.map { NSNumber(value: $0) }
-            g.duration = Self.span; g.fillMode = .both; g.isRemovedOnCompletion = false
-            g.beginTime = now - max(0, Date().timeIntervalSince(d.since))
-            l.add(g, forKey: "grow")
-            l.add(Self.loop("opacity", 2.4) { 0.72 + 0.28 * $0 }, forKey: "breath")
-        }
-        // What was just finished runs to its end and stays until the light has followed (`GlowLayerView.hold`), then it fades into it.
-        if let before {
-            for i in before.filled..<d.filled {
-                let l = piece(i), end = CABasicAnimation(keyPath: "strokeEnd"), away = CAKeyframeAnimation(keyPath: "opacity")
-                end.fromValue = i == before.filled ? before.fill(after: Date().timeIntervalSince(before.since)) : 0
-                end.toValue = 1; end.duration = 0.5; end.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
-                away.values = [1, 1, 0]; away.keyTimes = [0, 0.75, 1]; away.duration = 3.4
-                l.opacity = 0
-                l.add(end, forKey: "finish"); l.add(away, forKey: "away")
-            }
-        }
+        inks = [ink(stroke(CAShapeLayer(), steps, Line.thin), Line.open), ink(stroke(CAShapeLayer(), Line.sides(edge), 1.8), Line.calm), ink(stroke(lit, steps, Line.thick), 1)]
+        let top = CALayer()
+        top.frame = root.bounds; top.mask = stroke(CAShapeLayer(), steps, Line.thick)
+        tip.startPoint = CGPoint(x: 0, y: 0.5); tip.endPoint = CGPoint(x: 1, y: 0.5)
+        tip.anchorPoint = CGPoint(x: 1, y: 0); tip.frame = Line.tipFrame(0, edge)
+        tip.removeAllAnimations(); lit.removeAllAnimations()
+        tip.add(Self.loop("opacity", 2.4) { 0.8 + 0.2 * $0 }, forKey: "breath")
+        top.addSublayer(tip); root.addSublayer(top)
     }
 
     /// For the self-test.
-    var ink: CGColor? { (root.sublayers ?? []).compactMap { $0 as? CAShapeLayer }.first?.strokeColor }
-    var growing: Int { (root.sublayers ?? []).filter { $0.animation(forKey: "grow") != nil }.count }
+    var ink: [CGColor] { inks.first?.colors as? [CGColor] ?? [] }
+    var moves: (grow: Bool, wander: Bool) { (tip.animation(forKey: "grow") != nil && lit.animation(forKey: "grow") != nil, tip.animation(forKey: "wander") != nil && lit.animation(forKey: "wander") != nil) }
 }
 
 // MARK: - Checks
@@ -984,23 +1102,37 @@ extension GlowLayerView {
     @MainActor static func compare(_ dir: URL) {
         let edge = NotchEdge(left: NotchLight.beside, width: 185, strip: 33.7), scale: CGFloat = 2
         let size = CGSize(width: edge.left + edge.width + NotchLight.beside, height: edge.strip + NotchLight.below)
-        for (look, done, total): (NotchLight.Look, Int, Int) in [(NotchLight.Look.working(.read), 3, 5), (.working(.write), 7, 12), (.working(.run), 17, 30), (.working(nil), 0, 0), (.waiting, 4, 8)] {
+        for (look, done, total): (NotchLight.Look, Int, Int) in [(NotchLight.Look.working(.read), 3, 5), (.working(.write), 6, 8), (.working(.run), 17, 30), (.working(.web), 5, 5), (.working(nil), 0, 0), (.waiting, 4, 8)] {
             let d = total > 0 ? PlanSteps(done: done, total: total, since: Date().addingTimeInterval(-60)) : nil
-            let glow = GlowLayerView(frame: .zero), dots = RunningLayerView(frame: .zero), both = CALayer()
-            glow.form = Form(look: look, share: look.wanders ? d?.share : nil); glow.edge = edge; glow.build(size, scale)
+            let glow = GlowLayerView(frame: .zero), dots = PlanLineView(frame: .zero), both = CALayer()
+            let shown = look.wanders ? d : nil
+            glow.form = Form(look: look, steps: shown != nil); glow.plan = shown; glow.edge = edge; glow.build(size, scale)
             both.bounds = CGRect(origin: .zero, size: size)
             glow.root.removeFromSuperlayer(); both.addSublayer(glow.root)
-            if let d, look.wanders { dots.set(d, look: look, edge: edge, running: true); dots.build(size, scale); dots.root.removeFromSuperlayer(); both.addSublayer(dots.root) }
+            if let d = shown { dots.set(d, look: look, edge: edge, running: true); dots.build(size, scale); dots.root.removeFromSuperlayer(); both.addSublayer(dots.root) }
             let now = CACurrentMediaTime()
             let p = ImageRenderer(content: ZStack(alignment: .topLeading) {
-                NotchLight.Glow.picture(look, share: look.wanders ? d?.share : nil, edge: edge, t: now)
-                if let d, look.wanders { NotchLight.RunningPiece.picture(d, look: look, edge: edge, fill: d.fill(after: 60)) }
+                NotchLight.Glow.picture(look, plan: shown, edge: edge, t: now)
+                if let d = shown { NotchLight.PlanLine.picture(d, look: look, edge: edge, t: 60) }
             }.background(Color.black)); p.scale = scale
             guard let live = LayerPicture.take(both, size, at: now, scale: scale), let drawn = p.cgImage,
                   let g = CGContext(data: nil, width: drawn.width, height: drawn.height * 2, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpace(name: CGColorSpace.sRGB)!,
                                     bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue) else { print("kein Bild: Nordlicht"); continue }
             g.draw(drawn, in: CGRect(x: 0, y: drawn.height, width: drawn.width, height: drawn.height)); g.draw(live, in: CGRect(x: 0, y: 0, width: live.width, height: live.height))
             if let image = g.makeImage() { try? NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:])?.write(to: dir.appendingPathComponent("nordlicht-\(done)-\(total).png")) }
+        }
+        // From one step to the next, as a strip of pictures.
+        let old = PlanSteps(done: 1, total: 5, since: Date().addingTimeInterval(-60)), new = PlanSteps(done: 2, total: 5, since: Date())
+        for (i, t) in [0, 0.25, 0.45, 0.65, 1].enumerated() {
+            let glow = GlowLayerView(frame: .zero), line = PlanLineView(frame: .zero), both = CALayer()
+            both.bounds = CGRect(origin: .zero, size: size)
+            for d in [old, new] {
+                glow.form = Form(look: .working(.write), steps: true); glow.plan = d; glow.edge = edge; glow.build(size, scale)
+                line.set(d, look: .working(.write), edge: edge, running: true); line.build(size, scale)
+            }
+            for r in [glow.root, line.root] { r.removeFromSuperlayer(); both.addSublayer(r) }
+            guard let image = LayerPicture.take(both, size, at: CACurrentMediaTime() + t, scale: scale) else { continue }
+            try? NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:])?.write(to: dir.appendingPathComponent("nordlicht-wandert-\(i).png"))
         }
     }
 }
@@ -1051,21 +1183,29 @@ extension NotchLight {
         // Steps.
         let now = Date()
         func a(_ done: Int, _ total: Int) -> PlanSteps { PlanSteps(done: done, total: total, since: now) }
-        let r = a(2, 5)
-        check((0..<5).map(r.part) == [.done, .done, .running, .open, .open], "falsche Stücke bei 2 von 5")
-        check(r.fill(after: 0) == 0.1 && r.fill(after: 1e6) <= 0.86, "Stück füllt sich falsch")
-        check(stride(from: 0.0, to: 900, by: 10).allSatisfy { r.fill(after: $0) < r.fill(after: $0 + 10) }, "Stück schrumpft beim Füllen")
-        check(a(5, 5).filled == 5 && a(9, 5).filled == 5 && a(0, 1).part(0) == .running, "Anfang oder Ende eines Plans falsch")
-        check(a(29, 30).count == PlanSteps.most && a(29, 30).filled == PlanSteps.most - 1 && a(30, 30).filled == PlanSteps.most, "viele Schritte falsch zusammengefasst")
-        check((0..<30).allSatisfy { a($0, 30).filled <= a($0 + 1, 30).filled }, "Fortschritt läuft bei vielen Schritten rückwärts")
-        let edge = NotchEdge(left: beside, width: 185, strip: 33)
-        for n in 1...PlanSteps.most {
-            let all = (0..<n).map { PlanSteps.piece($0, of: n, edge) }
-            var busy = edge; busy.spare = 14
-            check(all[0].lowerBound == 0 && all[n - 1].upperBound == edge.length, "\(n) Schritte: Linie läuft nicht von oben links bis oben rechts durch")
-            check(PlanSteps.piece(n - 1, of: n, busy).upperBound < edge.length - recording.width - 1, "\(n) Schritte: Linie reicht in die Aufzeichnung")
-            check(zip(all, all.dropFirst()).allSatisfy { abs($1.lowerBound - $0.upperBound - PlanSteps.gap) < 0.01 } && all.allSatisfy { $0.upperBound - $0.lowerBound > 2 * PlanSteps.gap }, "\(n) Schritte: Stücke nicht zu unterscheiden")
+        let edge = NotchEdge(left: beside, width: 185, strip: 33), start = edge.side + edge.arc, end = start + edge.flat
+        check(abs(a(2, 5).share(after: 0) - 0.42) < 1e-9 && a(2, 5).share(after: 1e6) < 0.6, "laufender Schritt füllt sich falsch")
+        check(a(5, 5).share(after: 0) == 1 && a(9, 5).over && a(0, 0).count == 1 && !a(0, 1).over, "Anfang oder Ende eines Plans falsch")
+        check(a(12, 24).share(after: 0) > a(12, 25).share(after: 0) && a(20, 41).share(after: 60) != a(20, 40).share(after: 60), "viele Schritte sind nicht mehr zu unterscheiden")
+        for n in [1, 2, 5, 8, 9, 24, 40, 100] {
+            let all = (0..<n).map { PlanSteps.piece($0, of: n, edge) }, gap: CGFloat = n <= PlanSteps.single ? PlanSteps.gap : 0
+            check(all[0].lowerBound >= start - 0.01 && all[n - 1].upperBound <= end + 0.01, "\(n) Schritte: reichen in die Ecken")
+            check(zip(all, all.dropFirst()).allSatisfy { abs($1.lowerBound - $0.upperBound - gap) < 0.01 } && all.allSatisfy { $0.upperBound - $0.lowerBound > 2 * gap }, "\(n) Schritte: Stücke nicht zu unterscheiden")
+            // The front only ever goes on, within a step and from one to the next, and the lit line ends exactly there.
+            var last = -CGFloat.infinity
+            for done in 0...n {
+                for t in [0.0, 30, 120, 900] where done < n || t == 0 {
+                    let d = a(done, n), x = d.front(after: t, edge)
+                    check(x > last, "\(n) Schritte: Lichtkante läuft bei \(done) zurück"); last = x
+                    let tipEnd = Path(PlanLine.steps(n, edge)).trimmedPath(from: 0, to: d.share(after: t)).boundingRect.maxX
+                    if done < n { check(abs(tipEnd - x) < 0.05, "\(n) Schritte: Linie endet bei \(tipEnd), Licht bei \(x)") }
+                }
+            }
+            check(last - PlanMask.rise >= edge.room.width - 0.01, "\(n) Schritte: fertig, aber die Lichtkante bleibt zu sehen")
         }
+        // Brightest at the front, calm behind it, nothing far ahead, and no step anywhere.
+        let glow = stride(from: CGFloat(-80), through: 60, by: 1).map { PlanMask.ahead($0).k }
+        check(PlanMask.ahead(0).k == 1 && glow[0] == PlanMask.done && glow[140] == 0 && zip(glow, glow.dropFirst()).allSatisfy { abs($0 - $1) < 0.06 }, "Licht hat eine harte Kante")
         check(Look.waiting.full >= 1.8 * Look.working(nil).full && Look.waiting.full + 6 < below && Look.waiting.side + 6 < beside, "goldenes Licht zu klein oder abgeschnitten")
         var s = ClaudeSession(id: "x", project: "", status: .working, message: "", updated: now)
         s.planTotal = 3; let first = s.planStepAt; s.planTotal = 3
@@ -1121,10 +1261,12 @@ extension NotchLight {
                 check(count(from..<to, (strip + Int(long * 1.15) + 6)..<120) == 0, "\(tag): Licht zu weit unten")
                 check((count((from - 4)..<from, (strip - 6)..<strip) > 0) == lit && (count(to..<(to + 4), (strip - 6)..<strip) > 0) == lit, "\(tag): Licht an den Rundungen \(lit ? "fehlt" : "zu viel")")
                 check((count(from..<to, (strip + 2)..<(strip + 20)) > 0) == lit, "\(tag): Licht unter dem Notch \(lit ? "fehlt" : "zu viel")")
-                // With a plan the finished left side shines clearly stronger than the open right one; gold shines everywhere.
+                // With a plan the light is strongest where Claude works (step 3 of 5: the middle); the finished left side shines clearly stronger than the open right one; gold shines everywhere.
                 func shine(_ xs: Range<Int>) -> Int { (strip + 2..<strip + 16).reduce(0) { n, y in n + xs.reduce(0) { $0 + px.rgb($1, y).1 } } }
                 let l = shine(from + 14..<from + 44), r = shine(to - 44..<to - 14)
-                if name == "Plan" { check(Double(l) > 1.8 * Double(r) && r > 0, "\(tag): Fertiges leuchtet nicht stärker (\(l) gegen \(r))") }
+                let here = shine((from + to) / 2 - 15..<(from + to) / 2 + 15)
+                if name == "Plan" { check(Double(here) > 1.15 * Double(l), "\(tag): Laufender Schritt ist nicht am hellsten (\(here) gegen \(l))") }
+                if name == "Plan" { check(Double(l) > 1.4 * Double(r) && r > 0, "\(tag): Fertiges leuchtet nicht stärker (\(l) gegen \(r))") }
                 if name == "braucht dich" { check(Double(l) > 0.6 * Double(r) && Double(r) > 0.6 * Double(l), "\(tag): Gold leuchtet nicht überall (\(l) gegen \(r))") }
                 // Nothing beside the notch is opaque black like an island.
                 check(wide || !(0..<strip).contains { y in ((from - 36)..<(from - 1)).contains { px.lum($0, y) < 40 } }, "\(tag): schwarze Fläche links")
@@ -1204,15 +1346,20 @@ extension NotchLight {
         m.mode = .compact
 
         // The layers in a window that never reaches the screen.
-        let size = CGSize(width: 185 + 2 * beside, height: 33 + below), v = GlowLayerView(frame: CGRect(origin: .zero, size: size)), p = RunningLayerView(frame: v.frame), holder = NSView(frame: v.frame)
+        let size = CGSize(width: 185 + 2 * beside, height: 33 + below), v = GlowLayerView(frame: CGRect(origin: .zero, size: size)), p = PlanLineView(frame: v.frame), holder = NSView(frame: v.frame)
         let win = NSWindow(contentRect: CGRect(x: -4000, y: -4000, width: size.width, height: size.height), styleMask: .borderless, backing: .buffered, defer: false)
         win.isReleasedWhenClosed = false; win.contentView = holder; holder.addSubview(v); holder.addSubview(p)
-        v.set(.working(.read), share: nil, edge: edge, running: true); check(v.tally == (1, 0), "Licht am Anfang: \(v.tally)")
-        v.set(.working(.run), share: nil, edge: edge, running: true); check(v.tally == (1, 0), "Farbe wechselt zu schnell: \(v.tally)")
-        v.set(.waiting, share: nil, edge: edge, running: true); check(v.tally == (1, 1), "„Braucht dich“ kommt nicht sofort: \(v.tally)")
-        p.set(a(2, 5), look: .working(.read), edge: edge, running: true); check(p.growing == 1, "laufendes Stück füllt sich nicht")
-        check(p.ink == NSColor(RunningPiece.ink(a(2, 5), look: .working(.read), edge: edge)).cgColor && RunningPiece.ink(a(2, 5), look: .working(.read), edge: edge) != RunningPiece.ink(a(2, 5), look: .working(.write), edge: edge), "laufendes Stück hat nicht die Farbe des Zustands")
-        p.set(a(5, 5), look: .working(.read), edge: edge, running: true); check(p.growing == 0, "am Ende füllt sich noch ein Stück")
+        v.set(.working(.read), plan: nil, edge: edge, running: true); check(v.tally == (1, 0), "Licht am Anfang: \(v.tally)")
+        v.set(.working(.run), plan: nil, edge: edge, running: true); check(v.tally == (1, 0), "Farbe wechselt zu schnell: \(v.tally)")
+        v.set(.waiting, plan: nil, edge: edge, running: true); check(v.tally == (1, 1), "„Braucht dich“ kommt nicht sofort: \(v.tally)")
+        p.set(a(2, 5), look: .working(.read), edge: edge, running: true); check(p.moves == (true, false), "laufender Schritt füllt sich nicht: \(p.moves)")
+        check(p.ink == PlanLine.inks(.working(.read)).map { NSColor($0).cgColor } && PlanLine.inks(.working(.read)) != PlanLine.inks(.working(.write)), "Linie hat nicht die Farbe des Zustands")
+        p.set(a(3, 5), look: .working(.read), edge: edge, running: true); check(p.moves == (true, true), "Lichtkante springt zum nächsten Schritt: \(p.moves)")
+        p.set(a(5, 5), look: .working(.read), edge: edge, running: true); check(p.moves == (false, true), "am Ende füllt sich noch ein Schritt: \(p.moves)")
+        // A new step moves the light, it does not draw it anew.
+        let w = GlowLayerView(frame: v.frame); holder.addSubview(w)
+        w.set(.working(.read), plan: a(2, 5), edge: edge, running: true); w.set(.working(.read), plan: a(3, 5), edge: edge, running: true)
+        check(w.tally == (1, 0) && w.root.sublayers?.first?.mask?.sublayers?.last?.animation(forKey: "wander") != nil, "Licht wandert nicht zum nächsten Schritt: \(w.tally)")
         holder.subviews.forEach { $0.removeFromSuperview() }; win.close()
         return out
     }

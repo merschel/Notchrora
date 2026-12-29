@@ -201,7 +201,7 @@ private struct GeneralPane: View {
                     }
                     Text(model.islandSize == .wide ? "Neben dem Notch stehen Text, Laufzeit und Zähler."
                          : model.islandSize == .slim ? "Neben dem Notch stehen nur das Leuchtfeuer und Laufzeit oder Zähler. Texte siehst du, sobald du mit der Maus auf die Insel gehst."
-                         : "Statt der Insel leuchtet ein durchsichtiges Nordlicht um den Notch, seine Farbe zeigt, was Claude gerade tut (Farben unten). Hat Claude einen Plan, wandert es von oben links um den Notch: Was fertig ist, leuchtet stärker, und die Linie am Rand hat ein Stück je Schritt. Braucht Claude dich, leuchtet alles in einer eigenen Farbe (Gold) und viel größer. Ein roter Halbkreis oben rechts heißt Mitschnitt. Alles andere siehst du, sobald du mit der Maus auf den Notch gehst.")
+                         : "Statt der Insel leuchtet ein durchsichtiges Nordlicht um den Notch, seine Farbe zeigt, was Claude gerade tut (Farben unten). Hat Claude einen Plan, wandert es unter dem Notch von links nach rechts: Am hellsten ist es dort, wo Claude gerade arbeitet, links davon ist alles fertig. Bis acht Schritte hat die Linie am Rand ein Stück je Schritt. Braucht Claude dich, leuchtet alles in einer eigenen Farbe (Gold) und viel größer. Ein roter Halbkreis oben rechts heißt Mitschnitt. Alles andere siehst du, sobald du mit der Maus auf den Notch gehst.")
                         .font(.caption).foregroundStyle(.secondary)
                     if model.islandSize == .light {
                         NotchLight.Colors(model: model)
