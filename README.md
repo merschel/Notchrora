@@ -123,7 +123,7 @@ The second script removes the hooks from Claude Code and the other coding AIs, d
 
 ## Contributing
 
-Notchbeacon is a Swift package using AppKit and SwiftUI and is built without an Xcode project. How to build and test is described in [CONTRIBUTING.md](CONTRIBUTING.md), the architecture and all known pitfalls in [CLAUDE.md](CLAUDE.md) (both in German). Bug reports and pull requests are welcome in English or German. Please report security issues confidentially, see [SECURITY.md](SECURITY.md).
+Notchbeacon is a Swift package using AppKit and SwiftUI and is built without an Xcode project. How to build and test is described in [CONTRIBUTING.md](CONTRIBUTING.md), the architecture and all known pitfalls in [CLAUDE.md](CLAUDE.md) (in German). Bug reports and pull requests are welcome in English or German. Please report security issues confidentially, see [SECURITY.md](SECURITY.md).
 
 ## License
 
