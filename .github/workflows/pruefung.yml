@@ -23,7 +23,11 @@ jobs:
         with:
           persist-credentials: false
       - run: ./build.sh --no-install
-      - run: .build/release/Notchbeacon --selftest
+      - name: Selbsttest auf Deutsch und Englisch
+        run: |
+          BEACON_LANG=en .build/release/Notchbeacon --selftest & en=$!
+          .build/release/Notchbeacon --selftest & de=$!
+          failed=0; wait $de || failed=1; wait $en || failed=1; exit $failed
 
   skripte:
     name: Shell-Skripte
@@ -35,3 +39,4 @@ jobs:
           persist-credentials: false
       - run: shellcheck ./*.sh scripts/*.sh
       - run: scripts/hooktest.sh
+      - run: scripts/check-translations.py

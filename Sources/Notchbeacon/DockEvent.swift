@@ -14,7 +14,7 @@ enum DockEvent {
     }
 
     private static let dayMonth: DateFormatter = {
-        let f = DateFormatter(); f.locale = Locale(identifier: "de_DE"); f.dateFormat = "d. MMM"; return f
+        let f = DateFormatter(); f.locale = Lang.locale; f.dateFormat = L("d MMM"); return f
     }()
 
     /// Letzter Tag eines Eintrags: Endet er um Mitternacht, ist es der Tag davor („bis einschließlich“).
@@ -22,7 +22,7 @@ enum DockEvent {
         let cal = Calendar.current
         let midnight = cal.startOfDay(for: e.end) == e.end
         let last = midnight ? e.end.addingTimeInterval(-1) : e.end
-        return "bis \(dayMonth.string(from: last))" + (midnight ? "" : ", \(Fmt.time.string(from: e.end))")
+        return L("until \(dayMonth.string(from: last))") + (midnight ? "" : ", \(Fmt.time.string(from: e.end))")
     }
 
     /// Ob das Widget stehen soll: ein Termin in den nächsten acht Stunden, oder rechts läuft Musik
@@ -39,22 +39,22 @@ enum DockEvent {
             // Über Tage: kein Countdown, nicht dringend; nur, ab wann und bis wann.
             if e.start <= now { return (until(e), false) }
             let cal = Calendar.current
-            let from = cal.isDate(e.start, inSameDayAs: now) ? "ab \(start)"
-                : cal.startOfDay(for: e.start) == e.start ? "ab morgen" : "ab morgen \(start)"
+            let from = cal.isDate(e.start, inSameDayAs: now) ? L("from \(start)")
+                : cal.startOfDay(for: e.start) == e.start ? L("from tomorrow") : L("from tomorrow \(start)")
             return ("\(from) \(until(e))", false)
         }
-        if e.start <= now { return ("läuft · bis \(end)", true) }
+        if e.start <= now { return (L("now · until \(end)"), true) }
         let mins = Int(ceil(e.start.timeIntervalSince(now) / 60))
-        if mins < 60 { return ("in \(mins) Min · \(start)", true) }
-        if !Calendar.current.isDate(e.start, inSameDayAs: now) { return ("morgen · \(start) – \(end)", false) }
+        if mins < 60 { return (L("in \(mins) min · \(start)"), true) }
+        if !Calendar.current.isDate(e.start, inSameDayAs: now) { return (L("tomorrow · \(start) – \(end)"), false) }
         return ("\(start) – \(end)", false)
     }
 
     /// Schmale Fassung: bei Einträgen über Tage nur das Ende, kurz vorher nur „in 13 Min“ (die Uhrzeit passt nicht mehr).
     static func narrowLine(_ e: CalEvent, _ text: String) -> String {
         if e.spansDays { return until(e) }
-        if text.hasPrefix("in "), let r = text.range(of: " · ") { return String(text[..<r.lowerBound]) }
-        return text
+        let parts = text.components(separatedBy: " · ")
+        return parts.count == 2 && parts[1] == Fmt.time.string(from: e.start) ? parts[0] : text
     }
 
     static func selfTest() -> [String] {
@@ -69,18 +69,18 @@ enum DockEvent {
         check(pick([ev("ganztags", -600, 1440, allDay: true), ev("vorbei", -120), ev("später", 200), ev("gleich", 25)], now: now)?.id == "gleich",
               "nimmt nicht den nächsten Termin")
         check(pick([ev("übermorgen", 30 * 60)], now: now) == nil, "Termin in mehr als 24 Stunden")
-        check(line(ev("x", 25), now: now) == ("in 25 Min · 14:00", true), "Zeile kurz vorher: \(line(ev("x", 25), now: now))")
-        check(line(ev("x", -10, 40), now: now) == ("läuft · bis 14:05", true), "Zeile läuft: \(line(ev("x", -10, 40), now: now))")
+        check(line(ev("x", 25), now: now) == (Lang.sample("in 25 Min · 14:00", "in 25 min · 14:00"), true), "Zeile kurz vorher: \(line(ev("x", 25), now: now))")
+        check(line(ev("x", -10, 40), now: now) == (Lang.sample("läuft · bis 14:05", "now · until 14:05"), true), "Zeile läuft: \(line(ev("x", -10, 40), now: now))")
         check(line(ev("x", 145), now: now) == ("16:00 – 17:00", false), "Zeile später: \(line(ev("x", 145), now: now))")
-        check(line(ev("x", 20 * 60), now: now).text.hasPrefix("morgen"), "Zeile morgen")
+        check(line(ev("x", 20 * 60), now: now).text.hasPrefix(Lang.sample("morgen", "tomorrow")), "Zeile morgen")
         // Abwesenheit über Tage: echte Termine gehen vor, die Zeile nennt den letzten Tag einschließlich.
         let midnight = cal.date(byAdding: .day, value: 1, to: cal.startOfDay(for: now))!
         let ooo = CalEvent(id: "OOO", title: "OOO", start: midnight, end: cal.date(byAdding: .day, value: 9, to: midnight)!, color: .blue, joinURL: nil)
         check(ooo.spansDays, "Abwesenheit wird nicht erkannt")
         check(pick([ooo, ev("später", 200)], now: now)?.id == "später", "Abwesenheit verdrängt einen echten Termin")
         check(pick([ooo], now: now)?.id == "OOO", "Abwesenheit allein wird nicht gezeigt")
-        check(line(ooo, now: now) == ("ab morgen bis 5. Dez.", false), "Zeile Abwesenheit: \(line(ooo, now: now))")
-        check(line(ooo, now: midnight.addingTimeInterval(3600)) == ("bis 5. Dez.", false), "Zeile Abwesenheit läuft: \(line(ooo, now: midnight.addingTimeInterval(3600)))")
+        check(line(ooo, now: now) == (Lang.sample("ab morgen bis 5. Dez.", "from tomorrow until 5 Dec"), false), "Zeile Abwesenheit: \(line(ooo, now: now))")
+        check(line(ooo, now: midnight.addingTimeInterval(3600)) == (Lang.sample("bis 5. Dez.", "until 5 Dec"), false), "Zeile Abwesenheit läuft: \(line(ooo, now: midnight.addingTimeInterval(3600)))")
         check(!Leave.isCandidate(ooo, now: now), "Abwesenheit als Losgehen-Termin")
         check(wanted(ev("x", 145), now: now, musicShown: false), "Termin heute soll stehen")
         check(!wanted(ev("x", 10 * 60), now: now, musicShown: false), "Termin in zehn Stunden ohne Musik soll nicht stehen")
@@ -120,14 +120,14 @@ struct DockEventView: View {
                         }
                         .lineLimit(1)
                     } else {
-                        Text(model.calendarDenied ? "Kein Kalenderzugriff" : "Heute nichts mehr")
+                        Text(model.calendarDenied ? L("No calendar access") : L("Nothing more today"))
                             .font(Theme.font(TypeScale.small)).foregroundStyle(DockInk.second)
                     }
                 }
                 .opacity(hovered == "body" ? 1 : 0.92)
                 .contentShape(Rectangle())
             }
-            .buttonStyle(.press).help("Termine der Woche zeigen")
+            .buttonStyle(.press).help(L("Show this week’s events"))
             .onHover { h in withAnimation(.easeOut(duration: 0.15)) { hovered = h ? "body" : (hovered == "body" ? nil : hovered) } }
             Spacer(minLength: narrow ? 0 : 4)
             if let e = event { action(e, narrow: narrow) }
@@ -141,12 +141,12 @@ struct DockEventView: View {
     }
 
     private static let weekday: DateFormatter = {
-        let f = DateFormatter(); f.locale = Locale(identifier: "de_DE"); f.dateFormat = "EE"; return f
+        let f = DateFormatter(); f.locale = Lang.locale; f.dateFormat = "EE"; return f
     }()
 
     private var dayBlock: some View {
         VStack(spacing: -3) {
-            Text(Self.weekday.string(from: model.now).uppercased().replacingOccurrences(of: ".", with: ""))
+            Text(Self.weekday.string(from: model.now).uppercased(with: Lang.locale).replacingOccurrences(of: ".", with: ""))
                 .font(Theme.font(TypeScale.caption, .medium)).foregroundStyle(DockInk.second)
             Text("\(Calendar.current.component(.day, from: model.now))")
                 .font(Theme.font(TypeScale.display, .light)).monospacedDigit().foregroundStyle(DockInk.primary)
@@ -162,12 +162,12 @@ struct DockEventView: View {
         let soon = e.start.timeIntervalSince(model.now)
         if let c = model.leave, c.event.id == e.id, soon > -60 {
             let late = c.plan.leaveAt <= model.now
-            chip(c.plan.mode.symbol, narrow ? "" : late ? "Los!" : "Los " + Fmt.time.string(from: c.plan.leaveAt), key: "leave", strong: late,
-                 help: "Route in Google Maps öffnen") {
+            chip(c.plan.mode.symbol, narrow ? "" : late ? L("Go!") : L("Go \(Fmt.time.string(from: c.plan.leaveAt))"), key: "leave", strong: late,
+                 help: L("Open route in Google Maps")) {
                 if let u = Leave.mapsURL(address: c.place.address, mode: c.plan.mode) { NSWorkspace.shared.open(u) }
             }
         } else if let url = e.joinURL, soon < 15 * 60, e.end > model.now {
-            chip("video.fill", narrow ? "" : "Beitreten", key: "join", strong: soon < 5 * 60, help: "Dem Termin beitreten") { NSWorkspace.shared.open(url) }
+            chip("video.fill", narrow ? "" : L("Join"), key: "join", strong: soon < 5 * 60, help: L("Join the meeting")) { NSWorkspace.shared.open(url) }
         }
     }
 

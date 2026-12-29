@@ -7,24 +7,24 @@ enum Risk {
     private static let P = #"(?:^|[;&|(`\n]|\$\(|\bxargs\s+(?:-\S+\s+)*|\bsudo\s+)\s*"#
 
     private static let rules: [(String, String)] = [
-        (P + #"rm(?=\s)[^;&|\n]*?\s(-[a-zA-Z]*[rRf][a-zA-Z]*|--recursive|--force)(\s|$)"#, "löscht Dateien"),
-        (P + #"rm\s[^;&|\n]*(\*|\s~/?(\s|$)|\$HOME/?(\s|$))"#, "löscht Dateien"),
-        (#"\bfind\b[^;&|\n]*\s-(delete\b|exec\s+rm\b)"#, "löscht Dateien"),
-        (#"\bxargs\s+(-\S+\s+)*rm\b"#, "löscht Dateien"),
-        (#"\brsync\b[^;&|\n]*\s--delete"#, "löscht Dateien am Ziel"),
-        (P + #"sudo\b"#, "läuft mit Administratorrechten"),
-        (#"(curl|wget)[^|;&\n]*\|\s*(sudo\s+)?((ba|z)?sh|python3?|perl|ruby|node)\b"#, "lädt etwas aus dem Netz und führt es aus"),
-        (#"\b(ba|z)?sh\s+(-c\s+)?["']?(<\(|\$\()\s*(curl|wget)\b"#, "lädt etwas aus dem Netz und führt es aus"),
-        (#"\beval\b[^;&|\n]*\$\(\s*(curl|wget)\b"#, "lädt etwas aus dem Netz und führt es aus"),
-        (#"\bgit\s+push\b[^;&|\n]*\s(--force(-with-lease)?(=\S+)?|-f|\+\S+)(\s|$)"#, "überschreibt den Stand auf dem Server"),
-        (#"\bgit\s+(reset\s+--hard|clean\s+-\S*f|checkout\s+(--\s+)?\.(\s|$)|restore\s+(?!--staged)\S|stash\s+(drop|clear)|branch\s+-D\b)"#, "verwirft lokale Änderungen"),
-        (P + #"dd\s[^;&|\n]*\b(if|of)="#, "schreibt direkt auf einen Datenträger"),
-        (#"\b(mkfs|diskutil\s+(erase|partition))"#, "schreibt direkt auf einen Datenträger"),
-        (P + #"(chmod|chown)\s[^;&|\n]*?(-[a-zA-Z]*R[a-zA-Z]*|--recursive)(\s|$)"#, "ändert Rechte für ganze Ordner"),
-        (P + #"(shutdown|reboot|halt|killall)\b"#, "beendet Programme oder den Mac"),
-        (P + #"kill\s+-9\s+-1\b"#, "beendet Programme oder den Mac"),
-        (P + #"(security|csrutil|tccutil|launchctl\s+(load|unload|bootstrap|bootout|remove|kickstart|enable|disable)|defaults\s+(write|delete)|crontab\s+-r)\b"#, "ändert Systemeinstellungen"),
-        (#"(^|[^>&\d])>\s*(~|\$HOME)/\.\S+"#, "überschreibt eine Einstellungsdatei"),
+        (P + #"rm(?=\s)[^;&|\n]*?\s(-[a-zA-Z]*[rRf][a-zA-Z]*|--recursive|--force)(\s|$)"#, L("deletes files")),
+        (P + #"rm\s[^;&|\n]*(\*|\s~/?(\s|$)|\$HOME/?(\s|$))"#, L("deletes files")),
+        (#"\bfind\b[^;&|\n]*\s-(delete\b|exec\s+rm\b)"#, L("deletes files")),
+        (#"\bxargs\s+(-\S+\s+)*rm\b"#, L("deletes files")),
+        (#"\brsync\b[^;&|\n]*\s--delete"#, L("deletes files at the destination")),
+        (P + #"sudo\b"#, L("runs with administrator rights")),
+        (#"(curl|wget)[^|;&\n]*\|\s*(sudo\s+)?((ba|z)?sh|python3?|perl|ruby|node)\b"#, L("downloads something from the web and runs it")),
+        (#"\b(ba|z)?sh\s+(-c\s+)?["']?(<\(|\$\()\s*(curl|wget)\b"#, L("downloads something from the web and runs it")),
+        (#"\beval\b[^;&|\n]*\$\(\s*(curl|wget)\b"#, L("downloads something from the web and runs it")),
+        (#"\bgit\s+push\b[^;&|\n]*\s(--force(-with-lease)?(=\S+)?|-f|\+\S+)(\s|$)"#, L("overwrites the version on the server")),
+        (#"\bgit\s+(reset\s+--hard|clean\s+-\S*f|checkout\s+(--\s+)?\.(\s|$)|restore\s+(?!--staged)\S|stash\s+(drop|clear)|branch\s+-D\b)"#, L("discards local changes")),
+        (P + #"dd\s[^;&|\n]*\b(if|of)="#, L("writes directly to a disk")),
+        (#"\b(mkfs|diskutil\s+(erase|partition))"#, L("writes directly to a disk")),
+        (P + #"(chmod|chown)\s[^;&|\n]*?(-[a-zA-Z]*R[a-zA-Z]*|--recursive)(\s|$)"#, L("changes permissions for whole folders")),
+        (P + #"(shutdown|reboot|halt|killall)\b"#, L("quits programs or shuts down the Mac")),
+        (P + #"kill\s+-9\s+-1\b"#, L("quits programs or shuts down the Mac")),
+        (P + #"(security|csrutil|tccutil|launchctl\s+(load|unload|bootstrap|bootout|remove|kickstart|enable|disable)|defaults\s+(write|delete)|crontab\s+-r)\b"#, L("changes system settings")),
+        (#"(^|[^>&\d])>\s*(~|\$HOME)/\.\S+"#, L("overwrites a settings file")),
     ]
 
     static func bash(_ command: String) -> String {
@@ -44,9 +44,9 @@ enum Risk {
     private static let agentTools = ["Task", "Agent"]
 
     // Reasons that mean "the island does not show everything". The advice next to them points to the AI itself (`isConcealed`).
-    private static let partlyShown = "lässt sich hier nicht vollständig anzeigen"
-    private static let editConcealed = "zeigt hier nur den Pfad, nicht die Änderung"
-    private static let agentConcealed = "zeigt hier nur die Kurzbeschreibung, nicht den Auftrag"
+    private static let partlyShown = L("can’t be shown here in full")
+    private static let editConcealed = L("shows only the path here, not the change")
+    private static let agentConcealed = L("shows only the short description here, not the task")
     static func isConcealed(_ reason: String) -> Bool { [partlyShown, editConcealed, agentConcealed].contains(reason) }
 
     /// Parameters that are either visible in the island or cannot change what gets approved. Anything else counts as concealed,
@@ -68,14 +68,14 @@ enum Risk {
     static func assess(tool: String, input: [String: Any], cwd: String, detail: String) -> String {
         // Was nicht ganz zu sehen ist, geht nie blind per Kürzel: leere Anzeige, verschwiegene Angaben, Steuerzeichen, die Text verstecken oder umdrehen.
         if detail.isEmpty || input["more"] as? Bool == true { return partlyShown }
-        if detail.range(of: hiding, options: .regularExpression) != nil { return "enthält unsichtbare Zeichen" }
+        if detail.range(of: hiding, options: .regularExpression) != nil { return L("contains invisible characters") }
         var reason = rule(tool: tool, input: input, cwd: cwd, detail: detail)
         // Leaving the sandbox is named even if the command itself is already risky. Anything but an explicit `false` counts.
         if tool == "Bash", let off = input["dangerouslyDisableSandbox"], off as? Bool != false {
-            reason = "läuft ohne Sandbox" + (reason.isEmpty ? "" : " und \(reason)")
+            reason = reason.isEmpty ? L("runs without the sandbox") : L("runs without the sandbox and \(reason)")
         }
         if reason.isEmpty, concealsParameters(tool, input) { return partlyShown }
-        return reason.isEmpty && detail.count > longText ? "ist sehr lang, bitte erst ganz lesen" : reason
+        return reason.isEmpty && detail.count > longText ? L("is very long, please read all of it first") : reason
     }
 
     private static func rule(tool: String, input: [String: Any], cwd: String, detail: String) -> String {
@@ -83,13 +83,13 @@ enum Risk {
         if tool.hasPrefix("mcp__") {
             let action = tool.components(separatedBy: "__").last ?? tool
             if action.range(of: writeVerbs, options: .regularExpression) != nil {
-                return "verschickt oder ändert etwas über ein externes Werkzeug"
+                return L("sends or changes something through an external tool")
             }
             return ""
         }
         if agentTools.contains(tool) { return agentConcealed }
         if editTools.contains(tool) {
-            if input["deletes"] as? Bool == true { return "löscht Dateien" }
+            if input["deletes"] as? Bool == true { return L("deletes files") }
             let home = NSHomeDirectory(), project = (cwd as NSString).standardizingPath
             let sensitive = ["/.claude/", "/.ssh/", "/Library/LaunchAgents/", "/.config/", "/.aws/", "/.gnupg/", "/.git/",
                              // Hooks und Anweisungen der KIs und Notchbeacons eigene Skripte: Wer sie ändert, bestimmt, was später von allein läuft.
@@ -99,9 +99,9 @@ enum Risk {
                 .map { ($0 as NSString).standardizingPath }
             for path in paths {
                 let dotInHome = path.hasPrefix(home + "/.") && !path.dropFirst(home.count + 1).contains("/")
-                if dotInHome || sensitive.contains(where: { path.range(of: $0, options: .caseInsensitive) != nil }) { return "ändert eine Einstellungsdatei" }
+                if dotInHome || sensitive.contains(where: { path.range(of: $0, options: .caseInsensitive) != nil }) { return L("changes a settings file") }
             }
-            if !cwd.isEmpty, !paths.allSatisfy({ $0.hasPrefix(project + "/") }) { return "ändert eine Datei außerhalb des Projekts" }
+            if !cwd.isEmpty, !paths.allSatisfy({ $0.hasPrefix(project + "/") }) { return L("changes a file outside the project") }
             // The hook drops file contents on purpose, so nobody can judge the change from here.
             return editConcealed
         }
@@ -130,10 +130,10 @@ enum Risk {
         }
         // Every edit warns now, so the specific cases must be told apart from the general "change not shown".
         if edit("/Users/x/p/a.swift\n/Users/x/p/b.swift") != editConcealed { out.append("FALSCH ERKANNT: zwei Dateien im Projekt") }
-        if edit("/Users/x/p/a.swift\n/Users/x/q/b.swift") != "ändert eine Datei außerhalb des Projekts" { out.append("NICHT ERKANNT: zweite Datei außerhalb des Projekts") }
-        if edit("/Users/x/p/../q/b.swift") != "ändert eine Datei außerhalb des Projekts" { out.append("NICHT ERKANNT: Pfad mit ..") }
-        if edit("/Users/x/p/a.swift", deletes: true) != "löscht Dateien" { out.append("NICHT ERKANNT: Patch löscht eine Datei") }
-        for path in ["/Users/x/p/.codex/hooks.json", "/Users/x/p/.Claude/settings.json", "/Users/x/p/.git/hooks/pre-commit"] where edit(path) != "ändert eine Einstellungsdatei" {
+        if edit("/Users/x/p/a.swift\n/Users/x/q/b.swift") != L("changes a file outside the project") { out.append("NICHT ERKANNT: zweite Datei außerhalb des Projekts") }
+        if edit("/Users/x/p/../q/b.swift") != L("changes a file outside the project") { out.append("NICHT ERKANNT: Pfad mit ..") }
+        if edit("/Users/x/p/a.swift", deletes: true) != L("deletes files") { out.append("NICHT ERKANNT: Patch löscht eine Datei") }
+        for path in ["/Users/x/p/.codex/hooks.json", "/Users/x/p/.Claude/settings.json", "/Users/x/p/.git/hooks/pre-commit"] where edit(path) != L("changes a settings file") {
             out.append("NICHT ERKANNT: \(path)")
         }
         func shown(_ detail: String, _ input: [String: Any] = [:]) -> String { assess(tool: "Bash", input: input, cwd: "/Users/x/p", detail: detail) }
@@ -149,9 +149,9 @@ enum Risk {
         if !isConcealed(full("NotebookEdit", ["notebook_path": "/Users/x/p/a.ipynb"])) { out.append("NICHT ERKANNT: NotebookEdit ohne Inhalt") }
         for tool in agentTools where !isConcealed(full(tool, ["description": "Suche"])) { out.append("NICHT ERKANNT: \(tool) ohne Auftrag") }
         let unboxed = full("Bash", ["command": "make", "dangerouslyDisableSandbox": true])
-        if unboxed != "läuft ohne Sandbox" { out.append("NICHT ERKANNT: Befehl ohne Sandbox (\(unboxed))") }
+        if unboxed != L("runs without the sandbox") { out.append("NICHT ERKANNT: Befehl ohne Sandbox (\(unboxed))") }
         let both = full("Bash", ["command": "rm -rf build", "dangerouslyDisableSandbox": true])
-        if both != "läuft ohne Sandbox und löscht Dateien" { out.append("NICHT ERKANNT: riskanter Befehl ohne Sandbox (\(both))") }
+        if both != L("runs without the sandbox and \(L("deletes files"))") { out.append("NICHT ERKANNT: riskanter Befehl ohne Sandbox (\(both))") }
         let concealed: [(String, [String: Any])] = [("Bash", ["command": "make", "allowed_domains": ["x.io"]]), ("Grep", ["pattern": "a", "path": "/etc"]),
                                                     ("Glob", ["pattern": "*", "path": "/etc"]), ("WebFetch", ["url": "https://x.io", "prompt": "a"])]
         for (tool, input) in concealed where !isConcealed(full(tool, input)) { out.append("NICHT ERKANNT: verschwiegene Angabe bei \(tool)") }
