@@ -937,8 +937,8 @@ enum Demo {
             if l == "light-wait" { m.sessions[0].status = .waiting }
             if l == "light-ask" || l == "light-question" {
                 m.sessions[0].status = .waiting
-                var a = PermissionAsk(id: "p", sessionID: m.sessions[0].id, project: "notchbeacon", tool: "Bash", detail: "./build.sh", summary: "App bauen und installieren")
-                if l == "light-question" { a.questions = [.init(header: "", text: "Welche Farbe sollen die Marken am Rand bekommen?", options: ["Limette", "Weiß"], multi: false)] }
+                var a = PermissionAsk(id: "p", sessionID: m.sessions[0].id, project: "notchbeacon", tool: "Bash", detail: "./build.sh", summary: Lang.sample("App bauen und installieren", "Build and install the app"))
+                if l == "light-question" { a.questions = [.init(header: "", text: Lang.sample("Welche Farbe sollen die Marken am Rand bekommen?", "Which colour should the marks at the edge have?"), options: [Lang.sample("Limette", "Lime"), Lang.sample("Weiß", "White")], multi: false)] }
                 m.asks = [a]
             }
             if env["BEACON_FLARE"] != nil { m.flare = Flare(look: l == "light-done" ? .finished : .waiting) }

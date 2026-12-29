@@ -27,7 +27,7 @@ cp .build/release/Notchbeacon "$APP/Contents/MacOS/Notchbeacon"
 mkdir -p "$APP/Contents/Resources"
 [ -f Resources/Notchbeacon.icns ] && cp Resources/Notchbeacon.icns "$APP/Contents/Resources/Notchbeacon.icns"
 [ -f Resources/Termin.wav ] && cp Resources/Termin.wav "$APP/Contents/Resources/Termin.wav"
-[ -f Resources/Geist.woff2 ] && cp Resources/Geist.woff2 Resources/Geist-OFL.txt "$APP/Contents/Resources/"
+[ -f Resources/Geist.ttf ] && cp Resources/Geist.ttf Resources/Geist-OFL.txt "$APP/Contents/Resources/"
 cat > "$APP/Contents/Info.plist" <<'EOF'
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -40,6 +40,7 @@ cat > "$APP/Contents/Info.plist" <<'EOF'
     <key>CFBundleIdentifier</key><string>local.notchbeacon.app</string>
     <key>CFBundleExecutable</key><string>Notchbeacon</string>
     <key>CFBundleIconFile</key><string>Notchbeacon</string>
+    <key>CFBundleDevelopmentRegion</key><string>en</string>
     <key>CFBundlePackageType</key><string>APPL</string>
     <key>CFBundleShortVersionString</key><string>1.0</string>
     <key>CFBundleVersion</key><string>1</string>

@@ -6,7 +6,7 @@
 
 <p align="center"><img src="docs/bilder/ueberblick.webp" width="840" alt="Die aufgeklappte Insel: Musik, Wetter und nächster Termin oben, darunter eine Claude-Session bei Schritt 3 von 5 mit Nutzungsständen, unten zwei Mitteilungen"></p>
 
-Notchbeacon sitzt oben in der Mitte des Bildschirms, am Notch des MacBooks oder als Pille auf einem externen Monitor. Ruht der Zeiger darauf, klappt die Insel auf.
+Notchbeacon sitzt oben in der Mitte des Bildschirms, am Notch des MacBooks oder als Pille auf einem externen Monitor. Ruht der Zeiger darauf, klappt die Insel auf. Die App spricht Deutsch und Englisch und folgt der Sprache deines Macs, [weitere Sprachen](docs/translating.md) sind willkommen.
 
 ## Was Notchbeacon kann
 

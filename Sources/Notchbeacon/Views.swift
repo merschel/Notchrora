@@ -27,6 +27,7 @@ enum Theme {
     /// Exakt die Schrift der Menüleiste („Datei, Bearbeiten …“): Systemschrift, 13 pt, normal.
     static let bar = Font(NSFont.menuBarFont(ofSize: 0))
     /// Schrift der Insel: Geist (OFL, liegt im App-Paket). Fehlt sie, bleibt es bei der Systemschrift.
+    /// The whole font, not a subset: other languages need Cyrillic and letters like ğ and ş.
     /// Die Kopfzeile der Insel und der Text neben dem Notch nutzen bewusst die Menüleistenschrift (`bar`, `system`).
     static func font(_ size: CGFloat, _ weight: Font.Weight = .regular) -> Font {
         geistLoaded ? Font.custom("Geist", size: size).weight(weight) : system(size, weight)
@@ -49,8 +50,8 @@ enum Theme {
     private static var widths: [String: CGFloat] = [:]
     static func system(_ size: CGFloat, _ weight: Font.Weight = .regular) -> Font { .system(size: size, weight: weight) }
     private static let geistLoaded: Bool = {
-        let url = Bundle.main.url(forResource: "Geist", withExtension: "woff2")
-            ?? URL(fileURLWithPath: "Resources/Geist.woff2")   // Probebilder aus .build heraus
+        let url = Bundle.main.url(forResource: "Geist", withExtension: "ttf")
+            ?? URL(fileURLWithPath: "Resources/Geist.ttf")   // Probebilder aus .build heraus
         guard FileManager.default.fileExists(atPath: url.path) else { return false }
         CTFontManagerRegisterFontsForURL(url as CFURL, .process, nil)
         return NSFont(name: "Geist", size: 12) != nil || NSFontManager.shared.availableMembers(ofFontFamily: "Geist") != nil
