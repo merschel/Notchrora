@@ -1,6 +1,6 @@
 # Contributing
 
-Great that you want to help. Bug reports and pull requests are welcome in English or German.
+Great that you want to help. Please write bug reports and pull requests in English.
 
 ## Build and test
 

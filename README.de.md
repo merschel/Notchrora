@@ -121,7 +121,7 @@ Das zweite Skript nimmt die Hooks aus Claude Code und den anderen Coding-KIs, l�
 
 ## Mitmachen
 
-Notchbeacon ist ein Swift Package mit AppKit und SwiftUI und wird ohne Xcode-Projekt gebaut. Wie du baust und testest, steht in [CONTRIBUTING.md](CONTRIBUTING.md) (auf Englisch), die Architektur und alle bekannten Fallstricke in [CLAUDE.md](CLAUDE.md). Sicherheitslücken bitte vertraulich melden, siehe [SECURITY.md](SECURITY.md).
+Notchbeacon ist ein Swift Package mit AppKit und SwiftUI und wird ohne Xcode-Projekt gebaut. Wie du baust und testest, steht in [CONTRIBUTING.md](CONTRIBUTING.md) (auf Englisch), die Architektur und alle bekannten Fallstricke in [CLAUDE.md](CLAUDE.md). Fehlerberichte und Pull Requests bitte auf Englisch. Sicherheitslücken bitte vertraulich melden, siehe [SECURITY.md](SECURITY.md).
 
 ## Lizenz
 

@@ -2,7 +2,7 @@
 
 Notchbeacon reads notifications and calendar events and answers permission requests for Claude Code. We take bugs in these places seriously.
 
-**Please do not report security issues as a public issue.** Report them confidentially through [Report a vulnerability](https://github.com/merschel/notchbeacon/security/advisories/new), in English or German. It helps to include the version (commit), the macOS version and the steps to reproduce. Please do not send real events, notifications or tokens.
+**Please do not report security issues as a public issue.** Report them confidentially through [Report a vulnerability](https://github.com/merschel/notchbeacon/security/advisories/new), in English. It helps to include the version (commit), the macOS version and the steps to reproduce. Please do not send real events, notifications or tokens.
 
 Only the current state of `main` is maintained. This is a spare-time project, so there are no guaranteed response times.
 
