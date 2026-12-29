@@ -1,113 +1,115 @@
 <h1 align="center">Notchbeacon</h1>
 
-<p align="center">Eine Insel am Notch deines Macs. Sie zeigt, woran Claude Code arbeitet, wann der nächste Termin ist, welche Musik läuft und was andere Apps melden.</p>
+<p align="center">A light and an island at your Mac's notch. It shows what Claude Code is working on, when your next meeting is, what music is playing and what other apps have to say.</p>
 
-<p align="center"><img src="docs/bilder/ueberblick.webp" width="840" alt="Die aufgeklappte Insel: Musik, Wetter und nächster Termin oben, darunter eine Claude-Session bei Schritt 3 von 5 mit Nutzungsständen, unten zwei Mitteilungen"></p>
+<p align="center"><b>English</b> · <a href="README.de.md">Deutsch</a></p>
 
-> **In English:** Notchbeacon is a notch companion for macOS 26 that shows live Claude Code sessions, lets you approve or deny permission requests, and brings your calendar, music and notifications into one place. You build it on your own Mac with one script. The interface is German only for now.
+<p align="center"><img src="docs/bilder/ueberblick.webp" width="840" alt="The open island: music, weather and next event at the top, below them a Claude session at step 3 of 5 with usage levels, and two notifications at the bottom"></p>
 
-Notchbeacon sitzt oben in der Mitte des Bildschirms, am Notch des MacBooks oder als Pille auf einem externen Monitor. Ruht der Zeiger darauf, klappt die Insel auf.
+> **Note:** The app itself is in German only for now, including the setup assistant. This page gives the German label in quotes wherever you need it.
 
-## Was Notchbeacon kann
+Notchbeacon sits at the top center of your screen, at the notch of your MacBook or as a pill on an external monitor. Rest the pointer on it and the island opens.
 
-- **Claude Code im Blick:** laufende Sessions mit Status, Fortschritt und Dauer, dazu die Nutzung der letzten fünf Stunden und der Woche. Am Notch verdeckt Notchbeacon nichts in der Menüleiste: Um ihn leuchtet ein Nordlicht, dessen Farbe zeigt, was Claude gerade tut, und das mit jedem fertigen Planschritt ein Stück weiter nach rechts wandert. Arbeiten mehrere Sessions zugleich, zeigen das weiße Punkte am linken Rand. Braucht Claude dich, wächst der Notch zur Seite und nennt den Grund.
-- **Fragen aus der Insel beantworten:** Stellt Claude Code eine Frage mit einer Antwort, klickst du sie direkt an, auch wenn Claude gerade vorn ist. Im Chat erscheint sie erst mit „In Claude beantworten“ oder nach 45 Sekunden. „Später“ hält sie bis zu zehn Minuten in der kleinen Insel offen.
-- **Freigaben aus der Insel:** erlauben oder ablehnen, ohne das Fenster zu wechseln. Bei riskanten Befehlen nennt Notchbeacon den Grund und sperrt das Tastenkürzel zum Erlauben.
-- **Andere Coding-KIs:** Codex, GitHub Copilot in VS Code, Grok Build (früher Cursor) und Antigravity erscheinen auf Wunsch genauso. Was dabei geht, steht [weiter unten](#andere-coding-kis).
-- **Kalender:** nächster Termin, Wochenübersicht, Erinnerungen, „Beitreten“ für Zoom, Teams und Meet. Auf Wunsch sagt Notchbeacon, wann du losgehen musst.
-- **Mitteilungen:** spiegelt, was andere Apps melden (Mail, Slack, Chrome und andere). Ein Filter legt fest, was die Insel aufklappen darf.
-- **Musik:** steuert Spotify von einer schmalen Lippe am rechten Bildschirmrand, auf Wunsch auch auf anderen Geräten im Haus. Oder das, was sonst gerade läuft, zum Beispiel YouTube Music im Browser (Einstellungen → Dock → „Musik kommt von“).
-- **Unten am Bildschirm:** der nächste Termin in der linken und die Claude-Nutzung in der rechten Ecke, auf Wunsch neben dem Dock. Dazu eine Ablage für Dateien.
-- **Zahlungen:** legt Claude eine geprüfte Rechnung bereit, zeigt die Insel den GiroCode zum Scannen mit der Banking-App. Notchbeacon zahlt nichts und schickt nichts weg.
-- **Arbeitsplatz:** Fokus-Timer, Verlauf der Zwischenablage, Mitschnitt von Calls (nur Ton) mit Transkript auf dem Gerät.
-- **Kleinigkeiten:** Wetter, Besprechungsmodus.
+## What Notchbeacon can do
 
-<p align="center"><img src="docs/bilder/freigabe.webp" width="840" alt="Claude bittet um eine Freigabe: Der Ring leuchtet golden, darunter stehen der Befehl npm test und die Knöpfe Ablehnen und Erlauben"></p>
+- **Keep an eye on Claude Code:** running sessions with status, progress and duration, plus your usage over the last five hours and the week. At the notch, Notchbeacon covers nothing in your menu bar: northern lights glow around it, their color shows what Claude is doing right now, and they move a little further to the right with every finished step of the plan. When several sessions are working at once, white dots on the left edge show how many. When Claude needs you, the notch grows sideways and tells you why.
+- **Answer questions from the island:** when Claude Code asks a single-choice question, you click the answer right there, even if Claude is in front. The question only appears in the chat once you choose “In Claude beantworten” (answer in Claude) or after 45 seconds. “Später” (later) keeps it open in the small island for up to ten minutes.
+- **Approve from the island:** allow or deny without switching windows. For risky commands, Notchbeacon tells you why they are risky and blocks the keyboard shortcut for allowing them.
+- **Other coding AIs:** Codex, GitHub Copilot in VS Code, Grok Build (formerly Cursor) and Antigravity can show up the same way. What works with each is listed [below](#other-coding-ais).
+- **Calendar:** next event, week view, reminders, and a join button for Zoom, Teams and Meet. If you like, Notchbeacon tells you when it is time to leave.
+- **Notifications:** mirrors what other apps report (Mail, Slack, Chrome and others). A filter decides what may open the island.
+- **Music:** controls Spotify from a slim lip at the right edge of the screen, on other devices in your home too if you like. Or whatever else is playing, such as YouTube Music in the browser (“Einstellungen” → “Dock” → “Musik kommt von”).
+- **At the bottom of the screen:** your next event in the left corner and your Claude usage in the right one, or next to the Dock if you prefer. There is also a shelf for files.
+- **Payments:** when Claude has prepared a checked invoice, the island shows the GiroCode (a payment QR code) to scan with your banking app. Notchbeacon pays nothing and sends nothing.
+- **Workspace:** focus timer, clipboard history, and call recording (audio only) with on-device transcription.
+- **Little things:** weather, meeting mode.
 
-## Voraussetzungen
+<p align="center"><img src="docs/bilder/freigabe.webp" width="840" alt="Claude asks for permission: the ring glows golden, below it are the command npm test and the buttons for deny and allow"></p>
 
-- macOS 26 (Tahoe) oder neuer
-- die Claude-App für den Mac mit dem Reiter „Code“ oder Claude Code im Terminal
-- Apples Command Line Tools; fehlen sie, öffnet das Installationsskript den Dialog dafür
+## Requirements
 
-## Installieren
+- macOS 26 (Tahoe) or later
+- the Claude app for Mac with the “Code” tab, or Claude Code in the terminal
+- Apple's Command Line Tools; if they are missing, the install script opens the dialog for them
 
-Am einfachsten über Claude. Im Reiter „Code“ der Claude-App einen Ordner wählen und schreiben:
+## Install
 
-> Installiere Notchbeacon aus dem Repo `merschel/notchbeacon` und führe mich durch die Einrichtung. Halte dich an die CLAUDE.md im Repo.
+The easiest way is through Claude. Pick a folder in the “Code” tab of the Claude app and write:
 
-Von Hand:
+> Install Notchbeacon from the repo `merschel/notchbeacon` and walk me through the setup in English. Follow the CLAUDE.md in the repo.
+
+By hand:
 
 ```bash
 git clone https://github.com/merschel/notchbeacon.git ~/Notchbeacon
 ~/Notchbeacon/install.sh
 ```
 
-Das Skript prüft die Voraussetzungen, legt einmalig ein eigenes Signatur-Zertifikat an, baut die App nach `/Programme` und startet sie. Danach öffnet sich der Einrichtungsassistent.
+The script checks the requirements, creates its own signing certificate once, builds the app into `/Applications` and starts it. After that, the setup assistant opens.
 
-## Einrichten
+## Set up
 
-Alles ist freiwillig und lässt sich später nachholen: Zahnrad oben rechts in der offenen Insel → Hilfe → „Einrichtung erneut öffnen“.
+Everything is optional and can be done later: gear icon at the top right of the open island → “Hilfe” → “Einrichtung erneut öffnen”.
 
-| Schritt | Wozu | Was du tust |
+| Step | What for | What you do |
 |---|---|---|
-| Claude verbinden | Sessions, Status und Freigaben in der Insel | ein Klick, danach Claude-Sessions neu starten |
-| Weitere KIs | Codex, Copilot, Grok Build, Antigravity in der Insel | „Verbinden“ klicken, bei Codex danach die Hooks bestätigen |
-| Kalender | Termine und Erinnerungen | „Vollzugriff erlauben“ im Dialog von macOS |
-| Mitteilungen | Mitteilungen anderer Apps | Festplattenvollzugriff für Notchbeacon einschalten, Notchbeacon neu starten |
-| Extras | Wetter-Ort, Farben | nach Geschmack |
+| Connect Claude (“Claude”) | sessions, status and approvals in the island | one click, then restart your Claude sessions |
+| Other AIs (“Weitere KIs”) | Codex, Copilot, Grok Build, Antigravity in the island | click “Verbinden”; for Codex, confirm the hooks afterwards |
+| Calendar (“Kalender”) | events and reminders | allow full access in the macOS dialog |
+| Notifications (“Mitteilungen”) | notifications from other apps | turn on Full Disk Access for Notchbeacon, then restart Notchbeacon |
+| Extras (“Extras”) | weather location, colors | up to you |
 
-Weitere Freigaben (Standort, Mikrofon, Systemaudio, Steuerung von Spotify) fragt macOS erst ab, wenn du die Funktion benutzt.
+macOS asks for other permissions (location, microphone, system audio, control of Spotify) only when you use the feature.
 
-## Andere Coding-KIs
+## Other coding AIs
 
-Notchbeacon hört überall auf die Hooks, die das Werkzeug selbst anbietet. Deshalb geht nicht bei jedem gleich viel:
+Notchbeacon always listens to the hooks that the tool itself offers. That is why not everything works with each of them:
 
-| | arbeitet / fertig | braucht dich | Freigabe aus der Insel | Nutzungsstände |
+| | working / done | needs you | approve from the island | usage levels |
 |---|---|---|---|---|
-| Claude Code | ja | ja | ja | ja |
-| Codex (ChatGPT-App, Terminal, VS Code) | ja | bei Freigaben | ja | nein |
-| GitHub Copilot (VS Code, Terminal) | ja | bei Fragen; bei Freigaben sicher nur im Terminal | nein | nein |
-| Grok Build, früher Cursor | ja | nur bei Fehlern | nein | nein |
-| Antigravity | ja | bei Fragen und Fehlern | nein | nein |
+| Claude Code | yes | yes | yes | yes |
+| Codex (ChatGPT app, terminal, VS Code) | yes | for approvals | yes | no |
+| GitHub Copilot (VS Code, terminal) | yes | for questions; for approvals reliably only in the terminal | no | no |
+| Grok Build, formerly Cursor | yes | only on errors | no | no |
+| Antigravity | yes | for questions and errors | no | no |
 
-Codex fragt nach dem Verbinden einmal, ob es Notchbeacons Hooks vertrauen soll: in der ChatGPT-App unter Einstellungen → Hooks, im Terminal mit `/hooks`. Wartet dort eine Freigabe, erscheint sie zuerst in der Insel; nach 45 Sekunden ohne Antwort oder mit „In Codex ansehen“ fragt Codex selbst. Aufgaben in der Cloud laufen nicht auf deinem Mac und erscheinen deshalb nicht.
+After connecting, Codex asks once whether it should trust Notchbeacon's hooks: in the ChatGPT app under Settings → Hooks, in the terminal with `/hooks`. When an approval is waiting there, it appears in the island first; after 45 seconds without an answer, or with “In Codex ansehen” (view in Codex), Codex asks by itself. Tasks in the cloud do not run on your Mac and therefore do not show up.
 
-Die vier Anbindungen sind neu. Codex ist mit der ChatGPT-App getestet, die anderen drei folgen bisher nur der Dokumentation der Hersteller (Stand Dezember 2026).
+These four connections are new. Codex has been tested with the ChatGPT app; the other three only follow the vendors' documentation so far (as of December 2026).
 
-## Datenschutz
+## Privacy
 
-Notchbeacon hat keinen eigenen Server, kein Konto und keine Nutzungsstatistik. Diese Funktionen sprechen mit der Außenwelt:
+Notchbeacon has no server of its own, no account and no usage statistics. These features talk to the outside world:
 
-| Funktion | Wohin | Was |
+| Feature | Where to | What |
 |---|---|---|
-| Wetter | Open-Meteo | der Ort, den du einträgst, und seine gerundeten Koordinaten |
-| Losgehen | Apple Karten | Adresse des Termins und dein Standort |
-| Route öffnen | Google Maps im Browser | Adresse des Termins, erst nach deinem Klick |
-| Spotify-Geräte | Spotify | Anmeldung mit deiner eigenen Client-ID, Steuerbefehle |
-| Cover | Bild-Server von Spotify | Abruf des Bildes zum laufenden Titel |
-| Sonos | dein WLAN | Suche nach Lautsprechern, Steuerbefehle |
-| Transkript | Apple | lädt einmalig das Sprachmodell, die Aufnahme bleibt auf dem Mac |
-| Claude-Nutzung | Anthropic, über das installierte Claude Code | Abfrage deiner Nutzungsstände, läuft von selbst, sobald Claude Code da ist |
-| Datei oder Auftrag an Claude | Claude-App | was du selbst übergibst |
+| Weather | Open-Meteo | the place you enter and its rounded coordinates |
+| Time to leave | Apple Maps | the address of the event and your location |
+| Open route | Google Maps in the browser | the address of the event, only after you click |
+| Spotify devices | Spotify | sign-in with your own client ID, playback commands |
+| Cover art | Spotify's image server | fetches the picture for the current track |
+| Sonos | your Wi-Fi | search for speakers, playback commands |
+| Transcript | Apple | downloads the speech model once; the recording stays on your Mac |
+| Claude usage | Anthropic, through the installed Claude Code | queries your usage levels, runs by itself as soon as Claude Code is there |
+| File or task for Claude | Claude app | whatever you hand over yourself |
 
-Das liegt auf deinem Mac:
+This is stored on your Mac:
 
-- `~/.claude/settings.json`: Beim Verbinden mit Claude kommen Hook-Einträge dazu. Vorher entsteht einmalig die Sicherung `settings.json.vor-notchbeacon`, fremde Einträge bleiben stehen.
-- Ebenso, nur wenn du sie verbindest: `~/.codex/hooks.json`, `~/.copilot/hooks/notchbeacon.json`, `~/.cursor/hooks.json` und `~/.gemini/config/hooks.json`.
-- `~/Library/Application Support/Notchbeacon/`: Hook-Skripte, kurzlebige Ereignisse, Filterregeln und die Spotify-Anmeldung (nur für dein Benutzerkonto lesbar). Prompts, Dateiinhalte und Ausgaben von Werkzeugen lassen die Hooks weg. Bei einer Freigabe steht dort kurz, was du erlauben sollst, also der Befehl oder die Angaben des Werkzeugs, bei einer Frage von Claude ihr Wortlaut und die Antworten zur Auswahl. Notchbeacon löscht diese Dateien, sobald es sie gelesen hat.
-- `~/Claude/Notchbeacon/Zahlungen/`: offene Zahlungen als JSON-Dateien, nur wenn du sie dort ablegst oder ablegen lässt. „Erledigt“ verschiebt sie in den Papierkorb.
-- `~/Library/Logs/Notchbeacon.log`: Protokoll ohne Termin-, Projekt- und Dateinamen, höchstens zweimal 1 MB.
-- `~/Documents/Notchbeacon Mitschnitte/`: Aufnahmen und Transkripte, nur wenn du selbst aufnimmst.
-- Anmelde-Schlüsselbund: das selbst erzeugte Zertifikat „Notchbeacon Dev“.
+- `~/.claude/settings.json`: connecting to Claude adds hook entries. Before that, a one-time backup `settings.json.vor-notchbeacon` is created; entries from others stay in place.
+- Likewise, only if you connect them: `~/.codex/hooks.json`, `~/.copilot/hooks/notchbeacon.json`, `~/.cursor/hooks.json` and `~/.gemini/config/hooks.json`.
+- `~/Library/Application Support/Notchbeacon/`: hook scripts, short-lived events, filter rules and the Spotify sign-in (readable only by your user account). The hooks leave out prompts, file contents and tool output. For an approval, the folder briefly holds what you are asked to allow, that is, the command or the tool's details; for a question from Claude, its wording and the possible answers. Notchbeacon deletes these files as soon as it has read them.
+- `~/Claude/Notchbeacon/Zahlungen/`: open payments as JSON files, only if you put them there or have them put there. “Erledigt” (done) moves them to the Trash.
+- `~/Library/Logs/Notchbeacon.log`: a log without names of events, projects or files, at most two files of 1 MB.
+- `~/Documents/Notchbeacon Mitschnitte/`: recordings and transcripts, only if you record something yourself.
+- Login keychain: the self-made certificate “Notchbeacon Dev”.
 
-**Mitschnitte:** Nimm nur auf, wenn alle Beteiligten vorher zugestimmt haben. In Deutschland ist das heimliche Aufnehmen nicht öffentlicher Gespräche strafbar (§ 201 StGB).
+**Recordings:** only record when everyone involved has agreed beforehand. In Germany, secretly recording non-public conversations is a criminal offense (Section 201 of the Criminal Code). Other countries have their own rules.
 
-## Gut zu wissen
+## Good to know
 
-Notchbeacon nutzt an drei Stellen Schnittstellen, die niemand zusichert: die Datenbank der Mitteilungszentrale, die Sitzungslinks der Claude-App und die Nutzungsabfrage von Claude Code. Ein Update von macOS oder Claude kann diese Funktionen vorübergehend lahmlegen. Die Risiko-Erkennung bei Freigaben ist eine Hilfe und ersetzt nicht den Blick auf den Befehl.
+In three places, Notchbeacon uses interfaces that nobody guarantees: the Notification Center database, the session links of the Claude app and the usage query of Claude Code. An update of macOS or Claude can break these features for a while. The risk detection for approvals is an aid and does not replace looking at the command.
 
-## Aktualisieren und entfernen
+## Update and remove
 
 ```bash
 cd ~/Notchbeacon && git pull && ./install.sh
@@ -117,14 +119,14 @@ cd ~/Notchbeacon && git pull && ./install.sh
 ~/Notchbeacon/uninstall.sh
 ```
 
-Das zweite Skript nimmt die Hooks aus Claude Code und den anderen Coding-KIs, löscht die App und nennt dir, was liegen bleibt.
+The second script removes the hooks from Claude Code and the other coding AIs, deletes the app and tells you what is left behind.
 
-## Mitmachen
+## Contributing
 
-Notchbeacon ist ein Swift Package mit AppKit und SwiftUI und wird ohne Xcode-Projekt gebaut. Wie du baust und testest, steht in [CONTRIBUTING.md](CONTRIBUTING.md), die Architektur und alle bekannten Fallstricke in [CLAUDE.md](CLAUDE.md). Sicherheitslücken bitte vertraulich melden, siehe [SECURITY.md](SECURITY.md).
+Notchbeacon is a Swift package using AppKit and SwiftUI and is built without an Xcode project. How to build and test is described in [CONTRIBUTING.md](CONTRIBUTING.md), the architecture and all known pitfalls in [CLAUDE.md](CLAUDE.md) (both in German). Bug reports and pull requests are welcome in English or German. Please report security issues confidentially, see [SECURITY.md](SECURITY.md).
 
-## Lizenz
+## License
 
-Notchbeacon ist aus einem Projekt von Dennie Trost hervorgegangen und wird hier eigenständig weiterentwickelt. Es steht unter der [MIT-Lizenz](LICENSE). Die Schrift Geist steht unter der [SIL Open Font License](Resources/Geist-OFL.txt).
+Notchbeacon grew out of a project by Dennie Trost and is developed independently here. It is available under the [MIT License](LICENSE). The Geist typeface is available under the [SIL Open Font License](Resources/Geist-OFL.txt).
 
-Notchbeacon ist ein unabhängiges Projekt und steht in keiner Verbindung zu Anthropic, Apple, Spotify, Sonos, Google, OpenAI, Microsoft, GitHub oder xAI. Alle Marken gehören ihren Inhabern.
+Notchbeacon is an independent project and is not affiliated with Anthropic, Apple, Spotify, Sonos, Google, OpenAI, Microsoft, GitHub or xAI. All trademarks belong to their owners.
