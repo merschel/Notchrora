@@ -7,7 +7,7 @@ enum MusicFrom: String, CaseIterable {
     /// Whatever macOS reports as playing: a browser with YouTube Music, a podcast app, a video.
     case system
 
-    var title: String { self == .spotify ? "Spotify" : "Browser und andere Apps" }
+    var title: String { self == .spotify ? "Spotify" : L("Browser and other apps") }
 }
 
 /// Reads what macOS reports as playing and sends the media keys to it.
@@ -115,7 +115,7 @@ final class NowPlayingSource {
         helper?.terminate(); helper = nil
     }
 
-    static let closed = "macOS verrät gerade nicht, was läuft."
+    static let closed = L("macOS isn’t telling what is playing right now.")
 
     private func ended(_ mine: Int, after seconds: Double) {
         guard turn == mine else { return }
@@ -209,7 +209,8 @@ final class NowPlayingSource {
         win.isReleasedWhenClosed = false; win.contentView = v
         defer { win.contentView = nil; win.close() }
         v.setOpen(true)
-        check(v.toneState.moving && v.toneState.rest == 0, "Farbe der Lippe blendet beim Öffnen nicht aus")
+        // With "Reduce motion" the lip does not grow, so its colour has nothing to fade along with. GitHub's Macs run that way.
+        check(v.toneState.moving != Motion.reduced && v.toneState.rest == 0, "Farbe der Lippe blendet beim Öffnen nicht aus")
         v.setOpen(false, animated: false)
         check(!v.toneState.moving && v.toneState.rest == 0, "Farbe der Lippe bleibt am Menü stehen")
         s.show(.broken)

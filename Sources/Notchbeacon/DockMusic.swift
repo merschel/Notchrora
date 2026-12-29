@@ -460,15 +460,14 @@ enum LipSpot {
         check("schließt mit Maus darüber", decide(open: true, wants: true, held: 5))
         check("Insel schließt nicht sofort", IslandModel.closeDelay == 0)
         // Regler-Vorgabe: alter Standard 0,2 → 0,4, eigene Werte bleiben, nur einmal.
-        if let d = UserDefaults(suiteName: "notchbeacon.selbsttest.\(UUID().uuidString)") {
-            check("Vorgabe ohne Wert nicht 0,4", IslandModel.migratedHoverDelay(d) == 0.4)
-            d.removeObject(forKey: "hoverDelayDock"); d.set(0.2, forKey: "hoverDelay")
-            check("alter Standard 0,2 nicht angehoben", IslandModel.migratedHoverDelay(d) == 0.4)
-            d.set(0.2, forKey: "hoverDelay")
-            check("nach dem Anheben wieder verändert", IslandModel.migratedHoverDelay(d) == 0.2)
-            d.removeObject(forKey: "hoverDelayDock"); d.set(0.6, forKey: "hoverDelay")
-            check("eigener Wert verändert", IslandModel.migratedHoverDelay(d) == 0.6)
-        }
+        let d = TestDefaults()
+        check("Vorgabe ohne Wert nicht 0,4", IslandModel.migratedHoverDelay(d) == 0.4)
+        d.removeObject(forKey: "hoverDelayDock"); d.set(0.2, forKey: "hoverDelay")
+        check("alter Standard 0,2 nicht angehoben", IslandModel.migratedHoverDelay(d) == 0.4)
+        d.set(0.2, forKey: "hoverDelay")
+        check("nach dem Anheben wieder verändert", IslandModel.migratedHoverDelay(d) == 0.2)
+        d.removeObject(forKey: "hoverDelayDock"); d.set(0.6, forKey: "hoverDelay")
+        check("eigener Wert verändert", IslandModel.migratedHoverDelay(d) == 0.6)
         check("Abfrage nicht 15/s", pollRate == 15)
         // Fortschritt: läuft mit der Zeit weiter, steht in der Pause, bleibt in 0…1.
         let t0 = Date(timeIntervalSince1970: 0)
@@ -591,7 +590,7 @@ extension IslandModel {
         }
     }
 
-    static let spotifyLocked = "Notchbeacon darf Spotify nicht steuern. Hier klicken und Spotify einschalten."
+    static let spotifyLocked = L("Notchbeacon isn’t allowed to control Spotify. Click here and turn on Spotify.")
     /// Schickt Spotify „play“ und prüft, ob es spielt. Frisch gestartet ist Spotify oft noch nicht bereit – dann nochmal.
     /// Fehlt die Freigabe unter Automation, sagt das Menü es, statt still nichts zu tun.
     private func spotifyPlay(tries: Int) {
@@ -714,7 +713,7 @@ fileprivate struct LipGlyph: View {
             .font(.system(size: 5.5, weight: .bold))
             .foregroundStyle(playing ? Theme.onIce : DockInk.faint)
             .frame(width: LipSpot.depth, height: LipSpot.length)
-            .accessibilityLabel(playing ? "Musik läuft" : "Musik")
+            .accessibilityLabel(playing ? L("Music playing") : L("Music"))
     }
 }
 
@@ -1147,7 +1146,7 @@ struct MusicLipMenu: View {
                     HStack(spacing: 8) {
                         Cover(image: t.artwork, size: LipSpot.coverSize, radius: LipSpot.itemRadius)
                         VStack(alignment: .leading, spacing: 4) {
-                            Text(model.discreet ? (t.isPlaying ? "Musik läuft" : "Pausiert") : t.title)
+                            Text(model.discreet ? (t.isPlaying ? L("Music playing") : L("Paused")) : t.title)
                                 .font(Theme.font(TypeScale.body, .semibold)).foregroundStyle(LipInk.title)
                             if !model.discreet { Text(t.artist).font(Theme.font(TypeScale.small)).foregroundStyle(LipInk.second) }
                         }
@@ -1156,7 +1155,7 @@ struct MusicLipMenu: View {
                     }
                     .contentShape(Rectangle())
                 }
-                .buttonStyle(.press).help("\(model.musicFrom == .spotify ? "Spotify" : Apps.name(model.musicApp)) öffnen")
+                .buttonStyle(.press).help(L("Open \(model.musicFrom == .spotify ? "Spotify" : Apps.name(model.musicApp))"))
                 if model.musicFrom == .spotify { rooms.padding(.trailing, -LipSpot.roomsOptical) }
             }
             .frame(height: LipSpot.coverSize)
@@ -1165,9 +1164,9 @@ struct MusicLipMenu: View {
             .frame(height: LipSpot.barHeight + LipSpot.barToTimes + LipSpot.timesHeight)
             Spacer().frame(height: LipSpot.timesToKeys)
             HStack(spacing: LipSpot.keySpacing) {
-                key("backward.fill", "Zurück", 13) { model.musicCommand("previous track") }
-                key(t.isPlaying ? "pause.fill" : "play.fill", t.isPlaying ? "Pause" : "Abspielen", 18) { model.musicCommand("playpause") }
-                key("forward.fill", "Weiter", 13) { model.musicCommand("next track") }
+                key("backward.fill", L("Previous"), 13) { model.musicCommand("previous track") }
+                key(t.isPlaying ? "pause.fill" : "play.fill", t.isPlaying ? L("Pause") : L("Play"), 18) { model.musicCommand("playpause") }
+                key("forward.fill", L("Next"), 13) { model.musicCommand("next track") }
             }
             .frame(maxWidth: .infinity).frame(height: LipSpot.keySize)
             Spacer().frame(height: LipSpot.keysToRoom)
@@ -1187,13 +1186,13 @@ struct MusicLipMenu: View {
             HStack(spacing: 8) {
                 Cover(image: nil, size: LipSpot.coverSize, radius: LipSpot.itemRadius).opacity(0.5)
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("Nichts läuft").font(Theme.font(TypeScale.body, .medium)).foregroundStyle(LipInk.title)
-                    Text(model.musicFrom == .spotify ? "Spotify ist gerade still" : "Starte Musik im Browser").font(Theme.font(TypeScale.small)).foregroundStyle(LipInk.second)
+                    Text(L("Nothing playing")).font(Theme.font(TypeScale.body, .medium)).foregroundStyle(LipInk.title)
+                    Text(model.musicFrom == .spotify ? L("Spotify is quiet right now") : L("Start music in your browser")).font(Theme.font(TypeScale.small)).foregroundStyle(LipInk.second)
                     if let h = model.musicHint {
                         let line = Text(h).font(Theme.font(TypeScale.caption)).foregroundStyle(LipInk.accent(or: LipInk.title)).lineLimit(2).fixedSize(horizontal: false, vertical: true)
                         if h == IslandModel.spotifyLocked {
                             Button { NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Automation")!) } label: { line }
-                                .buttonStyle(.press).help("Systemeinstellungen → Automation öffnen")
+                                .buttonStyle(.press).help(L("Open System Settings → Automation"))
                         } else { line }
                     }
                 }
@@ -1204,7 +1203,7 @@ struct MusicLipMenu: View {
                 HStack(spacing: 8) {
                     // Sofort quittieren: Nach dem Klick steht schon „Spielt gleich …“, bis Spotify spielt oder aufgibt.
                     Image(systemName: model.musicFrom == .system ? "arrow.up.right" : model.musicStarting ? "pause.fill" : "play.fill").font(.system(size: 11, weight: .bold))
-                    Text(model.musicFrom == .system ? "YouTube Music öffnen" : model.musicStarting ? "Spielt gleich …" : "Spotify fortsetzen").font(Theme.font(TypeScale.body, .medium))
+                    Text(model.musicFrom == .system ? L("Open YouTube Music") : model.musicStarting ? L("Starting …") : L("Resume Spotify")).font(Theme.font(TypeScale.body, .medium))
                 }
                 .foregroundStyle(hovered == "resume" ? Theme.onIce : LipInk.button)
                 .frame(maxWidth: .infinity).frame(height: 32)
@@ -1225,7 +1224,7 @@ struct MusicLipMenu: View {
         let devices = model.spotifyDevices
         return Menu {
             if !model.spotifyConnected {
-                Button("Mit Spotify verbinden …") { model.openSettings?() }
+                Button(L("Connect to Spotify …")) { model.openSettings?() }
             } else {
                 if !devices.isEmpty {
                     Section("Spotify Connect") {
@@ -1236,7 +1235,7 @@ struct MusicLipMenu: View {
                         }
                     }
                 }
-                if devices.isEmpty { Text("Keine Räume gefunden") }
+                if devices.isEmpty { Text(L("No rooms found")) }
             }
         } label: {
             Image(systemName: elsewhere ? "hifispeaker.2.fill" : "hifispeaker.fill").font(.system(size: 12, weight: .semibold))
@@ -1246,7 +1245,7 @@ struct MusicLipMenu: View {
                 .contentShape(Circle())
         }
         .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
-        .help("Raum wählen").accessibilityLabel("Raum wählen")
+        .help(L("Choose a room")).accessibilityLabel(L("Choose a room"))
         .onHover { h in
             withAnimation(.easeOut(duration: 0.15)) { hovered = h ? "rooms" : (hovered == "rooms" ? nil : hovered) }
             if h, model.spotifyConnected {
@@ -1286,7 +1285,7 @@ fileprivate final class LipHost<V: View>: NSHostingView<V> {
 private struct LipTouch: View {
     @ObservedObject var model: IslandModel
     var body: some View {
-        Color.clear.contentShape(Rectangle()).accessibilityElement().accessibilityLabel(model.track?.isPlaying == true ? "Musik läuft" : "Musik")
+        Color.clear.contentShape(Rectangle()).accessibilityElement().accessibilityLabel(model.track?.isPlaying == true ? L("Music playing") : L("Music"))
     }
 }
 

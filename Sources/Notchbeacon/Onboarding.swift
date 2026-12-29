@@ -23,7 +23,7 @@ final class OnboardingWindow: NSObject, NSWindowDelegate {
         if window == nil {
             let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 760, height: 540),
                              styleMask: [.titled, .closable], backing: .buffered, defer: false)
-            w.title = "Notchbeacon einrichten"
+            w.title = L("Set up Notchbeacon")
             w.isReleasedWhenClosed = false
             w.delegate = self
             w.contentView = NSHostingView(rootView: OnboardingView(model: model) { [weak self] in self?.finish() })
@@ -79,18 +79,18 @@ struct SetupStatus: Equatable {
     var report: String {
         func line(_ ok: Bool, _ name: String, _ todo: String) -> String { (ok ? "✓ " : "– ") + name + (ok ? "" : " – " + todo) }
         return ([
-            line(hooks == .connected, "Claude Code verbunden",
-                 hooks == .unreadable ? "~/.claude/settings.json ist kein gültiges JSON" : "im Assistenten „Mit Claude verbinden“ klicken"),
+            line(hooks == .connected, L("Claude Code connected"),
+                 hooks == .unreadable ? L("~/.claude/settings.json is not valid JSON") : L("click “Connect to Claude” in the setup assistant")),
         ] + Agent.others.compactMap { a in others[a].map {
-            line($0 == .connected, "\(a.name) verbunden (optional)",
-                 $0 == .unreadable ? "~/\(a.settingsPath) ist kein gültiges JSON" : "im Assistenten unter „Weitere KIs“ verbinden")
+            line($0 == .connected, L("\(a.name) connected (optional)"),
+                 $0 == .unreadable ? L("~/\(a.settingsPath) is not valid JSON") : L("connect it in the setup assistant under “Other AIs”"))
         } } + [
-            line(claudeApp, "Claude-App gefunden", "Claude für den Mac installieren (für Sprung zur Session und Nutzungsstände)"),
-            line(calendar == .fullAccess && calendars != 0, "Kalenderzugriff", calendar == .fullAccess
-                 ? "erteilt, aber kein Konto gefunden: Systemeinstellungen → Internetaccounts → Konto hinzufügen, „Kalender“ einschalten"
-                 : "im Assistenten erlauben oder Systemeinstellungen → Datenschutz & Sicherheit → Kalender → Notchbeacon: Vollzugriff"),
-            line(notices, "Mitteilungen anderer Apps lesbar", "Systemeinstellungen → Datenschutz & Sicherheit → Festplattenvollzugriff → Notchbeacon einschalten, dann Notchbeacon neu starten"),
-            line(accessibility, "Bedienungshilfen (optional, für Anzeigen am Dock)", "Systemeinstellungen → Datenschutz & Sicherheit → Bedienungshilfen → Notchbeacon einschalten"),
+            line(claudeApp, L("Claude app found"), L("install Claude for Mac (needed to jump to sessions and for usage levels)")),
+            line(calendar == .fullAccess && calendars != 0, L("Calendar access"), calendar == .fullAccess
+                 ? L("granted, but no account found: System Settings → Internet Accounts → add account, turn on “Calendars”")
+                 : L("allow it in the setup assistant or in System Settings → Privacy & Security → Calendars → Notchbeacon: Full Access")),
+            line(notices, L("Notifications from other apps readable"), L("System Settings → Privacy & Security → Full Disk Access → turn on Notchbeacon, then restart Notchbeacon")),
+            line(accessibility, L("Accessibility (optional, for displays next to the Dock)"), L("System Settings → Privacy & Security → Accessibility → turn on Notchbeacon")),
         ]).joined(separator: "\n")
     }
 }
@@ -106,7 +106,7 @@ private struct OnboardingView: View {
     @State private var copied = ""
     private let tick = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
 
-    private static let steps = ["Willkommen", "Claude", "Weitere KIs", "Kalender", "Mitteilungen", "Extras", "Fertig"]
+    private static let steps = [L("Welcome"), "Claude", L("Other AIs"), L("Calendar"), L("Notifications"), L("Extras"), L("Done")]
 
     private func ok(_ i: Int) -> Bool? {
         switch i {
@@ -160,13 +160,13 @@ private struct OnboardingView: View {
                     .padding(.horizontal, 26).padding(.top, 24)
                 Divider()
                 HStack {
-                    if step > 0 { Button("Zurück") { step -= 1 } }
+                    if step > 0 { Button(L("Back")) { step -= 1 } }
                     Spacer()
                     if step < Self.steps.count - 1 {
-                        Button(ok(step) == false ? "Überspringen" : "Weiter") { step += 1 }.keyboardShortcut(.defaultAction)
+                        Button(ok(step) == false ? L("Skip") : L("Next")) { step += 1 }.keyboardShortcut(.defaultAction)
                     } else {
-                        Button("Vorführung zeigen") { close(); model.runTour() }
-                        Button("Los geht’s") { close() }.keyboardShortcut(.defaultAction)
+                        Button(L("Show demo")) { close(); model.runTour() }
+                        Button(L("Let’s go")) { close() }.keyboardShortcut(.defaultAction)
                     }
                 }
                 .padding(.horizontal, 20).padding(.vertical, 12)
@@ -219,13 +219,7 @@ private struct OnboardingView: View {
         DispatchQueue.main.asyncAfter(deadline: .now() + 2) { if copied == text { copied = "" } }
     }
 
-    private func restart() {
-        let p = Process()
-        p.executableURL = URL(fileURLWithPath: "/bin/sh")
-        p.arguments = ["-c", "sleep 1; open '\(Bundle.main.bundlePath)'"]
-        try? p.run()
-        NSApp.terminate(nil)
-    }
+    private func restart() { Relaunch.now() }
 
     // MARK: Seiten
 
@@ -242,24 +236,24 @@ private struct OnboardingView: View {
     }
 
     @ViewBuilder private var welcome: some View {
-        title("Willkommen an Bord", "Notchbeacon ist die kleine Insel oben in der Mitte deines Bildschirms. Sie zeigt, woran Claude arbeitet, deinen nächsten Termin, Musik und Mitteilungen – und klappt auf, wenn du mit dem Zeiger darauf ruhst.")
-        point("1", "**Zeiger auf die Insel** – sie klappt auf. Zeiger weg – sie klappt wieder zu.")
-        point("2", "Das **Zahnrad** oben rechts in der offenen Insel oder der Ring in der Menüleiste öffnet die Einstellungen.")
-        point("3", "**Dateien auf die Insel ziehen** legt sie für kurze Zeit in der Ablage ab.")
+        title(L("Welcome aboard"), L("Notchbeacon is the small island at the top centre of your screen. It shows what Claude is working on, your next event, music and notifications, and it expands when you rest the pointer on it."))
+        point("1", L("**Pointer on the island:** it expands. Pointer away: it closes again."))
+        point("2", L("The **gear** at the top right of the open island, or the ring in the menu bar, opens the settings."))
+        point("3", L("**Drag files onto the island** to park them on the shelf for a while."))
         Spacer().frame(height: 6)
-        note("Die nächsten Schritte verbinden Notchbeacon mit Claude, deinem Kalender und den Mitteilungen deiner Apps. Einige Freigaben kann nur du selbst in den Systemeinstellungen erteilen – der Assistent öffnet jeweils die richtige Stelle und zeigt, sobald es geklappt hat. Du kannst jeden Schritt überspringen und später über Einstellungen → Hilfe zurückkommen.")
+        note(L("The next steps connect Notchbeacon to Claude, your calendar and your apps’ notifications. Only you can grant some of the permissions, in System Settings. The assistant opens the right place each time and shows when it has worked. You can skip any step and come back later via Settings → Help."))
     }
 
     @ViewBuilder private var claude: some View {
-        title("Claude verbinden", "Damit die Insel zeigt, woran Claude Code arbeitet, wann es fertig ist und wann es eine Freigabe braucht, trägt Notchbeacon ein paar Hooks in die Einstellungen von Claude Code ein.")
+        title(L("Connect Claude"), L("Notchbeacon adds a few hooks to Claude Code’s settings so the island can show what Claude Code is working on, when it is done and when it needs an approval."))
         switch status.hooks {
-        case .connected: state(true, "Claude Code ist verbunden.", "")
-        case .partial: state(false, "", "Die Verbindung ist unvollständig – bitte erneut verbinden.")
-        case .missing: state(false, "", "Claude Code ist noch nicht verbunden.")
-        case .unreadable: state(false, "", "Die Datei ~/.claude/settings.json ist beschädigt. Notchbeacon fasst sie nicht an.")
+        case .connected: state(true, L("Claude Code is connected."), "")
+        case .partial: state(false, "", L("The connection is incomplete. Please connect again."))
+        case .missing: state(false, "", L("Claude Code is not connected yet."))
+        case .unreadable: state(false, "", L("The file ~/.claude/settings.json is damaged. Notchbeacon won’t touch it."))
         }
         if status.hooks != .connected, status.hooks != .unreadable {
-            Button("Mit Claude verbinden") {
+            Button(L("Connect to Claude")) {
                 do { try ClaudeHooks.install(); hookError = "" } catch { hookError = error.localizedDescription }
                 status = .read(model: model)
             }
@@ -267,52 +261,52 @@ private struct OnboardingView: View {
         }
         if !hookError.isEmpty { Text(hookError).font(.system(size: 12)).foregroundStyle(.red) }
         if status.hooks == .connected {
-            note("Wichtig: Die Hooks gelten erst für Sessions, die danach beginnen. Eine laufende Claude-Session erscheint erst in der Insel, wenn du sie neu startest oder eine neue öffnest.")
+            note(L("Important: the hooks only apply to sessions that start afterwards. A Claude session that is already running appears in the island once you restart it or open a new one."))
         }
         Spacer().frame(height: 2)
-        note("Was dabei passiert: Notchbeacon ergänzt Einträge in ~/.claude/settings.json und legt vorher einmalig die Sicherung settings.json.vor-notchbeacon daneben. Einträge anderer Werkzeuge bleiben stehen. Die Hooks geben nur das Nötige weiter (Projekt, Status, Name des Werkzeugs) – keine Dateiinhalte, keine Prompts – und alles bleibt auf diesem Mac.")
+        note(L("What happens: Notchbeacon adds entries to ~/.claude/settings.json and first makes a one-time backup next to it, settings.json.vor-notchbeacon. Entries from other tools are left alone. The hooks pass on only what is needed (project, status, tool name), no file contents and no prompts, and everything stays on this Mac."))
         if !status.claudeApp {
-            state(false, "", "Die Claude-App für den Mac wurde nicht gefunden.")
-            note("Ohne sie fehlen der Sprung zur Session und die Nutzungsstände (5-Stunden- und Wochenlimit).")
+            state(false, "", L("The Claude app for Mac was not found."))
+            note(L("Without it you can’t jump to a session or see usage levels (5-hour and weekly limit)."))
         } else {
-            note("Nutzungsstände (5-Stunden- und Wochenlimit): Dafür muss Claude Code einmal im Terminal angemeldet sein – Terminal öffnen, „claude“ starten, dann „/login“. Fehlt die Anmeldung, bleibt nur diese Anzeige leer.")
+            note(L("Usage levels (5-hour and weekly limit): Claude Code has to be signed in once in the terminal. Open Terminal, run “claude”, then “/login”. Without the sign-in, only this display stays empty."))
         }
     }
 
     @ViewBuilder private var others: some View {
-        title("Weitere KIs verbinden", "Arbeitest du auch mit einer anderen Coding-KI, zeigt die Insel sie genauso: woran sie arbeitet und wann sie fertig ist. Alles hier ist freiwillig.")
+        title(L("Connect other AIs"), L("If you also use another coding AI, the island shows it the same way: what it is working on and when it is done. Everything here is optional."))
         ForEach(Agent.others.filter { status.others[$0] != nil }) { a in
             let now = status.others[a] ?? .missing
             HStack(spacing: 8) {
                 Image(systemName: now == .connected ? "checkmark.circle.fill" : "circle")
                     .foregroundStyle(now == .connected ? Color.green : Color.secondary).frame(width: 16)
-                    .accessibilityLabel(now == .connected ? "verbunden" : "nicht verbunden")
+                    .accessibilityLabel(now == .connected ? L("connected") : L("not connected"))
                 VStack(alignment: .leading, spacing: 2) {
                     Text(a.title).font(.system(size: 13, weight: .medium))
-                    Text(now == .unreadable ? "~/\(a.settingsPath) ist beschädigt. Notchbeacon fasst sie nicht an." : a.offers)
+                    Text(now == .unreadable ? L("~/\(a.settingsPath) is damaged. Notchbeacon won’t touch it.") : a.offers)
                         .font(.system(size: 12)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 }
                 Spacer(minLength: 8)
                 if now != .unreadable {
-                    Button(now == .connected ? "Trennen" : "Verbinden") {
+                    Button(now == .connected ? L("Disconnect") : L("Connect")) {
                         do {
                             if now == .connected { try ClaudeHooks.remove(a) } else { try ClaudeHooks.install(a) }
                             hookError = ""
                         } catch { hookError = error.localizedDescription }
                         status = .read(model: model)
                     }
-                    .accessibilityLabel("\(a.name) \(now == .connected ? "trennen" : "verbinden")")
+                    .accessibilityLabel(now == .connected ? L("Disconnect \(a.name)") : L("Connect \(a.name)"))
                 }
             }
         }
-        if status.others.isEmpty { state(false, "", "Auf diesem Mac wurde keine andere Coding-KI gefunden.") }
+        if status.others.isEmpty { state(false, "", L("No other coding AI was found on this Mac.")) }
         if !hookError.isEmpty { Text(hookError).font(.system(size: 12)).foregroundStyle(.red) }
         if status.others[.codex] == .connected {
-            note("Codex fragt einmal nach, ob es Notchbeacons Hooks vertrauen soll. Vorher meldet es nichts: in der ChatGPT-App unter Einstellungen → Hooks, im Terminal mit „/hooks“.")
+            note(L("Codex asks once whether to trust Notchbeacon’s hooks. Until then it reports nothing: in the ChatGPT app under Settings → Hooks, in the terminal with “/hooks”."))
         }
         Spacer().frame(height: 2)
-        note("Die Verbindung gilt für Sessions, die danach beginnen. Notchbeacon ergänzt nur eigene Einträge und legt vorher eine Sicherung daneben (Endung .vor-notchbeacon). Prompts und Dateiinhalte gibt es nicht weiter, alles bleibt auf diesem Mac.")
-        note("Claude und Codex melden sich auch dann, wenn du sie in VS Code benutzt. Cloud-Aufgaben laufen nicht auf diesem Mac und erscheinen deshalb nicht.")
+        note(L("The connection applies to sessions that start afterwards. Notchbeacon only adds its own entries and first makes a backup next to the file (ending in .vor-notchbeacon). It doesn’t pass on prompts or file contents, and everything stays on this Mac."))
+        note(L("Claude and Codex also report when you use them in VS Code. Cloud tasks don’t run on this Mac and therefore don’t appear."))
     }
 
     private var accounts: [String] {
@@ -322,15 +316,15 @@ private struct OnboardingView: View {
     }
 
     @ViewBuilder private var calendar: some View {
-        title("Kalender", "Notchbeacon zeigt deinen nächsten Termin, erinnert fünf Minuten vorher und zum Beginn und bietet bei Zoom-, Teams- und Meet-Links „Beitreten“ an. Es liest dafür die Kalender, die in der Kalender-App deines Macs eingerichtet sind.")
+        title(L("Calendar"), L("Notchbeacon shows your next event, reminds you five minutes before and at the start, and offers “Join” for Zoom, Teams and Meet links. It reads the calendars set up in your Mac’s Calendar app."))
         switch status.calendar {
         case .fullAccess:
-            state(true, "Kalenderzugriff erteilt.", "")
+            state(true, L("Calendar access granted."), "")
             if model.calendars.isEmpty {
-                note("Es wurden keine Kalender gefunden. Füge dein Konto (z. B. Google) unter Systemeinstellungen → Internetaccounts hinzu und schalte dort „Kalender“ ein.")
-                Button("Internetaccounts öffnen") { open("x-apple.systempreferences:com.apple.Internet-Accounts-Settings.extension") }
+                note(L("No calendars were found. Add your account (e.g. Google) under System Settings → Internet Accounts and turn on “Calendars” there."))
+                Button(L("Open Internet Accounts")) { open("x-apple.systempreferences:com.apple.Internet-Accounts-Settings.extension") }
             } else {
-                note("Welche Kalender sollen in der Insel erscheinen, und welche gehören zur Arbeit, welche sind privat? Notchbeacon hat einen Vorschlag gemacht – korrigiere, was nicht stimmt. Private Termine zeigt Notchbeacon im Besprechungsmodus ohne Titel.")
+                note(L("Which calendars should appear in the island, and which are work or private? Notchbeacon has made a suggestion, so correct whatever is wrong. In meeting mode, Notchbeacon shows private events without a title."))
                 ScrollView {
                     VStack(alignment: .leading, spacing: 4) {
                         ForEach(accounts, id: \.self) { account in
@@ -351,76 +345,76 @@ private struct OnboardingView: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                 }
                 .frame(maxHeight: 190)
-                note("Fehlt ein Konto? Systemeinstellungen → Internetaccounts → Konto hinzufügen und „Kalender“ einschalten.")
+                note(L("Missing an account? System Settings → Internet Accounts → add account and turn on “Calendars”."))
             }
         case .notDetermined:
-            state(false, "", "Notchbeacon darf den Kalender noch nicht lesen.")
-            Button("Kalenderzugriff erlauben") { model.requestCalendar?() }.controlSize(.large)
-            note("macOS fragt gleich nach – bitte „Vollzugriff erlauben“ wählen. Notchbeacon liest Termine nur, es ändert nichts.")
+            state(false, "", L("Notchbeacon can’t read the calendar yet."))
+            Button(L("Allow calendar access")) { model.requestCalendar?() }.controlSize(.large)
+            note(L("macOS will ask in a moment. Please choose “Allow Full Access”. Notchbeacon only reads events and changes nothing."))
         default:
-            state(false, "", "Der Kalenderzugriff wurde abgelehnt oder nur eingeschränkt erteilt.")
-            Button("Systemeinstellungen öffnen") { open("x-apple.systempreferences:com.apple.preference.security?Privacy_Calendars") }
-            note("Dort bei Notchbeacon „Vollzugriff“ wählen. Tut sich hier danach nichts, Notchbeacon neu starten.")
-            Button("Notchbeacon neu starten") { restart() }
+            state(false, "", L("Calendar access was denied or only partly granted."))
+            Button(L("Open System Settings")) { open("x-apple.systempreferences:com.apple.preference.security?Privacy_Calendars") }
+            note(L("Choose “Full Access” for Notchbeacon there. If nothing changes here afterwards, restart Notchbeacon."))
+            Button(L("Restart Notchbeacon")) { restart() }
         }
     }
 
     @ViewBuilder private var notices: some View {
-        title("Mitteilungen anderer Apps", "Notchbeacon hat keinen eigenen Draht zu Slack, Mail oder Chrome. Es liest mit, was macOS in die Mitteilungszentrale einträgt – dafür braucht es Festplattenvollzugriff.")
-        state(status.notices, "Notchbeacon kann Mitteilungen lesen.", "Der Festplattenvollzugriff fehlt noch.")
+        title(L("Notifications from other apps"), L("Notchbeacon has no direct line to Slack, Mail or Chrome. It reads what macOS puts into Notification Center, and that requires Full Disk Access."))
+        state(status.notices, L("Notchbeacon can read notifications."), L("Full Disk Access is still missing."))
         if !status.notices {
-            point("1", "Systemeinstellungen öffnen und bei **Notchbeacon** den Schalter einschalten.")
-            point("2", "macOS will Notchbeacon danach neu starten – das ist richtig so.")
+            point("1", L("Open System Settings and turn on the switch for **Notchbeacon**."))
+            point("2", L("macOS will then want to restart Notchbeacon. That is as it should be."))
             HStack {
-                Button("Festplattenvollzugriff öffnen") { open("x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles") }.controlSize(.large)
-                Button("Notchbeacon neu starten") { restart() }
+                Button(L("Open Full Disk Access")) { open("x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles") }.controlSize(.large)
+                Button(L("Restart Notchbeacon")) { restart() }
             }
         }
         Divider().padding(.vertical, 2)
-        Text("Damit auch wirklich etwas ankommt").font(.system(size: 13, weight: .semibold))
-        point("•", "Mitteilungen einer App **nicht ganz abschalten** – sonst trägt macOS nichts ein und Notchbeacon sieht nichts. Stören die Banner, in Systemeinstellungen → Mitteilungen → App nur den Haken bei **„Schreibtisch“** entfernen; „Mitteilungszentrale“ muss an bleiben.")
+        Text(L("To make sure something arrives")).font(.system(size: 13, weight: .semibold))
+        point("•", L("**Don’t turn an app’s notifications off completely**, or macOS records nothing and Notchbeacon sees nothing. If the banners bother you, go to System Settings → Notifications → the app and untick only **“Desktop”**; “Notification Center” has to stay on."))
         if status.chrome {
-            point("•", "**Gmail in Chrome:** in Gmail unter Einstellungen → Allgemein → „Desktop-Benachrichtigungen“ einschalten und Chrome die Benachrichtigungen für mail.google.com erlauben.")
-            point("•", "**Google Kalender in Chrome blockieren** (calendar.google.com) – Notchbeacon meldet Termine selbst, sonst kommt jeder doppelt. Wer mag, blockiert auch claude.ai.")
+            point("•", L("**Gmail in Chrome:** in Gmail, turn on Settings → General → “Desktop notifications” and let Chrome show notifications for mail.google.com."))
+            point("•", L("**Block Google Calendar in Chrome** (calendar.google.com). Notchbeacon announces events itself, otherwise each one arrives twice. You can block claude.ai too if you like."))
             HStack {
-                Button("Mitteilungen in den Systemeinstellungen") { open("x-apple.systempreferences:com.apple.Notifications-Settings.extension") }
-                Button(copied.isEmpty ? "Chrome-Adresse kopieren" : "Kopiert – in Chrome einfügen") { copy("chrome://settings/content/notifications") }
+                Button(L("Notifications in System Settings")) { open("x-apple.systempreferences:com.apple.Notifications-Settings.extension") }
+                Button(copied.isEmpty ? L("Copy Chrome address") : L("Copied, paste into Chrome")) { copy("chrome://settings/content/notifications") }
             }
         } else {
-            Button("Mitteilungen in den Systemeinstellungen") { open("x-apple.systempreferences:com.apple.Notifications-Settings.extension") }
+            Button(L("Notifications in System Settings")) { open("x-apple.systempreferences:com.apple.Notifications-Settings.extension") }
         }
-        note("Welche Apps die Insel aufklappen dürfen, stellst du später unter Einstellungen → Mitteilungen ein.")
+        note(L("You can choose later which apps may expand the island, under Settings → Notifications."))
     }
 
     @ViewBuilder private var extras: some View {
-        title("Extras", "Alles hier ist freiwillig und lässt sich später in den Einstellungen ändern.")
+        title(L("Extras"), L("Everything here is optional and can be changed later in the settings."))
         HStack {
-            Text("Wetter-Ort").font(.system(size: 13))
-            TextField("Ort", text: $city, prompt: Text("z. B. Berlin")).frame(width: 200)
+            Text(L("Weather location")).font(.system(size: 13))
+            TextField(L("Place"), text: $city, prompt: Text(L("e.g. London"))).frame(width: 200)
                 .onSubmit { model.setWeatherCity?(city) }
-            Button("Sichern") { model.setWeatherCity?(city) }.disabled(city == model.weatherCity)
+            Button(L("Save")) { model.setWeatherCity?(city) }.disabled(city == model.weatherCity)
         }
-        note("Nur der Ortsname geht an den Wetterdienst Open-Meteo. Leer lassen, um das Wetter abzuschalten.")
-        Picker("Farben", selection: $model.palette) {
+        note(L("Only the place name goes to the weather service Open-Meteo. Leave it empty to turn weather off."))
+        Picker(L("Colours"), selection: $model.palette) {
             ForEach(Palette.allCases, id: \.self) { Text($0.title).tag($0) }
         }
         .frame(width: 330)
-        Toggle("Notchbeacon beim Anmelden starten", isOn: $login)
+        Toggle(L("Start Notchbeacon at login"), isOn: $login)
             .onChange(of: login) { _, on in
                 do { if on { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() } }
                 catch { login = SMAppService.mainApp.status == .enabled }
             }
         Divider().padding(.vertical, 2)
-        note("Erst beim ersten Benutzen fragt macOS nach: Mitschnitt eines Calls (Bildschirm- und Systemaudioaufnahme, Mikrofon), Transkript (Spracherkennung) und Musiksteuerung für Spotify (Automation). Jeweils erlauben – Notchbeacon nimmt nur auf, wenn du selbst „Aufnehmen“ drückst, und alles bleibt auf diesem Mac.")
+        note(L("macOS asks for these only when you first use them: recording a call (screen and system audio recording, microphone), transcripts (speech recognition) and music control for Spotify (automation). Allow each one. Notchbeacon only records when you press “Record audio” yourself, and everything stays on this Mac."))
     }
 
     @ViewBuilder private var finish: some View {
-        title("Alles klar zum Ablegen", "So steht es um die Einrichtung:")
-        state(status.hooks == .connected, "Claude Code ist verbunden.", "Claude Code ist nicht verbunden – die Insel zeigt dann keine Sessions.")
-        state(status.calendar == .fullAccess, "Der Kalender ist freigegeben.", "Kein Kalenderzugriff – Termine und Erinnerungen fehlen.")
-        state(status.notices, "Mitteilungen anderer Apps kommen an.", "Kein Festplattenvollzugriff – Mitteilungen anderer Apps fehlen.")
+        title(L("Ready to cast off"), L("This is where your setup stands:"))
+        state(status.hooks == .connected, L("Claude Code is connected."), L("Claude Code is not connected, so the island shows no sessions."))
+        state(status.calendar == .fullAccess, L("Calendar access is granted."), L("No calendar access, so events and reminders are missing."))
+        state(status.notices, L("Notifications from other apps are arriving."), L("No Full Disk Access, so notifications from other apps are missing."))
         Spacer().frame(height: 4)
-        note("Offene Punkte kannst du links direkt anklicken. Den Assistenten findest du später unter Einstellungen → Hilfe → „Einrichtung erneut öffnen“. Wenn etwas nicht klappt, steht in ~/Library/Logs/Notchbeacon.log, was Notchbeacon gerade tut – Claude kann die Datei für dich lesen.")
+        note(L("You can click open items directly on the left. You will find the assistant later under Settings → Help → “Open setup again”. If something doesn’t work, ~/Library/Logs/Notchbeacon.log shows what Notchbeacon is doing (in German). Claude can read the file for you."))
     }
 }
 
@@ -429,9 +423,9 @@ extension Demo {
     @MainActor static func snapshotSetup(to path: String, step: Int) {
         Probe.setupStep = step
         let m = IslandModel(persist: false)
-        m.calendars = [CalendarChoice(id: "1", title: "Arbeit", account: "Google", enabled: true),
-                       CalendarChoice(id: "2", title: "Privat", account: "Google", enabled: true),
-                       CalendarChoice(id: "3", title: "Feiertage in Deutschland", account: "Google", enabled: false)]
+        m.calendars = [CalendarChoice(id: "1", title: L("Work"), account: "Google", enabled: true),
+                       CalendarChoice(id: "2", title: L("Private"), account: "Google", enabled: true),
+                       CalendarChoice(id: "3", title: L("Holidays in Germany"), account: "Google", enabled: false)]
         let host = NSHostingView(rootView: OnboardingView(model: m) {})
         host.frame = NSRect(x: 0, y: 0, width: 760, height: 540)
         let w = NSWindow(contentRect: host.frame, styleMask: [.titled], backing: .buffered, defer: false)
