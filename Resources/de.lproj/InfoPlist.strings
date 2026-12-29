@@ -1,0 +1,7 @@
+"NSCalendarsFullAccessUsageDescription" = "Notchbeacon zeigt deinen nächsten Termin in der Insel.";
+"NSMicrophoneUsageDescription" = "Notchbeacon nimmt beim Mitschnitt eines Calls auch deine Stimme auf.";
+"NSSpeechRecognitionUsageDescription" = "Notchbeacon schreibt deine Mitschnitte auf diesem Mac mit.";
+"NSLocationUsageDescription" = "Notchbeacon rechnet aus, wann du zu einem Termin losgehen musst.";
+"NSLocationWhenInUseUsageDescription" = "Notchbeacon rechnet aus, wann du zu einem Termin losgehen musst.";
+"NSLocalNetworkUsageDescription" = "Notchbeacon findet deine Sonos-Räume im WLAN, um Musik dorthin zu schicken.";
+"NSAppleEventsUsageDescription" = "Notchbeacon zeigt und steuert die Musik in Spotify.";

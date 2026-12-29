@@ -80,10 +80,10 @@ enum Guard {
     /// Deshalb startet nur das Programm in einem Ordner „Applications“, und nie mit einem Schalter, den es nicht kennt.
     static func refusal(bundle: String, arguments: [String]) -> String? {
         if let odd = arguments.dropFirst().first(where: { $0.hasPrefix("--") && $0 != "--setup" }) {
-            return "Schalter „\(odd)“ unbekannt oder unvollständig. Notchbeacon startet so nicht."
+            return L("Unknown or incomplete option “\(odd)”. Notchbeacon won’t start this way.")
         }
         guard bundle.hasSuffix("/Applications/Notchbeacon.app") else {
-            return "Das ist eine Testfassung, sie startet nicht als App. Prüfen mit --selftest oder --snapshot, installieren mit ./build.sh."
+            return L("This is a test build and does not start as an app. Check it with --selftest or --snapshot, install with ./build.sh.")
         }
         return nil
     }
