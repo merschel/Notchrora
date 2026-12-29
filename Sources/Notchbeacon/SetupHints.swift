@@ -39,64 +39,64 @@ enum SetupGap: String, CaseIterable, Identifiable {
     /// Karte: was gerade nicht geht, darunter warum.
     var what: String {
         switch self {
-        case .accessibility: return "Anzeigen am Dock"
-        case .calendar, .calendarDenied, .calendarEmpty: return "Termine"
-        case .notices: return "Mitteilungen anderer Apps"
-        case .hooks: return "Claude in der Insel"
+        case .accessibility: return L("Displays next to the Dock")
+        case .calendar, .calendarDenied, .calendarEmpty: return L("Events")
+        case .notices: return L("Notifications from other apps")
+        case .hooks: return L("Claude in the island")
         }
     }
     var why: String {
         switch self {
-        case .accessibility: return "Die Freigabe „Bedienungshilfen“ fehlt"
-        case .calendar: return "Dein Kalender ist noch nicht verbunden"
-        case .calendarDenied: return "Der Kalenderzugriff ist gesperrt"
-        case .calendarEmpty: return "Auf diesem Mac ist kein Kalenderkonto da"
-        case .notices: return "Der Festplattenvollzugriff fehlt"
-        case .hooks: return "Claude Code ist nicht ganz verbunden"
+        case .accessibility: return L("The Accessibility permission is missing")
+        case .calendar: return L("Your calendar is not connected yet")
+        case .calendarDenied: return L("Calendar access is blocked")
+        case .calendarEmpty: return L("There is no calendar account on this Mac")
+        case .notices: return L("Full Disk Access is missing")
+        case .hooks: return L("Claude Code is not fully connected")
         }
     }
     /// Datums-Kachel: eine Zeile, die in die schmale Kachel passt.
     var short: String {
         switch self {
-        case .calendarDenied: return "Zugriff gesperrt"
-        case .calendarEmpty: return "Kein Konto gefunden"
-        default: return "Noch nicht verbunden"
+        case .calendarDenied: return L("Access blocked")
+        case .calendarEmpty: return L("No account found")
+        default: return L("Not connected yet")
         }
     }
     /// Sprechblase: Überschrift und was zu tun ist.
     var title: String {
         switch self {
-        case .accessibility: return "Bedienungshilfen fehlen"
-        case .calendar: return "Kalender verbinden"
-        case .calendarDenied: return "Kalender ist gesperrt"
-        case .calendarEmpty: return "Kein Kalender gefunden"
-        case .notices: return "Festplattenvollzugriff fehlt"
-        case .hooks: return "Claude verbinden"
+        case .accessibility: return L("Accessibility is missing")
+        case .calendar: return L("Connect calendar")
+        case .calendarDenied: return L("Calendar is blocked")
+        case .calendarEmpty: return L("No calendar found")
+        case .notices: return L("Full Disk Access is missing##heading")
+        case .hooks: return L("Connect Claude")
         }
     }
     func todo(relearn: Bool) -> String {
-        if relearn, isGrant { return "Nach dem Update nötig: Schalter bei Notchbeacon aus und wieder an." }
+        if relearn, isGrant { return L("Needed after the update: turn Notchbeacon’s switch off and on.") }
         switch self {
-        case .accessibility: return "Ohne sie erscheint nichts neben dem Dock."
-        case .calendar: return "macOS fragt gleich nach: „Vollzugriff“ wählen."
-        case .calendarDenied: return "In den Systemeinstellungen bei Notchbeacon „Vollzugriff“ wählen."
-        case .calendarEmpty: return "Konto hinzufügen und dort „Kalender“ einschalten."
-        case .notices: return "Bei Notchbeacon einschalten. macOS startet Notchbeacon danach neu."
-        case .hooks: return "Danach zeigt die Insel neue Claude-Sessions."
+        case .accessibility: return L("Without it nothing appears next to the Dock.")
+        case .calendar: return L("macOS will ask in a moment: choose “Full Access”.")
+        case .calendarDenied: return L("Choose “Full Access” for Notchbeacon in System Settings.")
+        case .calendarEmpty: return L("Add an account and turn on “Calendars” there.")
+        case .notices: return L("Turn it on for Notchbeacon. macOS then restarts Notchbeacon.")
+        case .hooks: return L("The island then shows new Claude sessions.")
         }
     }
     var button: String {
         switch self {
-        case .calendar, .hooks: return "Verbinden"
-        case .calendarEmpty: return "Hinzufügen"
-        default: return "Freigeben"
+        case .calendar, .hooks: return L("Connect")
+        case .calendarEmpty: return L("Add")
+        default: return L("Grant")
         }
     }
     var solved: String {
         switch self {
-        case .calendar, .calendarDenied, .calendarEmpty: return "Kalender verbunden"
-        case .hooks: return "Claude verbunden"
-        default: return "Freigabe erteilt"
+        case .calendar, .calendarDenied, .calendarEmpty: return L("Calendar connected")
+        case .hooks: return L("Claude connected")
+        default: return L("Permission granted")
         }
     }
     var symbol: String {
@@ -193,7 +193,7 @@ extension IslandModel {
     }
 
     static func setupNotice() -> Notice {
-        Notice(kind: .info, appName: "Notchbeacon", title: "Notchbeacon ist aktualisiert", body: "", card: setupCard, hold: 60)
+        Notice(kind: .info, appName: "Notchbeacon", title: L("Notchbeacon has been updated"), body: "", card: setupCard, hold: 60)
     }
 }
 
@@ -298,9 +298,14 @@ struct SetupCardView: View {
 
     private var heading: String {
         let n = model.cardGaps.filter { !model.gapsDone.contains($0) }.count
-        if n == 0 { return "Alles eingerichtet" }
-        let word = ["", "Ein", "Zwei", "Drei", "Vier"]
-        return n == 1 ? "Ein Punkt fehlt noch" : "\(n < word.count ? word[n] : "\(n)") Punkte fehlen noch"
+        if n == 0 { return L("Everything is set up") }
+        switch n {
+        case 1: return L("One item is still missing")
+        case 2: return L("Two items are still missing")
+        case 3: return L("Three items are still missing")
+        case 4: return L("Four items are still missing")
+        default: return L("\(count: n) items are still missing")
+        }
     }
 
     var body: some View {
@@ -323,12 +328,12 @@ struct SetupCardView: View {
                     }
                 }
                 HStack(spacing: 8) {
-                    FitLine(more > 0 ? "+\(more) in den Einstellungen" : "Jederzeit in den Einstellungen")
+                    FitLine(more > 0 ? L("+\(more) in the settings") : L("Any time in the settings"))
                         .font(Theme.font(TypeScale.small)).foregroundStyle(Theme.muted)
                     Spacer(minLength: 8)
-                    Button("Nicht mehr zeigen") { model.cardNever() }.buttonStyle(CapsuleStyle(compact: true)).fixedSize()
-                        .help("Notchbeacon fragt nach diesen Punkten nicht mehr. In den Einstellungen bleiben sie stehen.")
-                    Button("Später") { model.dismissPeek() }.buttonStyle(CapsuleStyle(compact: true, fill: true)).frame(width: Self.buttonWidth)
+                    Button(L("Don’t show again")) { model.cardNever() }.buttonStyle(CapsuleStyle(compact: true)).fixedSize()
+                        .help(L("Notchbeacon won’t ask about these items again. They stay in the settings."))
+                    Button(L("Later")) { model.dismissPeek() }.buttonStyle(CapsuleStyle(compact: true, fill: true)).frame(width: Self.buttonWidth)
                 }
                 .padding(.top, 4)
             }
@@ -480,8 +485,8 @@ struct SetupHint: View {
             }
             Spacer(minLength: 8)
             Group {
-                Button("Nicht mehr zeigen") { model.hintNever(gap) }
-                Button("Später") { model.hintLater(gap) }
+                Button(L("Don’t show again")) { model.hintNever(gap) }
+                Button(L("Later")) { model.hintLater(gap) }
             }
             .buttonStyle(CapsuleStyle(compact: true)).fixedSize().disabled(done).modifier(Leaves(done: done))
             SetupAction(model: model, gap: gap, width: Self.buttonWidth)
@@ -536,10 +541,7 @@ extension SetupGap {
         check(open(SetupStatus(), uses: SetupUses(dock: false, calendar: false, notices: false)).isEmpty, "abgeschaltete Funktion meldet sich")
 
         // Eigener Speicher, damit der Test die echten Einstellungen nicht anfasst.
-        let suite = "local.notchbeacon.selftest.setup"
-        guard let store = UserDefaults(suiteName: suite) else { return bad + ["Einrichtung: kein Testspeicher"] }
-        store.removePersistentDomain(forName: suite)
-        defer { store.removePersistentDomain(forName: suite) }
+        let store = TestDefaults()
         func start(_ build: String, onboarded: Bool = true, signature: String = "a") -> (IslandModel, SetupWatcher) {
             let m = IslandModel(persist: false)
             let w = SetupWatcher(model: m, store: store, onboarded: onboarded, build: build, signature: signature)

@@ -109,8 +109,8 @@ final class SpotifyConnect {
                 let reply = SpotifyCallback.read(req, state: expected)
                 var code: String?
                 if case .code(let c) = reply { code = c }
-                let body = code != nil ? "Notchbeacon ist mit Spotify verbunden. Du kannst dieses Fenster schließen."
-                              : "Anmeldung nicht abgeschlossen. Versuch es in den Notchbeacon-Einstellungen noch einmal."
+                let body = code != nil ? L("Notchbeacon is connected to Spotify. You can close this window.")
+                              : L("Sign-in not completed. Try again in Notchbeacon’s settings.")
                 let html = "<html><meta charset=utf-8><body style='font:16px -apple-system;padding:40px'>\(body)</body></html>"
                 let resp = "HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: \(html.utf8.count)\r\nConnection: close\r\n\r\n" + html
                 conn.send(content: resp.data(using: .utf8), completion: .contentProcessed { _ in conn.cancel() })
@@ -271,7 +271,7 @@ final class SpotifyConnect {
         let code = ((try? await URLSession.shared.data(for: r))?.1 as? HTTPURLResponse)?.statusCode ?? 0
         log("Spotify: Wiedergabe umgeschaltet (\(device.type), Antwort \(code))")
         if let m = model { m.spotifyDevices = m.spotifyDevices.map { var d = $0; d.active = d.id == device.id; return d } }
-        if (200..<300).contains(code) { model?.land("Wiedergabe gewechselt", device.name, at: .lip) }
+        if (200..<300).contains(code) { model?.land(L("Playback switched"), device.name, at: .lip) }
         try? await Task.sleep(nanoseconds: 1_500_000_000)
         await refreshDevices()
         model?.musicPoll?()
@@ -350,7 +350,7 @@ final class SpotifyConnect {
             try? await Task.sleep(nanoseconds: 300_000_000)
             model?.spotifyRemote = nil
             model?.sonosActive = room.id
-            model?.land("Wiedergabe gewechselt", room.name, at: .lip)
+            model?.land(L("Playback switched"), room.name, at: .lip)
         }
     }
 
@@ -478,9 +478,9 @@ enum TokenFile {
         let (oldDir, oldKey, oldDefaults) = (dir, migratedKey, defaults)
         let suite = "notchbeacon-selftest-\(UUID().uuidString)"
         dir = FileManager.default.temporaryDirectory.appendingPathComponent(suite, isDirectory: true)
-        defaults = UserDefaults(suiteName: suite)!
+        defaults = TestDefaults()
         quiet = true
-        defer { quiet = false; try? FileManager.default.removeItem(at: dir); defaults.removePersistentDomain(forName: suite)
+        defer { quiet = false; try? FileManager.default.removeItem(at: dir)
                 dir = oldDir; migratedKey = oldKey; defaults = oldDefaults }
         let reads = Keychain.reads
         if !write("probe", "eins") || read("probe") != "eins" { bad.append("Token-Datei: schreiben/lesen") }
