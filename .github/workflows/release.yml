@@ -1,0 +1,116 @@
+name: Release
+
+# A tag like v1.2 on main builds the signed app and puts it into a draft release. Publishing stays a manual step.
+# Pull requests that touch the pipeline, and "Run workflow", do a trial run: same build, ad hoc signature, no release.
+on:
+  push:
+    tags: ["v[0-9]*"]
+  pull_request:
+    paths: [".github/workflows/release.yml", "build.sh"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  app:
+    name: App bauen
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      # The full history: build.sh derives the build number and the version from it.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: Tag prüfen
+        if: github.ref_type == 'tag'
+        run: |
+          echo "$GITHUB_REF_NAME" | grep -Eq '^v[0-9]+\.[0-9]+(\.[0-9]+)?$' || { echo "::error::Der Tag muss v1.2 oder v1.2.3 heißen, nicht $GITHUB_REF_NAME"; exit 1; }
+          git merge-base --is-ancestor HEAD origin/main || { echo "::error::$GITHUB_REF_NAME liegt nicht auf main"; exit 1; }
+
+      # Without a lasting certificate macOS would forget all permissions with every update, so a release never goes out ad hoc.
+      - name: Zertifikat laden
+        if: github.ref_type == 'tag'
+        env:
+          P12: ${{ secrets.RELEASE_P12 }}
+          P12_PASSWORD: ${{ secrets.RELEASE_P12_PASSWORD }}
+        run: |
+          if [ -z "$P12" ] || [ -z "$P12_PASSWORD" ]; then
+            echo "::error::Die Secrets RELEASE_P12 und RELEASE_P12_PASSWORD fehlen, siehe docs/release.md"; exit 1
+          fi
+          keychain="$RUNNER_TEMP/release.keychain-db"; pw=$(uuidgen)
+          printf '%s' "$P12" | base64 -D > "$RUNNER_TEMP/release.p12"
+          security create-keychain -p "$pw" "$keychain"
+          security set-keychain-settings -lut 1800 "$keychain"
+          security unlock-keychain -p "$pw" "$keychain"
+          security import "$RUNNER_TEMP/release.p12" -k "$keychain" -P "$P12_PASSWORD" -T /usr/bin/codesign
+          rm "$RUNNER_TEMP/release.p12"
+          security set-key-partition-list -S apple-tool:,apple: -s -k "$pw" "$keychain" > /dev/null
+          security list-keychains -d user -s "$keychain" login.keychain-db
+
+      - run: ./build.sh --no-install
+      - run: .build/release/Notchbeacon --selftest
+
+      - name: Paket prüfen und packen
+        run: |
+          app=build/Notchbeacon.app
+          version=$(/usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "$app/Contents/Info.plist")
+          codesign --verify --strict "$app"
+          if [ "$GITHUB_REF_TYPE" = tag ]; then
+            [ "v$version" = "$GITHUB_REF_NAME" ] || { echo "::error::Die App nennt sich $version, der Tag ist $GITHUB_REF_NAME"; exit 1; }
+            codesign -d -r- "$app" 2>&1 | grep -q 'certificate leaf' || { echo "::error::Die App ist nicht mit dem Zertifikat signiert"; exit 1; }
+          fi
+          mkdir dist
+          ditto -c -k --keepParent "$app" "dist/Notchbeacon-$version.zip"
+          (cd dist && shasum -a 256 ./*.zip | sed 's|\./||' | tee SHA256SUMS)
+
+      - name: Zertifikat entfernen
+        if: always() && github.ref_type == 'tag'
+        run: security delete-keychain "$RUNNER_TEMP/release.keychain-db" || true
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: Notchbeacon
+          path: dist/
+          if-no-files-found: error
+          retention-days: 14
+
+  # Only this job may write to the repository, and it runs none of the project's code.
+  entwurf:
+    name: Release-Entwurf anlegen
+    if: github.ref_type == 'tag'
+    needs: app
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: Notchbeacon
+          path: dist
+      - name: Entwurf
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          (cd dist && sha256sum --check SHA256SUMS)
+          cat > notes.md <<'TXT'
+          ## Install
+
+          For Macs with Apple silicon and macOS 26 or later. The app is in German.
+
+          1. Download the zip file below, open it and move **Notchbeacon** to your Applications folder. It only starts from there.
+          2. Open it. macOS blocks it the first time, because the app is not notarized by Apple.
+          3. Go to System Settings → Privacy & Security, scroll down and click **Open Anyway**.
+
+          If you prefer not to do that, build it yourself with one script, see the README.
+          TXT
+          gh release create "$GITHUB_REF_NAME" dist/*.zip dist/SHA256SUMS --draft --verify-tag \
+            --title "Notchbeacon ${GITHUB_REF_NAME#v}" --notes-file notes.md --generate-notes
