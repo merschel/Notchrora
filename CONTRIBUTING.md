@@ -21,9 +21,9 @@ Lies den Abschnitt „Weiterbauen“ in der [CLAUDE.md](CLAUDE.md). Die Fallstri
 - Zu einem Fehler gehört ein Fall im Selbsttest, der ohne die Korrektur scheitert.
 - Texte in der Oberfläche sind deutsch und duzen.
 - Ins Protokoll kommen keine Termin-, Projekt-, Datei- oder Kontonamen.
-- Neue Verbindungen nach außen gehören in die Tabelle „Datenschutz“ der README.
+- Neue Verbindungen nach außen gehören in die Tabelle „Privacy“ der README.md und in „Datenschutz“ der README.de.md. Beide Fassungen sagen dasselbe.
 - Bilder und Testdaten zeigen nie echte Termine, Namen oder Mitteilungen.
 
 ## Pull Requests
 
-Ein Thema je Pull Request, mit einem Satz zum Warum. Ändert sich etwas Sichtbares, häng ein Probebild an (`Notchbeacon --snapshot <png> <modus> --notch`). Bei größeren Umbauten bitte zuerst ein Issue öffnen.
+`main` ist geschützt, jede Änderung kommt über einen Pull Request. Ein Thema je Pull Request, mit einem Satz zum Warum. Ändert sich etwas Sichtbares, häng ein Probebild an (`Notchbeacon --snapshot <png> <modus> --notch`). Bei größeren Umbauten bitte zuerst ein Issue öffnen.
