@@ -6,6 +6,13 @@ enum ToolText {
         (input["questions"] as? [[String: Any]] ?? []).compactMap { $0["question"] as? String }.filter { !$0.isEmpty }
     }
 
+    /// Claude stops at these until they are answered, there is only ever one of them.
+    static let blocking: Set<String> = ["AskUserQuestion", "ExitPlanMode"]
+    /// What the event hook leaves out (`HookScripts.event`), but the request still has.
+    private static let left: Set<String> = ["content", "new_string", "old_string", "edits", "new_source", "prompt", "answers", "annotations"]
+    /// The same for a request and for the finished call it belongs to, although both name different details.
+    static func key(_ tool: String, _ input: [String: Any]) -> String { blocking.contains(tool) ? tool : argument(tool, input.filter { !left.contains($0.key) }) }
+
     /// Was genau freigegeben wird – vollständig, damit vor dem Erlauben nichts verborgen bleibt.
     static func argument(_ tool: String, _ input: [String: Any]) -> String {
         func path(_ key: String) -> String {

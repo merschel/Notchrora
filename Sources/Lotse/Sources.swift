@@ -402,7 +402,7 @@ final class ClaudeSource {
             var ask = PermissionAsk(id: file, sessionID: sid, project: project, tool: tool, detail: ToolText.argument(tool, input), agent: agent)
             ask.questions = Self.questions(input)
             guard ask.questions.count == 1, !ask.questions[0].multi, !ask.questions[0].options.isEmpty else { reply(ask, "pass"); note(Self.several); break }
-            ask.early = true; ask.live = true
+            ask.early = true; ask.live = true; ask.key = ToolText.key(tool, input)
             update(.waiting, message: "hat eine Frage", front: true, refresh: true)
             show(ask)
             holdQuestions()
@@ -416,6 +416,11 @@ final class ClaudeSource {
             } else if tool == "Workflow" {
                 background[sid] = ("Workflow", Date())
             }
+            // Claude goes on, so the question or plan it stood at is answered, even if nothing was reported about that. A subagent or a call
+            // started together with the question says nothing about it.
+            if j["agent_id"] == nil, !ToolText.blocking.contains(tool) {
+                clearAsks { $0.sessionID == sid && ToolText.blocking.contains($0.tool) && !$0.live && Date().timeIntervalSince($0.date) > 1 }
+            }
             let plan = plan(sid, tool: tool, input: input)
             update(model.asks.contains { $0.sessionID == sid } ? nil : .working) { s in
                 if let plan { s.planDone = plan.done; s.planTotal = plan.total; s.planStep = plan.step }
@@ -425,8 +430,8 @@ final class ClaudeSource {
         case "PostToolUse", "PostToolUseFailure":
             // Nur die Freigabe abräumen, die zu genau diesem Werkzeugaufruf gehört – ein zweiter Agent
             // derselben Session darf eine noch offene Anfrage nicht mit wegnehmen.
-            let done = ToolText.argument(tool, input)
-            model.asks.removeAll { $0.sessionID == sid && $0.tool == tool && $0.detail == done }
+            let done = ToolText.argument(tool, input), key = ToolText.key(tool, input)
+            clearAsks { $0.sessionID == sid && $0.tool == tool && ($0.key.isEmpty ? $0.detail == done : $0.key == key) }
             if !model.asks.contains(where: { $0.sessionID == sid }),
                model.sessions.first(where: { $0.id == sid })?.status == .waiting { update(.working, message: "") }
         case "PermissionRequest":
@@ -436,6 +441,7 @@ final class ClaudeSource {
             if ["Bash", "Task", "Agent"].contains(tool) {
                 ask.summary = (input["description"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
             }
+            ask.key = ToolText.key(tool, input)
             ask.risk = Risk.assess(tool: tool, input: input, cwd: cwd, detail: ask.detail)
             if tool == "AskUserQuestion" {
                 ask.risk = ""
@@ -646,6 +652,15 @@ final class ClaudeSource {
         var s = command.replacingOccurrences(of: NSHomeDirectory(), with: "~")
         s = s.replacingOccurrences(of: #"(?:~|)(?:/[^/\s"']+){3,}/([^/\s"']+)"#, with: "…/$1", options: .regularExpression)
         return s
+    }
+
+    /// Answered in Claude: the request goes, and an open card about it as well.
+    private func clearAsks(_ answered: (PermissionAsk) -> Bool) {
+        let gone = model.asks.filter(answered)
+        guard !gone.isEmpty else { return }
+        let shown = model.peekAsk?.id
+        model.asks.removeAll { a in gone.contains { $0.id == a.id } }
+        if let shown, gone.contains(where: { $0.id == shown }) { model.dismissPeek() }
     }
 
     /// Der Hook ist beendet (beantwortet, abgelaufen oder von Claude abgebrochen).

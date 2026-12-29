@@ -245,11 +245,49 @@ struct NotchWings: Equatable {
     var kind: String
     var project = ""
     var matter = ""
+    /// Long text runs across the notch: its first words stand on the left behind the kind, the rest on the right. Empty: it fits on the right.
+    var lead = "", rest = ""
 
-    /// Air at the outer end and next to the notch; and the widest a wing may become.
-    static let outer: CGFloat = 12, inner: CGFloat = 10, most: CGFloat = 190
+    /// Air at the outer end and next to the notch.
+    static let outer: CGFloat = 12, inner: CGFloat = 10
+    /// The widest a wing may become: up to half of the menu bar on its side, as far as the light still fits into the window.
+    @MainActor static func most(_ m: IslandModel) -> CGFloat {
+        max(190, min(m.notchRoom / 2, (IslandController.size.width - m.notchWidth) / 2 - NotchLight.beside).rounded(.down))
+    }
 
     @MainActor static func of(_ m: IslandModel) -> NotchWings? {
+        guard let w = said(m) else { return nil }
+        let room = most(m)
+        if let l = last, l.0 == w, l.1 == room { return l.2 }      // asked for with every movement of the pointer
+        let f = w.flowing(room)
+        last = (w, room, f)
+        return f
+    }
+    @MainActor private static var last: (NotchWings, CGFloat, NotchWings)?
+
+    /// Up to this width the project stays on the left and the matter on the right.
+    static let calm: CGFloat = 220
+    private static let chrome = NotchShape.earWidth + outer + 2 + inner
+
+    /// Split between two words, so that both sides become as narrow as possible; the left one is never cut.
+    private func flowing(_ most: CGFloat) -> NotchWings {
+        let one = Self.chrome + max(Self.measure(left), Self.measure(matter)), words = matter.prefix(200).split(separator: " ").map(String.init)
+        guard one > Self.calm, words.count > 1 else { return self }
+        var best = self, width = one
+        for i in 1..<words.count {
+            var w = self
+            w.lead = words[..<i].joined(separator: " "); w.rest = words[i...].joined(separator: " ")
+            let l = Self.chrome + Self.measure(w.left), both = max(l, Self.chrome + Self.measure(w.rest))
+            if l > most { break }
+            if both < width { best = w; width = both }
+        }
+        return best
+    }
+    /// All of the text on the left, behind the kind what follows it.
+    private var after: String { lead.isEmpty ? project : lead }
+    private var left: String { kind + (after.isEmpty ? "" : " · " + after) }
+
+    @MainActor private static func said(_ m: IslandModel) -> NotchWings? {
         guard m.lightOnly, NotchState.of(m) == .waiting else { return nil }
         if m.sessions.contains(where: { $0.id == "tour" }) { return NotchWings(kind: "Freigabe", project: "Vorführung", matter: "App neu bauen") }
         guard let a = m.asks.first(where: { !$0.later }) else {
@@ -260,7 +298,9 @@ struct NotchWings: Equatable {
         let kind = a.isQuestion ? "Frage" : a.risk.isEmpty ? "Freigabe" : "Riskante Freigabe"
         // In a call or while the screen is shared neither project nor contents.
         if m.discreet { return NotchWings(kind: kind, matter: "von \(a.agent.name)") }
-        let first = (a.isQuestion ? a.questions[0].text : a.summary.isEmpty ? a.detail : a.summary).components(separatedBy: "\n").first ?? ""
+        // Of a question only the question: an example behind it is in the open island.
+        func question(_ s: String) -> String { s.firstIndex(of: "?").map { String(s[...$0]) } ?? s }
+        let first = (a.isQuestion ? question(a.questions[0].text) : a.summary.isEmpty ? a.detail : a.summary).components(separatedBy: "\n").first ?? ""
         return NotchWings(kind: kind, project: a.project, matter: first.isEmpty ? ClaudeSource.readable(a.tool) : a.isQuestion ? first : ClaudeSource.shorten(first))
     }
 
@@ -268,19 +308,20 @@ struct NotchWings: Equatable {
     /// Both sides are equally wide, the notch stays in the middle.
     @MainActor static func width(_ m: IslandModel) -> CGFloat {
         guard let w = of(m) else { return 0 }
-        let text = max(measure(w.kind + (w.project.isEmpty ? "" : " · " + w.project)), measure(w.matter))
-        return min(most, NotchShape.earWidth + outer + text + 2 + inner)
+        return min(most(m), chrome + max(measure(w.left), measure(w.lead.isEmpty ? w.matter : w.rest)))
     }
 
     struct Row: View {
         var wings: NotchWings
         var notch: CGFloat
         var body: some View {
+            // Running across the notch both halves lean against it, so that they read as one.
+            let runs = !wings.lead.isEmpty
             HStack(spacing: 0) {
-                (Text(wings.kind).foregroundColor(LightColor.need.ink) + Text(wings.project.isEmpty ? "" : " · " + wings.project).foregroundColor(Theme.soft))
-                    .truncationMode(.tail).frame(maxWidth: .infinity, alignment: .leading)
+                (Text(wings.kind).foregroundColor(LightColor.need.ink) + Text(wings.after.isEmpty ? "" : " · " + wings.after).foregroundColor(runs ? Theme.text : Theme.soft))
+                    .truncationMode(.tail).frame(maxWidth: .infinity, alignment: runs ? .trailing : .leading)
                 Color.clear.frame(width: notch + 2 * inner)
-                Text(wings.matter).foregroundColor(Theme.text).truncationMode(.tail).frame(maxWidth: .infinity, alignment: .trailing)
+                Text(runs ? wings.rest : wings.matter).foregroundColor(Theme.text).truncationMode(.tail).frame(maxWidth: .infinity, alignment: runs ? .leading : .trailing)
             }
             .font(Theme.bar).lineLimit(1)
             .padding(.horizontal, NotchShape.earWidth + outer)
@@ -1417,7 +1458,7 @@ extension NotchLight {
                 check(NotchState.spoken(m).contains("Mitschnitt") == recording && NotchState.spoken(m).contains("Schritt 3 von 5") == steps, "\(name): VoiceOver sagt „\(NotchState.spoken(m))“")
                 // Only when Claude needs you the island comes out of the notch, and then to both sides.
                 let whole = IslandView.compactWidth(m), wide = got == .waiting, span = wide ? whole - 2 * NotchShape.earWidth : m.notchWidth
-                check(wide ? whole > m.notchWidth + 80 && whole <= m.notchWidth + 2 * NotchWings.most : whole == m.notchWidth, "\(name): \(whole) pt breit, Notch \(m.notchWidth)")
+                check(wide ? whole > m.notchWidth + 80 && whole <= m.notchWidth + 2 * NotchWings.most(m) : whole == m.notchWidth, "\(name): \(whole) pt breit, Notch \(m.notchWidth)")
                 guard let img = LayoutCheck.render(m), let px = LayoutCheck.Pixels(img) else { check(false, "\(name): kein Bild"); continue }
                 let from = Int((CGFloat(px.w) - span) / 2), to = px.w - from, strip = Int(m.topInset)
                 func touched(_ x: Int, _ y: Int) -> Bool { let (r, g, b) = px.rgb(x, y); return r < 246 || g > 9 || b < 246 }
@@ -1523,6 +1564,25 @@ extension NotchLight {
         send("PreToolUse", ["tool_name": "Read", "tool_input": ["file_path": "/tmp/x"]]); check(steps() == [0, 0], "alte Schritte kommen ohne Plan zurück: \(steps())")
         send("PreToolUse", ["tool_name": "mcp__ccd_turn__update_plan", "tool_input": ["advance": true]]); check(steps() == [2, 3], "Plan geht nach einer Zwischennachricht verloren: \(steps())")
 
+        // Answered in Claude: „wartet“ ends at once, even if the finished call names other details than the request did.
+        fed.islandSize = .light; fed.hasNotch = true; fed.notchWidth = 185; fed.meetingSetting = .off; fed.wave = .fine; fed.claudeOpens = false; fed.islandVisible = true
+        func waits() -> Bool { !fed.asks.isEmpty || fed.sessions.first?.status == .waiting || NotchWings.of(fed) != nil }
+        func request(_ tool: String, _ input: [String: Any]) { send("PermissionRequest", ["tool_name": tool, "tool_input": input]) }
+        let choice: [String: Any] = ["questions": [["question": "A?", "options": [["label": "x"]]]]]
+        for (tool, before, after) in [("ExitPlanMode", ["plan": "p", "planFilePath": "/tmp/p"], ["plan": "p2"]), ("AskUserQuestion", choice, [:]),
+                                      ("mcp__docs__write", ["content": "viel Text", "id": "1"], ["id": "1"])] as [(String, [String: Any], [String: Any])] {
+            request(tool, before); check(waits(), "\(tool): Rückfrage kommt nicht an")
+            send("PostToolUse", ["tool_name": tool, "tool_input": after]); check(!waits(), "\(tool): „wartet“ bleibt nach der Antwort stehen")
+        }
+        request("ExitPlanMode", ["plan": "p"])
+        send("PreToolUse", ["tool_name": "Read", "tool_input": ["file_path": "/tmp/x"]]); check(waits(), "gleichzeitig begonnener Aufruf räumt die Rückfrage weg")
+        if !fed.asks.isEmpty { fed.asks[0].date = Date().addingTimeInterval(-5) }
+        send("PreToolUse", ["tool_name": "Read", "agent_id": "a1", "tool_input": ["file_path": "/tmp/x"]]); check(waits(), "Unteragent räumt die Rückfrage weg")
+        send("PreToolUse", ["tool_name": "Read", "tool_input": ["file_path": "/tmp/x"]]); check(!waits(), "„wartet“ bleibt stehen, obwohl Claude weiterarbeitet")
+        request("Bash", ["command": "ls"]); if !fed.asks.isEmpty { fed.asks[0].date = Date().addingTimeInterval(-5) }
+        send("PreToolUse", ["tool_name": "Read", "tool_input": ["file_path": "/tmp/x"]]); check(waits(), "fremder Aufruf räumt eine offene Freigabe weg")
+        send("PostToolUse", ["tool_name": "Bash", "tool_input": ["command": "ls"]]); check(!waits(), "Freigabe bleibt nach dem Befehl stehen")
+
         // While something else is still running, „fertig“ only flashes.
         let both = Demo.build(mode: "compact", notch: true).0
         both.asks = []; both.wave = .fine; both.meetingSetting = .off; both.islandSize = .light
@@ -1619,6 +1679,23 @@ extension NotchLight {
                 check(abs(a.hueComponent - b.hueComponent) < 0.09 && (c != .think || b.saturationComponent < 0.35), "\(c.title): außen eine andere Farbe")
             }
         }
+
+        // Text beside the notch is cut only when the menu bar has no more room for it.
+        let long = Demo.build(mode: "light-question", notch: true).0
+        func wings(_ s: String) -> (width: CGFloat, needs: CGFloat, matter: String) {
+            long.asks[0].questions[0].text = s
+            let w = NotchWings.of(long)
+            func wide(_ t: String) -> CGFloat { ceil((t as NSString).size(withAttributes: [.font: NSFont.menuBarFont(ofSize: 0)]).width) + NotchShape.earWidth + NotchWings.outer + NotchWings.inner }
+            // Without its split the text would read differently than it was asked.
+            let whole = w.map { $0.lead.isEmpty ? $0.matter : $0.lead + " " + $0.rest } ?? ""
+            return (NotchWings.width(long), w.map { $0.lead.isEmpty ? wide($0.matter) : max(wide($0.kind + " · " + $0.lead), wide($0.rest)) } ?? 0, whole)
+        }
+        let mid = wings("Soll ich die neue Fassung jetzt installieren? (Lotse startet neu)"), huge = wings(String(repeating: "sehr lange Frage ", count: 20) + "?")
+        check(mid.matter == "Soll ich die neue Fassung jetzt installieren?" && mid.width >= mid.needs && mid.width < 260, "Frage wird gekürzt, obwohl Platz ist: \(mid)")
+        let real = wings("Wie soll die Anzahl der laufenden Sessions links am Notch aussehen? (Beispiel: 3 Sessions laufen)")
+        check(real.width >= real.needs && real.matter.hasSuffix("aussehen?"), "lange Frage wird gekürzt: \(real)")
+        let short = wings("Weiter?"); check(NotchWings.of(long)?.lead == "" && short.width <= NotchWings.calm, "kurze Frage läuft über den Notch")
+        check(huge.width == NotchWings.most(long) && huge.width <= long.notchRoom / 2 && long.notchWidth + 2 * (huge.width + beside) <= IslandController.size.width, "Seiten nehmen zu viel Platz: \(huge.width)")
 
         // The layers in a window that never reaches the screen.
         let size = CGSize(width: 185 + 2 * beside, height: 33 + below), v = GlowLayerView(frame: CGRect(origin: .zero, size: size)), p = PlanLineView(frame: v.frame), holder = NSView(frame: v.frame)

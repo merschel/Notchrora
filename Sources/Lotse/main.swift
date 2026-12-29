@@ -86,6 +86,7 @@ final class IslandController {
     private var wasInside = false
     private var ticks = 0
     private var peekAnchor: NSPoint?
+    private var reach = BubbleReach()
     private var mouseWasDown = false
     private var dragCountAtDown = 0
     private var draggingFiles = false
@@ -169,11 +170,11 @@ final class IslandController {
             // Die Menüleiste ist am MacBook 1 pt höher als die Aussparung (39 statt 38), Fenster beginnen erst darunter. Nur so hoch wie die
             // Aussparung ließ die Insel dort einen Spalt, durch den das Hintergrundbild schien: Die Unterkante wirkte schief.
             model.topInset = Self.stripHeight(notch: notchH, menu: menuH)
-            model.notchHeight = notchH
+            model.notchHeight = notchH; model.notchRoom = min(l.width, r.width)
             // Die Aussparung sitzt nicht immer genau in der Bildschirmmitte (MacBook Pro 14": 1,5 pt nach rechts).
             notchShift = l.width + model.notchWidth / 2 - s.frame.width / 2
         } else {
-            model.notchWidth = 0; model.notchHeight = 0
+            model.notchWidth = 0; model.notchHeight = 0; model.notchRoom = 0
             model.topInset = min(max(menuH, 26), 34)
             notchShift = 0
         }
@@ -237,13 +238,7 @@ final class IslandController {
         let rect = NSRect(x: f.midX - size.width / 2 - margin, y: f.maxY - size.height - margin,
                           width: size.width + 2 * margin, height: size.height + margin + 4)
         // Wird gerade ein Fenster an den Rand gezogen, bleibt die Insel zu.
-        var over = rect.contains(p)
-        if model.bubble, model.mode != .compact {
-            // Beside the neck lies the menu bar: it stays free, also for clicks.
-            let head = model.topInset + IslandShape.gap
-            let neck = NSRect(x: f.midX - model.notchWidth / 2, y: f.maxY - head - 8, width: model.notchWidth, height: head + 12)
-            over = neck.contains(p) || over && p.y < f.maxY - head + 3
-        }
+        let over = model.bubble ? reach.over(p, rect, top: f.maxY, closed: model.mode == .compact, notch: model.notchWidth, strip: model.topInset) : rect.contains(p)
         let inside = virtualMouse ?? (visible && over)
 
         // Klappt ein Hinweis unter dem ruhenden Zeiger auf, soll das nicht gleich alles öffnen:
@@ -280,6 +275,43 @@ final class IslandController {
 
     /// Frischer Maus-Takt außerhalb des Timers (Testtreiber nach dem Setzen der virtuellen Maus).
     func tick() { checkMouse() }
+}
+
+/// Where the pointer counts as being on the island that hangs on the notch as a bubble. Beside its neck lies the menu bar: it stays free, also
+/// for clicks. Only if the island opened under the pointer while text stood beside the notch (`NotchWings`), that place counts until the
+/// pointer has left it. Otherwise the island closed at once, the text came back under the pointer, and it opened and closed again and again.
+struct BubbleReach {
+    private var wings: NSRect?
+
+    /// `rect`: the island with its margin, `top`: upper edge of the screen.
+    mutating func over(_ p: NSPoint, _ rect: NSRect, top: CGFloat, closed: Bool, notch: CGFloat, strip: CGFloat) -> Bool {
+        let head = strip + IslandShape.gap
+        if closed {
+            let on = rect.contains(p)
+            // Down to the body, so that nothing lies in between on the way there.
+            wings = on && rect.width > notch + 1 ? NSRect(x: rect.minX, y: top - head, width: rect.width, height: head + 4) : nil
+            return on
+        }
+        if let w = wings, !w.contains(p) { wings = nil }
+        let neck = NSRect(x: rect.midX - notch / 2, y: top - head - 8, width: notch, height: head + 12)
+        return wings != nil || neck.contains(p) || rect.contains(p) && p.y < top - head + 3
+    }
+
+    static func selfTest() -> [String] {
+        var out: [String] = [], r = BubbleReach()
+        func check(_ ok: Bool, _ what: String) { if !ok { out.append("Maus am Notch: \(what)") } }
+        let top: CGFloat = 982, small = NSRect(x: 473, y: top - 33, width: 565, height: 37), open = NSRect(x: 366, y: top - 596, width: 780, height: 600), hidden = NSRect(x: 663, y: top - 32, width: 185, height: 36)
+        func at(_ x: CGFloat, _ down: CGFloat, _ closed: Bool, _ rect: NSRect? = nil) -> Bool {
+            r.over(NSPoint(x: x, y: top - down), rect ?? (closed ? small : open), top: top, closed: closed, notch: 185, strip: 33)
+        }
+        check(at(520, 10, true), "Text neben dem Notch öffnet nicht")
+        check((0..<20).allSatisfy { _ in at(520, 10, false) }, "Insel geht unter dem ruhenden Zeiger wieder zu")
+        check((0...80).allSatisfy { at(520, 10 + CGFloat($0), false) }, "Lücke auf dem Weg vom Text in die Insel")
+        check(!at(520, 10, false), "Menüleiste bleibt nach dem Verlassen belegt")
+        check(at(520, 10, true) && !at(300, 10, false) && !at(520, 10, false), "Menüleiste bleibt nach dem Wegfahren belegt")
+        check(at(700, 10, true, hidden) && at(700, 20, false) && !at(520, 10, false), "ohne Text belegt die offene Insel die Menüleiste")
+        return out
+    }
 }
 
 // MARK: - App
@@ -347,7 +379,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             RingLayerView.compare(dir); WaveLayerView.compare(dir); GlowLayerView.compare(dir); FlareLayerView.film(dir); exit(0)
         }
         if args.contains("--selftest") {
-            let problems = IslandFlow.selfTest() + Risk.selfTest() + ClaudeHooks.selfTest() + Agent.selfTest() + Leave.selfTest() + Corner.selfTest() + DockSpot.selfTest() + LipSpot.selfTest() + LipContrast.selfTest() + ResumePlan.selfTest() + UsageText.selfTest() + DockShelfLayout.selfTest() + DockEvent.selfTest() + SpotifyConnect.selfTest() + NowPlayingSource.selfTest() + Sonos.selfTest() + RoomVolume.selfTest() + KnobTrack.selfTest() + LayoutCheck.selfTest() + IslandStage.selfTest() + DockCheck.selfTest() + RingLayerView.selfTest() + HookScripts.selfTest() + LogFile.selfTest() + Guard.selfTest() + SetupGap.selfTest() + Payment.selfTest()
+            let problems = IslandFlow.selfTest() + BubbleReach.selfTest() + Risk.selfTest() + ClaudeHooks.selfTest() + Agent.selfTest() + Leave.selfTest() + Corner.selfTest() + DockSpot.selfTest() + LipSpot.selfTest() + LipContrast.selfTest() + ResumePlan.selfTest() + UsageText.selfTest() + DockShelfLayout.selfTest() + DockEvent.selfTest() + SpotifyConnect.selfTest() + NowPlayingSource.selfTest() + Sonos.selfTest() + RoomVolume.selfTest() + KnobTrack.selfTest() + LayoutCheck.selfTest() + IslandStage.selfTest() + DockCheck.selfTest() + RingLayerView.selfTest() + HookScripts.selfTest() + LogFile.selfTest() + Guard.selfTest() + SetupGap.selfTest() + Payment.selfTest()
             print(problems.isEmpty ? "Selbsttest: Insel-Abläufe, Risiko-Regeln, Hooks aller Coding-KIs, Losgehen und Dock-Musik in Ordnung" : problems.joined(separator: "\n"))
             exit(problems.isEmpty ? 0 : 1)
         }
@@ -771,7 +803,7 @@ enum Demo {
         if CommandLine.arguments.contains("--amber") { Theme.palette = .amber }
         if let i = CommandLine.arguments.firstIndex(of: "--palette"), i + 1 < CommandLine.arguments.count,
            let p = Palette(rawValue: CommandLine.arguments[i + 1]) { Theme.palette = p }
-        m.hasNotch = notch; m.notchWidth = notch ? 185 : 0; m.notchHeight = notch ? 32 : 0; m.topInset = notch ? 32 : 28
+        m.hasNotch = notch; m.notchWidth = notch ? 185 : 0; m.notchHeight = notch ? 32 : 0; m.notchRoom = notch ? 663 : 0; m.topInset = notch ? 32 : 28
         // LOTSE_ISLAND=slim|light, LOTSE_SLIM=1 as before.
         let env = ProcessInfo.processInfo.environment
         m.islandSize = env["LOTSE_ISLAND"].flatMap(IslandSize.init) ?? (env["LOTSE_SLIM"] != nil ? .slim : .wide)

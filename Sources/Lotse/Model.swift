@@ -196,6 +196,8 @@ struct PermissionAsk: Identifiable {
     var live = false
     /// „Später“ gedrückt: kein Aufklappen mehr, die Frage bleibt in der kleinen Insel.
     var later = false
+    /// By this the finished tool call finds its request again (`ToolText.key`).
+    var key = ""
 
     struct Question: Identifiable {
         let id = UUID()
@@ -368,6 +370,8 @@ final class IslandModel: ObservableObject {
     @Published var topInset: CGFloat = 28
     /// Height of the notch itself. The menu bar may end 1 pt lower (`IslandController.stripHeight`), `topInset` goes down to there.
     @Published var notchHeight: CGFloat = 0
+    /// Width of the menu bar beside the notch, on its narrower side.
+    @Published var notchRoom: CGFloat = 0
 
     @Published var notices: [Notice] = []        // gespiegelte System-Mitteilungen
     @Published var peekNotice: Notice?
