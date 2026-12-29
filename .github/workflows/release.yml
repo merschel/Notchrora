@@ -104,7 +104,7 @@ jobs:
           cat > notes.md <<'TXT'
           ## Install
 
-          For Macs with Apple silicon and macOS 26 or later. The app is in German.
+          For Macs with Apple silicon and macOS 26 or later. The app follows the language of your Mac.
 
           1. Download the zip file below, open it and move **Notchbeacon** to your Applications folder. It only starts from there.
           2. Open it. macOS blocks it the first time, because the app is not notarized by Apple.
