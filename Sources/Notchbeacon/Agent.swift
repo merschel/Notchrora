@@ -32,9 +32,9 @@ enum Agent: String, CaseIterable, Identifiable {
     var title: String {
         switch self {
         case .claude: return "Claude Code"
-        case .codex: return "Codex (ChatGPT-App, Terminal, VS Code)"
-        case .copilot: return "GitHub Copilot (VS Code, Terminal)"
-        case .grok: return "Grok Build (früher Cursor)"
+        case .codex: return L("Codex (ChatGPT-App, Terminal, VS Code)", "Codex (ChatGPT app, terminal, VS Code)")
+        case .copilot: return L("GitHub Copilot (VS Code, Terminal)", "GitHub Copilot (VS Code, terminal)")
+        case .grok: return L("Grok Build (früher Cursor)", "Grok Build (formerly Cursor)")
         case .antigravity: return "Antigravity"
         }
     }
@@ -42,17 +42,17 @@ enum Agent: String, CaseIterable, Identifiable {
     /// Was die Insel von diesem Werkzeug erfährt, für den Assistenten.
     var offers: String {
         switch self {
-        case .claude, .codex: return "Arbeitet, fertig, braucht dich. Freigaben beantwortest du in der Insel."
-        case .copilot: return "Arbeitet, fertig, braucht dich. Freigaben und Fragen beantwortest du in Copilot."
-        case .grok: return "Arbeitet und fertig. Wartet es auf eine Freigabe, meldet es das nicht."
-        case .antigravity: return "Arbeitet, fertig und Fragen. Wartet es auf eine Freigabe, meldet es das nicht."
+        case .claude, .codex: return L("Arbeitet, fertig, braucht dich. Freigaben beantwortest du in der Insel.", "Working, done, needs you. You answer approvals in the island.")
+        case .copilot: return L("Arbeitet, fertig, braucht dich. Freigaben und Fragen beantwortest du in Copilot.", "Working, done, needs you. You answer approvals and questions in Copilot.")
+        case .grok: return L("Arbeitet und fertig. Wartet es auf eine Freigabe, meldet es das nicht.", "Working and done. It does not report when it is waiting for an approval.")
+        case .antigravity: return L("Arbeitet, fertig und Fragen. Wartet es auf eine Freigabe, meldet es das nicht.", "Working, done and questions. It does not report when it is waiting for an approval.")
         }
     }
 
-    var finished: String { "\(name) ist fertig" }
-    var waits: String { "\(name) wartet auf dein OK" }
-    var asks: String { "\(name) hat eine Frage" }
-    var needsYou: String { "\(name) braucht dich" }
+    var finished: String { L("\(name) ist fertig", "\(name) is done") }
+    var waits: String { L("\(name) wartet auf dein OK", "\(name) needs your OK") }
+    var asks: String { L("\(name) hat eine Frage", "\(name) has a question") }
+    var needsYou: String { L("\(name) braucht dich", "\(name) needs you") }
 
     /// Die App hinter dem Werkzeug, gefunden über ihr Link-Schema – unabhängig davon, wie sie gerade heißt.
     var appURL: URL? {
@@ -219,9 +219,9 @@ enum Agent: String, CaseIterable, Identifiable {
         check(m.asks.isEmpty && m.sessions.first?.status == .working, "in Claude beantwortete Frage bleibt stehen")
         // „Später“: zu, Frage bleibt, auch wenn Claude sie inzwischen selbst stellt.
         fresh(); send("PreToolUse", early: true); m.askLater(m.asks[0]); spin(0.5)
-        check(m.mode == .compact && m.asks.first?.live == true && file("ask-f.later") != nil && TopRow.status(for: m).short == "Frage", "„Später“ klappt nicht zu oder verliert die Frage")
+        check(m.mode == .compact && m.asks.first?.live == true && file("ask-f.later") != nil && TopRow.status(for: m).short == L("Frage", "Question"), "„Später“ klappt nicht zu oder verliert die Frage")
         source.injectFree("ask-f"); send("PermissionRequest"); spin(0.5)
-        check(m.mode == .compact && m.asks.count == 1 && TopRow.status(for: m).short == "Frage", "nach „Später“ klappt die Insel wieder auf")
+        check(m.mode == .compact && m.asks.count == 1 && TopRow.status(for: m).short == L("Frage", "Question"), "nach „Später“ klappt die Insel wieder auf")
         m.hoverDelay = 0.05; m.setHover(true); spin(0.2)
         check(m.mode == .expanded && m.tab == .home && m.visibleAsk != nil, "Zeiger auf die kleine Insel zeigt die Frage nicht")
         m.askLater(m.asks[0]); spin(0.5)

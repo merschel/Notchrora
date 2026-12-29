@@ -7,24 +7,24 @@ enum Risk {
     private static let P = #"(?:^|[;&|(`\n]|\$\(|\bxargs\s+(?:-\S+\s+)*|\bsudo\s+)\s*"#
 
     private static let rules: [(String, String)] = [
-        (P + #"rm(?=\s)[^;&|\n]*?\s(-[a-zA-Z]*[rRf][a-zA-Z]*|--recursive|--force)(\s|$)"#, "löscht Dateien"),
-        (P + #"rm\s[^;&|\n]*(\*|\s~/?(\s|$)|\$HOME/?(\s|$))"#, "löscht Dateien"),
-        (#"\bfind\b[^;&|\n]*\s-(delete\b|exec\s+rm\b)"#, "löscht Dateien"),
-        (#"\bxargs\s+(-\S+\s+)*rm\b"#, "löscht Dateien"),
-        (#"\brsync\b[^;&|\n]*\s--delete"#, "löscht Dateien am Ziel"),
-        (P + #"sudo\b"#, "läuft mit Administratorrechten"),
-        (#"(curl|wget)[^|;&\n]*\|\s*(sudo\s+)?((ba|z)?sh|python3?|perl|ruby|node)\b"#, "lädt etwas aus dem Netz und führt es aus"),
-        (#"\b(ba|z)?sh\s+(-c\s+)?["']?(<\(|\$\()\s*(curl|wget)\b"#, "lädt etwas aus dem Netz und führt es aus"),
-        (#"\beval\b[^;&|\n]*\$\(\s*(curl|wget)\b"#, "lädt etwas aus dem Netz und führt es aus"),
-        (#"\bgit\s+push\b[^;&|\n]*\s(--force(-with-lease)?(=\S+)?|-f|\+\S+)(\s|$)"#, "überschreibt den Stand auf dem Server"),
-        (#"\bgit\s+(reset\s+--hard|clean\s+-\S*f|checkout\s+(--\s+)?\.(\s|$)|restore\s+(?!--staged)\S|stash\s+(drop|clear)|branch\s+-D\b)"#, "verwirft lokale Änderungen"),
-        (P + #"dd\s[^;&|\n]*\b(if|of)="#, "schreibt direkt auf einen Datenträger"),
-        (#"\b(mkfs|diskutil\s+(erase|partition))"#, "schreibt direkt auf einen Datenträger"),
-        (P + #"(chmod|chown)\s[^;&|\n]*?(-[a-zA-Z]*R[a-zA-Z]*|--recursive)(\s|$)"#, "ändert Rechte für ganze Ordner"),
-        (P + #"(shutdown|reboot|halt|killall)\b"#, "beendet Programme oder den Mac"),
-        (P + #"kill\s+-9\s+-1\b"#, "beendet Programme oder den Mac"),
-        (P + #"(security|csrutil|tccutil|launchctl\s+(load|unload|bootstrap|bootout|remove|kickstart|enable|disable)|defaults\s+(write|delete)|crontab\s+-r)\b"#, "ändert Systemeinstellungen"),
-        (#"(^|[^>&\d])>\s*(~|\$HOME)/\.\S+"#, "überschreibt eine Einstellungsdatei"),
+        (P + #"rm(?=\s)[^;&|\n]*?\s(-[a-zA-Z]*[rRf][a-zA-Z]*|--recursive|--force)(\s|$)"#, L("löscht Dateien", "deletes files")),
+        (P + #"rm\s[^;&|\n]*(\*|\s~/?(\s|$)|\$HOME/?(\s|$))"#, L("löscht Dateien", "deletes files")),
+        (#"\bfind\b[^;&|\n]*\s-(delete\b|exec\s+rm\b)"#, L("löscht Dateien", "deletes files")),
+        (#"\bxargs\s+(-\S+\s+)*rm\b"#, L("löscht Dateien", "deletes files")),
+        (#"\brsync\b[^;&|\n]*\s--delete"#, L("löscht Dateien am Ziel", "deletes files at the destination")),
+        (P + #"sudo\b"#, L("läuft mit Administratorrechten", "runs with administrator rights")),
+        (#"(curl|wget)[^|;&\n]*\|\s*(sudo\s+)?((ba|z)?sh|python3?|perl|ruby|node)\b"#, L("lädt etwas aus dem Netz und führt es aus", "downloads something from the web and runs it")),
+        (#"\b(ba|z)?sh\s+(-c\s+)?["']?(<\(|\$\()\s*(curl|wget)\b"#, L("lädt etwas aus dem Netz und führt es aus", "downloads something from the web and runs it")),
+        (#"\beval\b[^;&|\n]*\$\(\s*(curl|wget)\b"#, L("lädt etwas aus dem Netz und führt es aus", "downloads something from the web and runs it")),
+        (#"\bgit\s+push\b[^;&|\n]*\s(--force(-with-lease)?(=\S+)?|-f|\+\S+)(\s|$)"#, L("überschreibt den Stand auf dem Server", "overwrites the version on the server")),
+        (#"\bgit\s+(reset\s+--hard|clean\s+-\S*f|checkout\s+(--\s+)?\.(\s|$)|restore\s+(?!--staged)\S|stash\s+(drop|clear)|branch\s+-D\b)"#, L("verwirft lokale Änderungen", "discards local changes")),
+        (P + #"dd\s[^;&|\n]*\b(if|of)="#, L("schreibt direkt auf einen Datenträger", "writes directly to a disk")),
+        (#"\b(mkfs|diskutil\s+(erase|partition))"#, L("schreibt direkt auf einen Datenträger", "writes directly to a disk")),
+        (P + #"(chmod|chown)\s[^;&|\n]*?(-[a-zA-Z]*R[a-zA-Z]*|--recursive)(\s|$)"#, L("ändert Rechte für ganze Ordner", "changes permissions for whole folders")),
+        (P + #"(shutdown|reboot|halt|killall)\b"#, L("beendet Programme oder den Mac", "quits programs or shuts down the Mac")),
+        (P + #"kill\s+-9\s+-1\b"#, L("beendet Programme oder den Mac", "quits programs or shuts down the Mac")),
+        (P + #"(security|csrutil|tccutil|launchctl\s+(load|unload|bootstrap|bootout|remove|kickstart|enable|disable)|defaults\s+(write|delete)|crontab\s+-r)\b"#, L("ändert Systemeinstellungen", "changes system settings")),
+        (#"(^|[^>&\d])>\s*(~|\$HOME)/\.\S+"#, L("überschreibt eine Einstellungsdatei", "overwrites a settings file")),
     ]
 
     static func bash(_ command: String) -> String {
@@ -83,13 +83,13 @@ enum Risk {
         if tool.hasPrefix("mcp__") {
             let action = tool.components(separatedBy: "__").last ?? tool
             if action.range(of: writeVerbs, options: .regularExpression) != nil {
-                return "verschickt oder ändert etwas über ein externes Werkzeug"
+                return L("verschickt oder ändert etwas über ein externes Werkzeug", "sends or changes something through an external tool")
             }
             return ""
         }
         if agentTools.contains(tool) { return agentConcealed }
         if editTools.contains(tool) {
-            if input["deletes"] as? Bool == true { return "löscht Dateien" }
+            if input["deletes"] as? Bool == true { return L("löscht Dateien", "deletes files") }
             let home = NSHomeDirectory(), project = (cwd as NSString).standardizingPath
             let sensitive = ["/.claude/", "/.ssh/", "/Library/LaunchAgents/", "/.config/", "/.aws/", "/.gnupg/", "/.git/",
                              // Hooks und Anweisungen der KIs und Notchbeacons eigene Skripte: Wer sie ändert, bestimmt, was später von allein läuft.
@@ -99,7 +99,7 @@ enum Risk {
                 .map { ($0 as NSString).standardizingPath }
             for path in paths {
                 let dotInHome = path.hasPrefix(home + "/.") && !path.dropFirst(home.count + 1).contains("/")
-                if dotInHome || sensitive.contains(where: { path.range(of: $0, options: .caseInsensitive) != nil }) { return "ändert eine Einstellungsdatei" }
+                if dotInHome || sensitive.contains(where: { path.range(of: $0, options: .caseInsensitive) != nil }) { return L("ändert eine Einstellungsdatei", "changes a settings file") }
             }
             if !cwd.isEmpty, !paths.allSatisfy({ $0.hasPrefix(project + "/") }) { return "ändert eine Datei außerhalb des Projekts" }
             // The hook drops file contents on purpose, so nobody can judge the change from here.

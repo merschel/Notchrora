@@ -2,15 +2,19 @@
 # Baut Notchbeacon.app und installiert sie nach /Applications.  Aufruf: ./build.sh [--no-install]
 set -e
 cd "$(dirname "$0")"
+# Meldungen in der Sprache des Macs: Deutsch oder Englisch. Von Hand: BEACON_LANG=de|en
+case "${BEACON_LANG:-$(defaults read -g AppleLanguages 2>/dev/null | tr -d ' "()\n' | cut -c1-2)}" in de) DE=1 ;; *) DE=0 ;; esac
+t() { if [ "$DE" = 1 ]; then printf '%s\n' "$1"; else printf '%s\n' "$2"; fi; }
 # Mit eigenem Zertifikat "Notchbeacon Dev" bleiben die macOS-Freigaben über Neubauten erhalten. Ohne es würde ein Update alle
 # Freigaben verlieren: dann nicht installieren (vor dem Bau geprüft, damit niemand umsonst wartet). Nur bauen geht weiter.
 IDENTITY="Notchbeacon Dev"
 if security find-identity -p codesigning | grep -q "$IDENTITY"; then CERT=1; else CERT=0; fi
 if [ "$CERT" = 0 ] && [ "$1" != "--no-install" ]; then
-    echo "Zertifikat '$IDENTITY' fehlt. Bitte ./install.sh ausführen: Es legt das Zertifikat an und installiert dann." >&2
+    t "Zertifikat '$IDENTITY' fehlt. Bitte ./install.sh ausführen: Es legt das Zertifikat an und installiert dann." \
+              "Certificate '$IDENTITY' is missing. Please run ./install.sh: it creates the certificate and then installs." >&2
     exit 1
 fi
-swift build -c release > build.log 2>&1 || { tail -40 build.log; echo "BUILD FEHLGESCHLAGEN" >&2; exit 1; }
+swift build -c release > build.log 2>&1 || { tail -40 build.log; t "BUILD FEHLGESCHLAGEN" "BUILD FAILED" >&2; exit 1; }
 tail -2 build.log
 # Außerhalb von „Dokumente" bauen: Dort hängt der Finder dem Paket Attribute an, an denen die Signatur scheitert.
 WORK="${TMPDIR:-/tmp}/notchbeacon-build"
@@ -30,6 +34,8 @@ cat > "$APP/Contents/Info.plist" <<'EOF'
 <plist version="1.0">
 <dict>
     <key>CFBundleName</key><string>Notchbeacon</string>
+    <key>CFBundleDevelopmentRegion</key><string>en</string>
+    <key>CFBundleLocalizations</key><array><string>de</string><string>en</string></array>
     <key>CFBundleDisplayName</key><string>Notchbeacon</string>
     <key>CFBundleIdentifier</key><string>local.notchbeacon.app</string>
     <key>CFBundleExecutable</key><string>Notchbeacon</string>
@@ -40,32 +46,34 @@ cat > "$APP/Contents/Info.plist" <<'EOF'
     <key>LSMinimumSystemVersion</key><string>26.0</string>
     <key>LSUIElement</key><true/>
     <key>NSHighResolutionCapable</key><true/>
-    <key>NSCalendarsFullAccessUsageDescription</key><string>Notchbeacon zeigt deinen nächsten Termin in der Insel.</string>
-    <key>NSMicrophoneUsageDescription</key><string>Notchbeacon nimmt beim Mitschnitt eines Calls auch deine Stimme auf.</string>
-    <key>NSSpeechRecognitionUsageDescription</key><string>Notchbeacon schreibt deine Mitschnitte auf diesem Mac mit.</string>
-    <key>NSLocationUsageDescription</key><string>Notchbeacon rechnet aus, wann du zu einem Termin losgehen musst.</string>
-    <key>NSLocationWhenInUseUsageDescription</key><string>Notchbeacon rechnet aus, wann du zu einem Termin losgehen musst.</string>
-    <key>NSLocalNetworkUsageDescription</key><string>Notchbeacon findet deine Sonos-Räume im WLAN, um Musik dorthin zu schicken.</string>
-    <key>NSAppleEventsUsageDescription</key><string>Notchbeacon zeigt und steuert die Musik in Spotify.</string>
+    <key>NSCalendarsFullAccessUsageDescription</key><string>Notchbeacon shows your next event in the island.</string>
+    <key>NSMicrophoneUsageDescription</key><string>Notchbeacon also records your voice when you record a call.</string>
+    <key>NSSpeechRecognitionUsageDescription</key><string>Notchbeacon transcribes your recordings on this Mac.</string>
+    <key>NSLocationUsageDescription</key><string>Notchbeacon works out when you need to leave for an event.</string>
+    <key>NSLocationWhenInUseUsageDescription</key><string>Notchbeacon works out when you need to leave for an event.</string>
+    <key>NSLocalNetworkUsageDescription</key><string>Notchbeacon finds your Sonos rooms on the Wi-Fi network so it can send music to them.</string>
+    <key>NSAppleEventsUsageDescription</key><string>Notchbeacon shows and controls the music in Spotify.</string>
 </dict>
 </plist>
 EOF
+# Every language is a folder in Resources: the texts of the app and the reasons macOS shows when it asks for a permission.
+cp -R Resources/*.lproj "$APP/Contents/Resources/"
 # Fortlaufende Nummer aus der Git-Historie: Daran lässt sich ein Update erkennen.
 /usr/libexec/PlistBuddy -c "Set :CFBundleVersion $(git rev-list --count HEAD 2>/dev/null || echo 1)" "$APP/Contents/Info.plist"
 xattr -cr "$APP"   # Finder-Attribute würden die Signatur verhindern
 if [ "$CERT" = 1 ]; then
     codesign --force --sign "$IDENTITY" "$APP"
 else
-    echo "Hinweis: Zertifikat '$IDENTITY' fehlt – Ad-hoc-Signatur, nur zum Ausprobieren."
+    t "Hinweis: Zertifikat '$IDENTITY' fehlt – Ad-hoc-Signatur, nur zum Ausprobieren." "Note: certificate '$IDENTITY' is missing, ad-hoc signature, for trying out only."
     codesign --force --sign - "$APP"
 fi
 rm -rf build/Notchbeacon.app && mkdir -p build && cp -R "$APP" build/Notchbeacon.app
-echo "Gebaut: build/Notchbeacon.app"
+echo "$(t "Gebaut" "Built"): build/Notchbeacon.app"
 if [ "$1" != "--no-install" ]; then
     [ -d /Applications/Notchbeacon.app ] && { osascript -e 'quit app "Notchbeacon"' 2>/dev/null || true; }
     sleep 1
     rm -rf /Applications/Notchbeacon.app
     cp -R "$APP" /Applications/Notchbeacon.app
-    echo "Installiert: /Applications/Notchbeacon.app"
+    echo "$(t "Installiert" "Installed"): /Applications/Notchbeacon.app"
     open /Applications/Notchbeacon.app
 fi
