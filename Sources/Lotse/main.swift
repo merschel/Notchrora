@@ -899,7 +899,7 @@ enum Demo {
             m.limits[0] = UsageLimit(label: "5 Stunden", percent: 97, resets: now.addingTimeInterval(1800))
         case let w where w.hasPrefix("wave-"):
             m.unread = 0; m.events = []; m.wave = WaveStyle(rawValue: String(w.dropFirst(5))) ?? .fine
-        // Island „Nur Licht“: light-rest, -work, -plan (LOTSE_PLAN=3/5, LOTSE_STEP_T=60), -wait, -ask, -question, -done, -rec; colour with LOTSE_ACT=read|write|run|web.
+        // Island „Nur Licht“: light-rest, -work, -plan (LOTSE_PLAN=3/5, LOTSE_STEP_T=60), -wait, -ask, -question, -done, -rec; colour with LOTSE_ACT=read|write|run|web, LOTSE_SESSIONS=3 working side by side.
         case let l where l.hasPrefix("light-"):
             m.islandSize = .light; m.unread = 0; m.events = []; m.asks = []; m.sessions = [m.sessions[0]]
             let p = (env["LOTSE_PLAN"] ?? "3/5").split(separator: "/").compactMap { Int($0) }
@@ -916,6 +916,9 @@ enum Demo {
             if env["LOTSE_FLARE"] != nil { m.flare = Flare(look: l == "light-done" ? .finished : .waiting) }
             if l == "light-done" { m.sessions[0].status = .done; m.sessions[0].doneAt = now }
             if l == "light-rec" { m.recState = .recording(since: now.addingTimeInterval(-754)) }
+            if let n = env["LOTSE_SESSIONS"].flatMap({ Int($0) }), n > 1 {
+                m.sessions += (1..<n).map { ClaudeSession(id: "neben-\($0)", project: "Probe", status: .working, message: "", updated: now) }
+            }
         case "compact-calm": m.sessions = []; m.track?.isPlaying = false; m.events = []
         case "peek": m.mode = .peek
         case "away":

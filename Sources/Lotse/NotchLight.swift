@@ -208,6 +208,14 @@ enum NotchState: Equatable {
         }
     }
 
+    /// How many sessions work side by side; 0 for a single one, and wherever the light does not show either. Not while the island has grown to
+    /// the sides: there is text then.
+    @MainActor static func parallel(_ m: IslandModel) -> Int {
+        guard m.lightOnly, !m.discreet, m.wave != .off, NotchWings.width(m) == 0 else { return 0 }
+        let tour = m.sessions.filter { $0.id == "tour" }, n = (tour.isEmpty ? m.sessions : tour).filter { $0.status == .working }.count
+        return n > 1 ? n : 0
+    }
+
     /// For VoiceOver; the light itself says nothing to it.
     @MainActor static func spoken(_ m: IslandModel) -> String {
         var parts: [String] = []
@@ -225,6 +233,8 @@ enum NotchState: Equatable {
             parts.append("\(who.name) \(a?.said ?? "arbeitet")")
         }
         if state != .none, let d = PlanSteps.of(m) { parts.append(d.done >= d.total ? "alle Schritte erledigt" : "Schritt \(d.done + 1) von \(d.total)") }
+        let n = parallel(m)
+        if n > 0 { parts.append("\(n) Sessions arbeiten") }
         return parts.isEmpty ? "Lotse" : parts.joined(separator: ", ")
     }
 }
@@ -386,6 +396,7 @@ struct NotchLight: View {
         ZStack(alignment: .topLeading) {
             if let look = state.look { Glow(look: look, plan: plan, edge: edge).transition(.opacity.animation(Motion.fade)) }
             if let plan, let look = state.look { PlanLine(plan: plan, look: look, edge: edge).transition(.opacity.animation(Motion.fade)) }
+            SessionDots(count: NotchState.parallel(model), edge: edge)
             // A running recording must never go unnoticed, whatever else is shown.
             if recording { RecordTab(edge: edge) }
         }
@@ -414,6 +425,32 @@ struct NotchLight: View {
                 g.fill(path, with: .color(RecordTile.red))
             }
             .frame(width: edge.left + edge.width + NotchLight.beside, height: edge.strip + NotchLight.below)
+        }
+    }
+
+    /// One dot per session on the left side, from the top down, if at least two work side by side. White with a dark rim, so that they stand out
+    /// from every colour of the light and on white windows. They lie on the line at the edge and are no part of `NotchEdge`: every change of
+    /// that draws the whole light anew.
+    struct SessionDots: View {
+        var count: Int
+        var edge: NotchEdge
+
+        static let size: CGFloat = 3.6, gap: CGFloat = 1.6, rim: CGFloat = 0.9, top: CGFloat = 1.2, out: CGFloat = 1.9
+        /// More do not fit on the straight side: four mean „four or more“.
+        static let most = 4
+        static func shown(_ n: Int) -> Int { n > 1 ? min(n, most) : 0 }
+        static func place(_ i: Int, _ edge: NotchEdge) -> CGPoint { CGPoint(x: edge.left - out, y: top + size / 2 + CGFloat(i) * (size + gap)) }
+
+        var body: some View {
+            ZStack(alignment: .topLeading) {
+                ForEach(0..<Self.shown(count), id: \.self) { i in
+                    Circle().fill(.white).frame(width: Self.size, height: Self.size)
+                        .background { Circle().fill(.black.opacity(0.75)).padding(-Self.rim) }
+                        .position(Self.place(i, edge))
+                        .transition(.opacity.animation(Motion.fade))
+                }
+            }
+            .frame(width: edge.room.width, height: edge.room.height, alignment: .topLeading)
         }
     }
 
@@ -1418,6 +1455,61 @@ extension NotchLight {
             let xs = (px.w / 2 - 72)..<(px.w / 2 + 72), black = xs.filter { px.lum($0, 32) < 40 }.count
             check(wide ? black == xs.count : black == 0, "\(mode): Schwarz steht unter dem Notch \(wide ? "nicht über die ganze Breite" : "über") (\(black) von \(xs.count))")
             check(m.lightOnly && xs.allSatisfy { px.lum($0, 30) < 40 }, "\(mode): Insel endet schon über der Unterkante des Notch")
+        }
+
+        // Sessions side by side: one dot each on the left, from two on. Counted in the picture, as bright spots down the left side.
+        func session(_ i: Int, _ status: ClaudeSession.Status) -> ClaudeSession {
+            var s = ClaudeSession(id: "s\(i)", project: "p", status: status, message: "", updated: now); s.activity = .write
+            if status == .done { s.doneAt = now.addingTimeInterval(-300) }
+            return s
+        }
+        func island(_ working: Int, _ others: [ClaudeSession.Status] = []) -> IslandModel {
+            let m = Demo.build(mode: "compact", notch: true).0
+            m.asks = []; m.wave = .fine; m.meetingSetting = .off; m.islandSize = .light; m.auroraStrength = 1
+            m.sessions = (0..<working).map { session($0, .working) } + others.enumerated().map { session(100 + $0.offset, $0.element) }
+            return m
+        }
+        func dots(_ m: IslandModel) -> (left: Int, right: Int) {
+            let scale = 4, r = ImageRenderer(content: NotchLight(model: m).background(Color.black)); r.scale = CGFloat(scale)
+            guard let image = r.cgImage, let px = LayoutCheck.Pixels(image) else { return (-1, -1) }
+            func spots(_ x: CGFloat) -> Int {
+                var n = 0, on = false
+                for y in 0..<Int(IslandView.strip(m)) * scale { let lit = px.lum(Int(x * CGFloat(scale)), y) > 235; if lit, !on { n += 1 }; on = lit }
+                return n
+            }
+            return (spots(beside - SessionDots.out), spots(CGFloat(px.w / scale) - beside + SessionDots.out))
+        }
+        for (n, want) in [(0, 0), (1, 0), (2, 2), (3, 3), (4, 4), (6, 4)] {
+            let m = island(n, [.done]), got = dots(m)
+            check(got == (want, 0), "\(n) Sessions zugleich: links \(got.left) Punkte statt \(want), rechts \(got.right)")
+            check(NotchState.spoken(m).contains("\(n) Sessions arbeiten") == (n > 1), "\(n) Sessions zugleich: VoiceOver sagt „\(NotchState.spoken(m))“")
+        }
+        check(SessionDots.place(SessionDots.most - 1, edge).y + SessionDots.size / 2 <= NotchEdge(left: beside, width: 185, strip: 32).side, "Punkte reichen in die Rundung")
+        let asking = island(2, [.waiting])
+        asking.asks = [PermissionAsk(id: "d", sessionID: "s100", project: "p", tool: "Bash", detail: "ls")]
+        check(NotchWings.width(asking) > 0 && dots(asking).left == 0, "Punkte liegen über dem Text der Rückfrage")
+        asking.asks[0].later = true
+        check(dots(asking).left == 2, "nach „Später“ fehlen die Punkte")
+        let quiet = island(3); quiet.meetingSetting = .on; check(dots(quiet).left == 0, "Punkte in der Besprechung")
+        let off = island(3); off.wave = .off; check(dots(off).left == 0, "Punkte trotz „Aus“")
+        let taped = island(3); taped.recState = .recording(since: now); check(dots(taped).left == 3, "Mitschnitt verdrängt die Punkte")
+        let wideIsland = island(3); wideIsland.islandSize = .wide; check(NotchState.parallel(wideIsland) == 0, "Punkte an der breiten Insel")
+        // In a living window: one more session brings a dot and leaves the light as it is.
+        do {
+            let live = LightRing.live
+            LightRing.live = true
+            defer { LightRing.live = live }
+            let m = island(2), host = NSHostingView(rootView: NotchLight(model: m)), win = NSWindow(contentRect: CGRect(x: -4000, y: -4000, width: 300, height: 100), styleMask: .borderless, backing: .buffered, defer: false)
+            win.isReleasedWhenClosed = false; win.contentView = host
+            func light(_ v: NSView) -> GlowLayerView? { v as? GlowLayerView ?? v.subviews.lazy.compactMap(light).first }
+            func wait() { RunLoop.main.run(until: Date().addingTimeInterval(0.15)) }
+            wait()
+            if !Motion.reduced {
+                let glow = light(host), was = glow?.root.sublayers?.first
+                m.sessions.append(session(9, .working)); wait()
+                check(was != nil && glow.map { $0.tally == (1, 0) && $0.root.sublayers?.first === was } == true, "neue Session zeichnet das Licht neu")
+            }
+            win.contentView = nil; win.close()
         }
 
         // A new prompt starts without the steps of the last one, but goes on with them if Claude does.
