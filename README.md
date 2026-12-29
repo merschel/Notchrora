@@ -34,12 +34,12 @@ Lotse sitzt oben in der Mitte des Bildschirms, am Notch des MacBooks oder als Pi
 
 Am einfachsten über Claude. Im Reiter „Code“ der Claude-App einen Ordner wählen und schreiben:
 
-> Installiere Lotse aus dem Repo `trostdennie-ship-it/lotse` und führe mich durch die Einrichtung. Halte dich an die CLAUDE.md im Repo.
+> Installiere Lotse aus dem Repo `merschel/lotse` und führe mich durch die Einrichtung. Halte dich an die CLAUDE.md im Repo.
 
 Von Hand:
 
 ```bash
-git clone https://github.com/trostdennie-ship-it/lotse.git ~/Lotse
+git clone https://github.com/merschel/lotse.git ~/Lotse
 ~/Lotse/install.sh
 ```
 
@@ -125,6 +125,6 @@ Lotse ist ein Swift Package mit AppKit und SwiftUI und wird ohne Xcode-Projekt g
 
 ## Lizenz
 
-Lotse steht unter der [MIT-Lizenz](LICENSE). Die Schrift Geist steht unter der [SIL Open Font License](Resources/Geist-OFL.txt).
+Lotse ist aus dem gleichnamigen Projekt von Dennie Trost ([trostdennie-ship-it/lotse](https://github.com/trostdennie-ship-it/lotse)) hervorgegangen und wird hier eigenständig weiterentwickelt. Es steht unter der [MIT-Lizenz](LICENSE). Die Schrift Geist steht unter der [SIL Open Font License](Resources/Geist-OFL.txt).
 
 Lotse ist ein unabhängiges Projekt und steht in keiner Verbindung zu Anthropic, Apple, Spotify, Sonos, Google, OpenAI, Microsoft, GitHub oder xAI. Alle Marken gehören ihren Inhabern.

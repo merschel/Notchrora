@@ -2,7 +2,7 @@
 
 Lotse liest Mitteilungen und Termine und beantwortet Freigaben für Claude Code. Fehler an diesen Stellen nehmen wir ernst.
 
-**Bitte melde Sicherheitslücken nicht als öffentliches Issue**, sondern vertraulich über [Report a vulnerability](https://github.com/trostdennie-ship-it/lotse/security/advisories/new). Hilfreich sind die Version (Commit), die macOS-Version und die Schritte zum Nachstellen. Schick keine echten Termine, Mitteilungen oder Tokens mit.
+**Bitte melde Sicherheitslücken nicht als öffentliches Issue**, sondern vertraulich über [Report a vulnerability](https://github.com/merschel/lotse/security/advisories/new). Hilfreich sind die Version (Commit), die macOS-Version und die Schritte zum Nachstellen. Schick keine echten Termine, Mitteilungen oder Tokens mit.
 
 Gepflegt wird der aktuelle Stand von `main`. Das Projekt ist ein Freizeitprojekt, feste Antwortzeiten gibt es nicht.
 
