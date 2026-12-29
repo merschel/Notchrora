@@ -4,6 +4,9 @@ name: Prüfung
 # ein zweiter Lauf auf main prüfte dasselbe noch einmal. Von Hand: „Run workflow“.
 on:
   pull_request:
+    # Text cannot break the build, and GitHub's Macs are scarce. If this check ever becomes required for merging,
+    # remove the filter: a skipped workflow never reports, so the pull request would wait forever.
+    paths-ignore: ["**.md", "docs/**", "LICENSE", ".github/ISSUE_TEMPLATE/**"]
   workflow_dispatch:
 
 permissions:
