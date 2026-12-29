@@ -460,15 +460,14 @@ enum LipSpot {
         check("schließt mit Maus darüber", decide(open: true, wants: true, held: 5))
         check("Insel schließt nicht sofort", IslandModel.closeDelay == 0)
         // Regler-Vorgabe: alter Standard 0,2 → 0,4, eigene Werte bleiben, nur einmal.
-        if let d = UserDefaults(suiteName: "notchbeacon.selbsttest.\(UUID().uuidString)") {
-            check("Vorgabe ohne Wert nicht 0,4", IslandModel.migratedHoverDelay(d) == 0.4)
-            d.removeObject(forKey: "hoverDelayDock"); d.set(0.2, forKey: "hoverDelay")
-            check("alter Standard 0,2 nicht angehoben", IslandModel.migratedHoverDelay(d) == 0.4)
-            d.set(0.2, forKey: "hoverDelay")
-            check("nach dem Anheben wieder verändert", IslandModel.migratedHoverDelay(d) == 0.2)
-            d.removeObject(forKey: "hoverDelayDock"); d.set(0.6, forKey: "hoverDelay")
-            check("eigener Wert verändert", IslandModel.migratedHoverDelay(d) == 0.6)
-        }
+        let d = TestDefaults()
+        check("Vorgabe ohne Wert nicht 0,4", IslandModel.migratedHoverDelay(d) == 0.4)
+        d.removeObject(forKey: "hoverDelayDock"); d.set(0.2, forKey: "hoverDelay")
+        check("alter Standard 0,2 nicht angehoben", IslandModel.migratedHoverDelay(d) == 0.4)
+        d.set(0.2, forKey: "hoverDelay")
+        check("nach dem Anheben wieder verändert", IslandModel.migratedHoverDelay(d) == 0.2)
+        d.removeObject(forKey: "hoverDelayDock"); d.set(0.6, forKey: "hoverDelay")
+        check("eigener Wert verändert", IslandModel.migratedHoverDelay(d) == 0.6)
         check("Abfrage nicht 15/s", pollRate == 15)
         // Fortschritt: läuft mit der Zeit weiter, steht in der Pause, bleibt in 0…1.
         let t0 = Date(timeIntervalSince1970: 0)
