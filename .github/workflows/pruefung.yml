@@ -31,6 +31,15 @@ jobs:
           BEACON_LANG=en .build/release/Notchbeacon --selftest & en=$!
           .build/release/Notchbeacon --selftest & de=$!
           failed=0; wait $de || failed=1; wait $en || failed=1; exit $failed
+      - name: Selbsttest in den übrigen Sprachen
+        run: |
+          pids=""
+          for folder in Resources/*.lproj; do
+            language=$(basename "$folder" .lproj)
+            case "$language" in de|en) continue ;; esac
+            BEACON_LANG=$language .build/release/Notchbeacon --selftest & pids="$pids $!"
+          done
+          failed=0; for pid in $pids; do wait "$pid" || failed=1; done; exit $failed
 
   skripte:
     name: Shell-Skripte

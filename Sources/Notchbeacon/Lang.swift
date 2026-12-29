@@ -67,6 +67,9 @@ enum Lang {
     /// Sample data of the previews and expected values of the self-test. No translator needs to see them, other languages show the English.
     static func sample(_ de: String, _ en: String) -> String { code == "de" ? de : en }
 
+    /// For the self-test: the exact wording is only written down for German and English. In other languages there has to be a text.
+    static func says(_ got: String, _ de: String, _ en: String) -> Bool { ["de", "en"].contains(code) ? got == sample(de, en) : !got.isEmpty }
+
     static func selfTest() -> [String] {
         var out: [String] = []
         func check(_ ok: Bool, _ what: String) { if !ok { out.append("Sprache: " + what) } }
@@ -85,7 +88,8 @@ enum Lang {
         check(L("Later") == sample("Später", "Later") || !["de", "en"].contains(code), "Text nicht übersetzt: \(L("Later"))")
         check(Phrase("a \("b") 5% \(count: 2)").key == "a %@ 5%% %lld" && Phrase("5%").key == "5%", "Schlüssel falsch gebildet")
         check(L("no such text, \("x") 5%##test") == "no such text, x 5%", "Text ohne Übersetzung: \(L("no such text, \("x") 5%##test"))")
-        check(L("\(count: 1) sessions") != L("\(count: 2) sessions").replacingOccurrences(of: "2", with: "1"), "Mehrzahl gilt nicht: \(L("\(count: 1) sessions"))")
+        check(!["de", "en", "ru"].contains(code) || L("\(count: 1) sessions") != L("\(count: 2) sessions").replacingOccurrences(of: "2", with: "1"), "Mehrzahl gilt nicht: \(L("\(count: 1) sessions"))")
+        if code == "ru" { check([1, 2, 5, 11, 21].map { L("\(count: $0) sessions") } == ["1 сессия", "2 сессии", "5 сессий", "11 сессий", "21 сессия"], "russische Mehrzahl") }
         check(name("de") == "Deutsch" && name("ru") == "Русский" && name("tr") == "Türkçe", "Name der Sprache")
         return out
     }

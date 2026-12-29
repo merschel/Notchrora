@@ -1,0 +1,7 @@
+"NSCalendarsFullAccessUsageDescription" = "Notchbeacon показывает в острове ваше следующее событие.";
+"NSMicrophoneUsageDescription" = "При записи звонка Notchbeacon записывает и ваш голос.";
+"NSSpeechRecognitionUsageDescription" = "Notchbeacon расшифровывает ваши записи на этом Mac.";
+"NSLocationUsageDescription" = "Notchbeacon рассчитывает, когда вам выходить на событие.";
+"NSLocationWhenInUseUsageDescription" = "Notchbeacon рассчитывает, когда вам выходить на событие.";
+"NSLocalNetworkUsageDescription" = "Notchbeacon находит ваши комнаты Sonos в сети Wi-Fi, чтобы отправлять туда музыку.";
+"NSAppleEventsUsageDescription" = "Notchbeacon показывает музыку в Spotify и управляет ею.";

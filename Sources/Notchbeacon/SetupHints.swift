@@ -85,6 +85,11 @@ enum SetupGap: String, CaseIterable, Identifiable {
         case .hooks: return L("The island then shows new Claude sessions.")
         }
     }
+    /// Buttons below each other are equally wide: 92 points, or more if a language needs it (14 points of air on each side).
+    @MainActor static let buttonWidth: CGFloat = {
+        let widest = (allCases.map(\.button) + [L("Later")]).map { Theme.textWidth($0, TypeScale.small, 500) }.max() ?? 0
+        return max(92, 2 * ((widest + 30) / 2).rounded(.up))
+    }()
     var button: String {
         switch self {
         case .calendar, .hooks: return L("Connect")
@@ -293,7 +298,7 @@ final class SetupWatcher {
 struct SetupCardView: View {
     @ObservedObject var model: IslandModel
     /// Gleich breite Knöpfe untereinander.
-    static let buttonWidth: CGFloat = 92
+    static let buttonWidth = SetupGap.buttonWidth
     static let limit = 3
 
     private var heading: String {
@@ -457,7 +462,7 @@ struct SetupHint: View {
     @ObservedObject var model: IslandModel
     let gap: SetupGap
     var tip: CGFloat? = nil
-    static let buttonWidth: CGFloat = 92
+    static let buttonWidth = SetupGap.buttonWidth
 
     var body: some View {
         // Rückt nach „Später“ der nächste Punkt nach, bleibt die Karte stehen und nur ihr Inhalt wechselt: erst weg, dann da.

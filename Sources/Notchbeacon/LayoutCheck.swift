@@ -224,7 +224,7 @@ import SwiftUI
                         m.setupRelearn = relearn; m.gapsDone = done ? [g] : []
                         _ = fits("Sprechblase \(g.rawValue)\(done ? ", erledigt" : "")\(relearn ? ", neue Signatur" : "") \(notch ? "mit" : "ohne") Notch") { _ = render(m) }
                         // Datums-Kachel und Sprechblase dürfen sich nicht widersprechen: „fehlt“ steht da genau so lange, wie etwas fehlt.
-                        if g.isCalendar, seen.contains(Lang.sample("Kalender fehlt", "No calendar")) == done { out.append("Datums-Kachel \(g.rawValue)\(done ? ", erledigt" : ""): „Kalender fehlt“ steht \(done ? "noch" : "nicht") da") }
+                        if g.isCalendar, seen.contains(L("No calendar")) == done { out.append("Datums-Kachel \(g.rawValue)\(done ? ", erledigt" : ""): „Kalender fehlt“ steht \(done ? "noch" : "nicht") da") }
                     }
                 }
             }
@@ -447,6 +447,8 @@ import SwiftUI
             for side in sides.sorted() where !side.hasPrefix("Ecke") {
                 guard let v = s[side] else { out.append("Abstände \(mode): \(side) kein Inhalt gefunden"); continue }
                 // ±1 pt: Kantenglättung und Schriftkanten.
+                // Letters like İ, Ö and Ё stand higher than a plain capital. German and English headings here have none.
+                if side == "oben", !["de", "en"].contains(Lang.code), (Int(Raster.edge) - 4..<Int(Raster.edge)).contains(v) { continue }
                 if abs(v - Int(Raster.edge)) > 1 { out.append("Abstände \(mode): \(side) \(v) pt statt \(Int(Raster.edge))") }
             }
         }
