@@ -106,6 +106,17 @@ enum LightColor: String, CaseIterable {
         return light >= 0.5 ? tones[0] : Color(nsColor: c.blended(withFraction: (0.5 - light) / (1 - light), of: .white) ?? c)
     }
 
+    /// The tone the light takes on far from the notch: a little further towards violet and richer, as in real northern lights. Warm colours
+    /// only deepen to amber and pink turns away from red: that would be a warning. White stays almost white.
+    static func deep(_ c: Color) -> Color {
+        guard let n = NSColor(c).usingColorSpace(.sRGB) else { return c }
+        var h: CGFloat = 0, s: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
+        n.getHue(&h, saturation: &s, brightness: &b, alpha: &a)
+        guard s > 0.02 else { return c }
+        if h < 0.2 { h = min(h, max(0.085, h - 0.025)) } else { h += min(0.07, max(-0.07, 0.78 - h)) }
+        return Color(nsColor: NSColor(hue: h, saturation: min(1, s + (s < 0.3 ? 0.14 : 0.12)), brightness: b * 0.96, alpha: 1))
+    }
+
     static func hex(_ c: Color) -> String? {
         guard let n = NSColor(c).usingColorSpace(.sRGB) else { return nil }
         func part(_ x: CGFloat) -> Int { Int((min(1, max(0, x)) * 255).rounded()) }
@@ -408,24 +419,65 @@ struct NotchLight: View {
 
     // MARK: Light
 
-    /// One picture of the light. It consists of a still wash and `folds` pictures with every so many veils each; their strength goes up
-    /// and down one after the other, so that brightness wanders along the edge like northern lights.
+    /// One picture of the light. It consists of a still wash, of veils that stand around the corners, and of three bands that drift past below
+    /// the notch: broad folds, veils and fine rays, each at its own speed. Where they meet, the light gathers and its lower edge sinks.
     struct Veils: View {
-        /// Nil: the wash with the bright line at the edge.
-        var fold: Int?
+        enum Part: Hashable {
+            /// The wash with the bright line at the edge.
+            case wash
+            /// Every second veil around the corners and up the sides; they only grow stronger and fainter.
+            case ends(Int)
+            case band(Int)
+            static let all: [Part] = [.wash, .ends(0), .ends(1)] + Band.all.indices.map { .band($0) }
+        }
+        /// A strip of veils that repeats after `tile` and drifts by `speed` points a second (to the right, if positive).
+        struct Band {
+            var tile: CGFloat, count: Int, speed: Double
+            /// Narrowest and widest veil, softness, length and strength of them.
+            var thin: CGFloat, wide: CGFloat, blur: CGFloat, long: CGFloat, power: Double
+            var period: Double { Double(tile) / abs(speed) }
+            /// Where the strip begins at the time `t`, seen from the left side of the notch.
+            func start(_ t: Double) -> CGFloat {
+                let p = CGFloat((t / period).truncatingRemainder(dividingBy: 1))
+                return speed > 0 ? -tile * (1 - p) : -tile * p
+            }
+            static let all = [Band(tile: 164, count: 11, speed: 4.5, thin: 14, wide: 30, blur: 3.5, long: 0.94, power: 0.62),
+                              Band(tile: 134, count: 11, speed: -3, thin: 5, wide: 20, blur: 2.4, long: 1, power: 0.68),
+                              Band(tile: 118, count: 9, speed: 8, thin: 1.6, wide: 4, blur: 1, long: 0.95, power: 0.6)]
+        }
+
+        var part: Part
         var look: Look
         /// With a plan the light is a little longer and stronger, `PlanMask` takes away from it; the line at the edge is drawn by `PlanLine`.
         var steps = false
         var edge: NotchEdge
 
-        static let folds = 6, period = 7.0
+        static let period = 7.0
         /// With a plan: so much longer and stronger is the light at its front than the usual one.
         static let more: CGFloat = 1.15, power = 1.7
-        /// Strength of picture `k`, `x` being the sine of its phase.
-        static func strength(_ x: Double) -> Double { 0.58 + 0.42 * x }
-        static func phase(_ k: Int) -> Double { -Double(k) / Double(folds) }
+        /// So far behind the edge of the notch the veils begin.
+        static let behind: CGFloat = 4
+        /// How strong a part is at the time `t`; parts take turns.
+        static func strength(_ p: Part, _ x: Double) -> Double { if case .band = p { return 0.82 + 0.18 * x } else { return 0.62 + 0.38 * x } }
+        static func phase(_ p: Part) -> Double {
+            switch p { case .wash: return 0; case .ends(let k): return -Double(k) / 2; case .band(let k): return 0.2 - Double(k) / 3 }
+        }
 
         static func noise(_ a: Int, _ b: Int) -> Double { let x = sin(Double(a) * 12.9898 + Double(b) * 78.233) * 43758.5453; return x - x.rounded(.down) }
+        /// A slow wave (0…1) that repeats after 1 and does not look regular.
+        static func wave(_ x: Double, _ phase: Double) -> Double { 0.5 + 0.32 * sin((x + phase) * 2 * .pi) + 0.18 * sin((2 * x + phase * 3.7) * 2 * .pi) }
+
+        /// The place the bands drift in, and their share of the light at `x`: they come and go softly in front of the corners.
+        static func place(_ edge: NotchEdge) -> CGRect { CGRect(x: edge.left, y: edge.strip - behind, width: edge.width, height: NotchLight.below + behind) }
+        static func share(_ x: CGFloat, _ edge: NotchEdge) -> Double {
+            let a = min(1, max(0, (min(x - edge.left, edge.left + edge.width - x) - 3) / (edge.radius + 12)))
+            return Double(a * a * (3 - 2 * a))
+        }
+        /// The same as stops of a gradient over `place`.
+        static func stops(_ edge: NotchEdge) -> [(at: CGFloat, k: Double)] {
+            let w = edge.width, end = min(w / 2, edge.radius + 15), left = (0...8).map { end * CGFloat($0) / 8 }
+            return (left + left.reversed().map { w - $0 }).map { ($0 / w, share(edge.left + $0, edge)) }
+        }
 
         /// How far the light reaches at `s`.
         private func reach(_ s: CGFloat) -> CGFloat {
@@ -436,38 +488,77 @@ struct NotchLight: View {
             let up = max(0, edge.side - min(s, edge.length - s))
             return Double(max(0, 1 - up / (look == .waiting ? 40 : 17))) * (steps ? Self.power : 1)
         }
+        /// Light over its own length: bright and pale at the notch, then its colour, at the far end the deep tone.
+        private static func fading(_ c: Color, _ k: Double) -> Gradient {
+            let deep = LightColor.deep(c)
+            func stop(_ c: Color, _ k: Double, _ at: CGFloat) -> Gradient.Stop { .init(color: c.opacity(min(1, k)), location: at) }
+            return Gradient(stops: [stop(tone([c, .white], 0.18), k, 0), stop(c, k * 0.8, 0.26), stop(tone([c, deep], 0.7), k * 0.55, 0.55), stop(deep, k * 0.27, 0.8), stop(deep, 0, 1)])
+        }
 
-        var body: some View {
+        @ViewBuilder var body: some View {
+            if case .band(let k) = part { band(Self.Band.all[k], k) } else { around }
+        }
+
+        /// One strip, long enough to drift by a whole `tile` without an end coming into sight.
+        private func band(_ b: Band, _ k: Int) -> some View {
+            let full = look.full * (steps ? Self.more : 1) * edge.stretch, power = (steps ? Self.power : 1) * edge.strength * b.power
+            return Canvas { g, size in
+                var soft = g; soft.addFilter(.blur(radius: b.blur))
+                let step = b.tile / CGFloat(b.count), times = Int((size.width / b.tile).rounded(.up))
+                for i in 0..<b.count {
+                    func noise(_ n: Int) -> Double { Self.noise(i, 40 + 10 * k + n) }
+                    let x = (CGFloat(i) + 0.5 + 1.3 * CGFloat(noise(1) - 0.5)) * step, at = Double(x / b.tile), phase = Double(k) * 0.37
+                    let w = b.thin + (b.wide - b.thin) * CGFloat(noise(2) * noise(2))
+                    // Folds: where the curtain hangs low it is also brighter. Neighbours belong together, only a little is chance.
+                    let low = Self.wave(at, phase), fold = low * low * (3 - 2 * low), h = full * b.long * CGFloat(0.3 + 0.62 * fold + 0.08 * noise(3))
+                    let light = Self.fading(Self.tone(look.tones, Self.wave(at, phase + 0.45)), (0.5 + 0.4 * fold + 0.2 * (noise(4) - 0.5)) * power)
+                    for r in -1...times {
+                        let x = x + CGFloat(r) * b.tile
+                        soft.fill(Path(CGRect(x: x - w / 2, y: 0, width: w, height: h + Self.behind)),
+                                  with: .linearGradient(light, startPoint: CGPoint(x: 0, y: Self.behind), endPoint: CGPoint(x: 0, y: h + Self.behind)))
+                    }
+                }
+            }
+            .frame(width: edge.width + b.tile, height: Self.place(edge).height)
+        }
+
+        private var around: some View {
             Canvas { g, _ in
                 // Whole pieces of about 4.4 pt, so that the light does not stop short of the top right.
                 let n = max(1, Int((edge.length / 4.4).rounded())), step = edge.length / CGFloat(n)
-                /// The piece of light between `a` and `b`, `h` long, fading out over its own length. In the corners it opens like a fan.
-                func veil(_ c: GraphicsContext, _ a: CGFloat, _ b: CGFloat, _ h: CGFloat, _ color: Color, _ k: Double) {
+                /// The piece of light between `a` and `b`, `h` long. In the corners it opens like a fan.
+                func veil(_ c: GraphicsContext, _ a: CGFloat, _ b: CGFloat, _ h: CGFloat, _ light: Gradient) {
                     let p = edge.at(a), q = edge.at(b), m = edge.at((a + b) / 2)
                     func out(_ e: (p: CGPoint, n: CGVector), _ d: CGFloat) -> CGPoint { CGPoint(x: e.p.x + e.n.dx * d, y: e.p.y + e.n.dy * d) }
                     var path = Path()
                     path.move(to: out(p, -3)); path.addLine(to: out(p, h)); path.addLine(to: out(q, h)); path.addLine(to: out(q, -3)); path.closeSubpath()
-                    c.fill(path, with: .linearGradient(
-                        Gradient(stops: [.init(color: color.opacity(min(1, k)), location: 0), .init(color: color.opacity(k * 0.6), location: 0.4),
-                                         .init(color: color.opacity(k * 0.2), location: 0.75), .init(color: color.opacity(0), location: 1)]),
-                        startPoint: m.p, endPoint: out(m, h)))
+                    c.fill(path, with: .linearGradient(light, startPoint: m.p, endPoint: out(m, h)))
                 }
                 let tones = look.tones
-                if let fold {
-                    var soft = g; soft.addFilter(.blur(radius: 1.3))
-                    for i in 0..<n where (i / 2) % Self.folds == fold {
+                if case .ends(let fold) = part {
+                    var soft = g; soft.addFilter(.blur(radius: 1.6))
+                    for i in 0..<n where (i / 2) % 2 == fold {
                         let s = (CGFloat(i) + 0.5) * step, w = step * (0.45 + 0.75 * CGFloat(Self.noise(i, 5))), x = s + CGFloat(Self.noise(i, 1) - 0.5) * step * 0.6
+                        let own = 1 - Self.share(edge.at(x).p.x, edge)
+                        guard own > 0 else { continue }
                         veil(soft, max(0, x - w / 2), min(edge.length, x + w / 2), reach(s) * (0.62 + 0.38 * CGFloat(Self.noise(i, 7))),
-                             Self.tone(tones, Self.noise(i / 3, 2)), (0.45 + 0.5 * Self.noise(i, 3)) * weight(s) * edge.strength)
+                             Self.fading(Self.tone(tones, Double(s / edge.length)), (0.45 + 0.5 * Self.noise(i, 3)) * weight(s) * own * edge.strength))
                     }
                 } else {
                     // A soft shadow of the same shape: on a white window or menu bar pale colours would not be seen at all.
                     var dark = g; dark.addFilter(.blur(radius: 2.5))
                     var wash = g; wash.addFilter(.blur(radius: 2))
-                    for i in 0..<n { let s = (CGFloat(i) + 0.5) * step; veil(dark, s - step / 2 - 0.3, s + step / 2 + 0.3, reach(s), .black, 0.28 * weight(s) / (steps ? Self.power : 1)) }
+                    /// Below the notch the wash hangs in shallow folds too.
+                    func hang(_ s: CGFloat) -> CGFloat { reach(s) * (1 - edge.bottom(s) * CGFloat(0.28 + 0.22 * Self.wave(Double(s / edge.length) * 2, 0.1))) }
+                    let shadow = Gradient(stops: [(1, 0), (0.6, 0.4), (0.2, 0.75), (0, 1)].map { .init(color: .black.opacity(0.28 * $0.0), location: $0.1) })
                     for i in 0..<n {
                         let s = (CGFloat(i) + 0.5) * step
-                        veil(wash, s - step / 2 - 0.3, s + step / 2 + 0.3, reach(s) * 0.85, Self.tone(tones, Double(s / edge.length)), 0.5 * weight(s) * edge.strength)
+                        var c = dark; c.opacity = weight(s) / (steps ? Self.power : 1)
+                        veil(c, s - step / 2 - 0.3, s + step / 2 + 0.3, hang(s), shadow)
+                    }
+                    for i in 0..<n {
+                        let s = (CGFloat(i) + 0.5) * step
+                        veil(wash, s - step / 2 - 0.3, s + step / 2 + 0.3, hang(s) * 0.85, Self.fading(Self.tone(tones, Double(s / edge.length)), 0.45 * weight(s) * edge.strength))
                     }
                     if steps {
                         dark.stroke(Path(edge.path(0...edge.length - edge.spare, out: 1)), with: .color(.black.opacity(0.5)), lineWidth: 3.5)
@@ -483,6 +574,12 @@ struct NotchLight: View {
                 }
             }
             .frame(width: edge.left + edge.width + NotchLight.beside, height: edge.strip + NotchLight.below)
+        }
+
+        /// Size of the picture of a part.
+        static func size(_ p: Part, _ edge: NotchEdge) -> CGSize {
+            if case .band(let k) = p { return CGSize(width: edge.width + Band.all[k].tile, height: place(edge).height) }
+            return edge.room
         }
 
         /// Colour at `at` (0…1) between the given ones.
@@ -517,12 +614,20 @@ struct NotchLight: View {
         }
 
         static func picture(_ look: Look, plan: PlanSteps?, edge: NotchEdge, t: Double) -> some View {
-            let light = ZStack(alignment: .topLeading) {
-                Veils(fold: nil, look: look, steps: plan != nil, edge: edge)
-                ForEach(0..<Veils.folds, id: \.self) { k in
-                    Veils(fold: k, look: look, steps: plan != nil, edge: edge).opacity(Veils.strength(sin((t / Veils.period + Veils.phase(k)) * 2 * .pi)))
-                }
+            func veils(_ p: Veils.Part) -> some View {
+                Veils(part: p, look: look, steps: plan != nil, edge: edge).opacity(p == .wash ? 1 : Veils.strength(p, sin((t / Veils.period + Veils.phase(p)) * 2 * .pi)))
             }
+            let place = Veils.place(edge)
+            let light = ZStack(alignment: .topLeading) {
+                ForEach([Veils.Part.wash, .ends(0), .ends(1)], id: \.self) { veils($0) }
+                ZStack(alignment: .topLeading) {
+                    ForEach(Veils.Band.all.indices, id: \.self) { k in veils(.band(k)).offset(x: Veils.Band.all[k].start(t)) }
+                }
+                .frame(width: place.width, height: place.height, alignment: .topLeading)
+                .mask { LinearGradient(stops: Veils.stops(edge).map { .init(color: .black.opacity($0.k), location: $0.at) }, startPoint: .leading, endPoint: .trailing) }
+                .offset(x: place.minX, y: place.minY)
+            }
+            .frame(width: edge.room.width, height: edge.room.height, alignment: .topLeading)
             return Group { if let plan { light.mask(alignment: .topLeading) { PlanMask.picture(front: plan.front(after: PlanLine.elapsed(plan), edge), edge) } } else { light } }
         }
     }
@@ -625,7 +730,7 @@ struct PlanMask: View {
 
     /// The light rises to the front over `rise` and runs out ahead of it over `fall`; `beyond` the notch nothing of the front is left to see.
     static let rise: CGFloat = 34, fall: CGFloat = 38, beyond: CGFloat = NotchLight.beside + rise
-    static let open = 0.25, sides = 0.33, done = 0.3
+    static let open = 0.23, sides = 0.31, done = 0.21
 
     /// In the moving picture the front lies here; it reaches back over the whole notch from anywhere.
     static func origin(_ edge: NotchEdge) -> CGFloat { (edge.room.width + beyond).rounded(.up) }
@@ -911,6 +1016,7 @@ class NotchLayerView: NSView {
 }
 
 final class GlowLayerView: NotchLayerView {
+    private typealias Veils = NotchLight.Veils
     override var wanted: CGSize? { edge?.room }
     private struct Form: Hashable { var look: NotchLight.Look; var steps: Bool }
     private var form: Form?, plan: PlanSteps?, edge: NotchEdge?, running = true
@@ -962,8 +1068,7 @@ final class GlowLayerView: NotchLayerView {
         }
         var images: [CGImage?] = drawn[form] ?? []
         if images.isEmpty {
-            // First the wash (-1 → nil), then the veils.
-            images = (-1..<NotchLight.Veils.folds).map { Self.image(NotchLight.Veils(fold: $0 < 0 ? nil : $0, look: form.look, steps: form.steps, edge: edge), size, scale) }
+            images = Veils.Part.all.map { Self.image(Veils(part: $0, look: form.look, steps: form.steps, edge: edge), Veils.size($0, edge), scale) }
         }
         drawn[form] = images
         CATransaction.begin(); CATransaction.setDisableActions(true)
@@ -978,16 +1083,26 @@ final class GlowLayerView: NotchLayerView {
             old.add(Self.fading(from: Double(from), to: 0), forKey: "fade")
             DispatchQueue.main.asyncAfter(deadline: .now() + Self.fade + 0.1) { old.removeFromSuperlayer() }
         }
-        // `group` crossfades, `inner` pulses or flashes, the veils in it wander.
+        // `group` crossfades, `inner` pulses or flashes, the bands in it drift.
         let group = CALayer(), inner = CALayer()
         group.frame = root.bounds; inner.frame = root.bounds
         group.addSublayer(inner); root.addSublayer(group)
         if form.steps, let plan { group.mask = mask(plan, edge, size); stands = plan } else { stands = nil }
-        for (i, image) in images.enumerated() {
-            let l = Self.layer(image, size, scale)
-            if i > 0 { l.add(Self.loop("opacity", NotchLight.Veils.period, NotchLight.Veils.phase(i - 1)) { NotchLight.Veils.strength($0) }, forKey: "wander") }
-            inner.addSublayer(l)
+        // The bands drift behind one common, still mask.
+        let bands = CALayer(), ends = CAGradientLayer(), stops = Veils.stops(edge)
+        bands.frame = Veils.place(edge); ends.frame = bands.bounds
+        ends.startPoint = CGPoint(x: 0, y: 0.5); ends.endPoint = CGPoint(x: 1, y: 0.5)
+        ends.colors = stops.map { CGColor(gray: 0, alpha: $0.k) }; ends.locations = stops.map { NSNumber(value: Double($0.at)) }
+        bands.mask = ends
+        for (part, image) in zip(Veils.Part.all, images) {
+            let l = Self.layer(image, Veils.size(part, edge), scale)
+            if part != .wash { l.add(Self.loop("opacity", Veils.period, Veils.phase(part)) { Veils.strength(part, $0) }, forKey: "breath") }
+            guard case .band(let k) = part else { inner.addSublayer(l); continue }
+            l.anchorPoint = .zero; l.position = .zero
+            l.add(Self.drift(Veils.Band.all[k]), forKey: "drift")
+            bands.addSublayer(l)
         }
+        inner.addSublayer(bands)
         switch form.look {
         case .working: break
         case .waiting: inner.add(Self.loop("opacity", NotchLight.Glow.pulse) { 0.8 + 0.2 * $0 }, forKey: "pulse")
@@ -1007,12 +1122,22 @@ final class GlowLayerView: NotchLayerView {
         built = form; base = (edge, size, scale); changed = now
     }
 
+    /// Once through the strip, then from the beginning; it looks the same there. On the same clock as `Band.start`.
+    private static func drift(_ b: Veils.Band) -> CABasicAnimation {
+        let a = CABasicAnimation(keyPath: "position.x"), now = CACurrentMediaTime()
+        a.fromValue = b.start(0); a.toValue = b.start(0) + (b.speed > 0 ? b.tile : -b.tile)
+        a.duration = b.period; a.repeatCount = .infinity; a.isRemovedOnCompletion = false
+        a.beginTime = now - now.truncatingRemainder(dividingBy: b.period)
+        return a
+    }
     private static func fading(from: Double, to: Double) -> CABasicAnimation {
         let a = CABasicAnimation(keyPath: "opacity")
         a.fromValue = from; a.toValue = to; a.duration = fade; a.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
         return a
     }
 
+    /// For the self-test: bands on their way in the newest light.
+    var drifting: Int { root.sublayers?.last?.sublayers?.first?.sublayers?.last?.sublayers?.filter { $0.animation(forKey: "drift") != nil }.count ?? 0 }
     /// For the self-test: lights that stay, and lights fading out.
     var tally: (stay: Int, go: Int) { let l = root.sublayers ?? []; return (l.filter { $0.name == nil }.count, l.filter { $0.name != nil }.count) }
 }
@@ -1123,6 +1248,13 @@ extension GlowLayerView {
         }
         // From one step to the next, as a strip of pictures.
         let old = PlanSteps(done: 1, total: 5, since: Date().addingTimeInterval(-60)), new = PlanSteps(done: 2, total: 5, since: Date())
+        for look in [NotchLight.Look.working(.write), .finished] {
+            for i in 0..<6 {
+                let r = ImageRenderer(content: NotchLight.Glow.picture(look, plan: nil, edge: edge, t: Double(i) * 1.5).background(Color.black)); r.scale = scale
+                guard let image = r.cgImage else { continue }
+                try? NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:])?.write(to: dir.appendingPathComponent("nordlicht-treibt-\(look == .finished ? "fertig" : "arbeit")-\(i).png"))
+            }
+        }
         for (i, t) in [0, 0.25, 0.45, 0.65, 1].enumerated() {
             let glow = GlowLayerView(frame: .zero), line = PlanLineView(frame: .zero), both = CALayer()
             both.bounds = CGRect(origin: .zero, size: size)
@@ -1345,6 +1477,47 @@ extension NotchLight {
         m.mode = .compact; m.wave = .fine; m.islandSize = .wide; m.post(note(Agent.claude.finished)); check(m.mode == .peek, "Breite Insel klappt nicht mehr auf")
         m.mode = .compact
 
+        // The light on black at some moments: how much green in each column below the notch, and how far down it reaches.
+        func columns(_ look: Look, _ plan: PlanSteps?, _ t: Double) -> [(sum: Double, low: Int)] {
+            let r = ImageRenderer(content: Glow.picture(look, plan: plan, edge: edge, t: t).background(Color.black))
+            guard let image = r.cgImage, let px = LayoutCheck.Pixels(image) else { return [] }
+            return (Int(beside)..<Int(beside + edge.width)).map { x in
+                let g = (Int(edge.strip) + 3..<px.h).map { px.rgb(x, $0).1 }
+                return (Double(g.reduce(0, +)), g.lastIndex { $0 > 40 } ?? 0)
+            }
+        }
+        func mean(_ c: [(sum: Double, low: Int)], _ r: Range<Int>) -> Double { c[r].reduce(0) { $0 + $1.sum } / Double(r.count) }
+        // The step Claude works on stays the brightest, wherever the bands have drifted to.
+        for t in stride(from: 0.0, to: 200, by: 23) {
+            let c = columns(.working(.write), PlanSteps(done: 2, total: 5, since: Date().addingTimeInterval(-60)), t)
+            guard c.count > 180 else { check(false, "kein Bild vom Licht"); break }
+            let front = mean(c, 78..<108), left = mean(c, 20..<50), right = mean(c, 135..<165)
+            check(front > 1.3 * left && left > 1.1 * right, "nach \(Int(t)) s ist der laufende Schritt nicht am hellsten: \(Int(left)), \(Int(front)), \(Int(right))")
+        }
+        // The lower edge hangs in folds, and they move on.
+        let one = columns(.working(.write), nil, 0), two = columns(.working(.write), nil, 6)
+        if one.count > 180, two.count > 180 {
+            let lows = one[25..<160].map(\.low)
+            check(lows.max()! - lows.min()! >= 6, "Unterkante ist gerade: \(lows.min()!) bis \(lows.max()!)")
+            check(zip(one[25..<160], two[25..<160]).filter { abs($0.sum - $1.sum) > 0.12 * $0.sum }.count > 40, "Schleier treiben nicht")
+        } else { check(false, "kein Bild vom Licht") }
+        // A strip looks the same after one round, so its return to the beginning is not seen, and it covers the notch all the time.
+        for (k, b) in Veils.Band.all.enumerated() {
+            let r = ImageRenderer(content: Veils(part: .band(k), look: .working(.write), edge: edge).background(Color.black))
+            guard let image = r.cgImage, let px = LayoutCheck.Pixels(image) else { check(false, "kein Bild vom Band \(k)"); continue }
+            let off = (12..<Int(edge.width) - 12).flatMap { x in (6..<24).map { y in abs(px.rgb(x, y).1 - px.rgb(x + Int(b.tile), y).1) } }.max() ?? 255
+            check(off <= 6 && b.tile == b.tile.rounded(), "Band \(k) springt beim Neubeginn um \(off)")
+            check([0, 0.3, 0.999].allSatisfy { let x = b.start($0 * b.period); return x <= 0 && x >= -b.tile }, "Band \(k) deckt den Notch nicht")
+        }
+        // Colour depth: every colour changes towards the outside, none turns into a warning, white stays pale.
+        for c in LightColor.allCases {
+            for tone in c.usual {
+                let a = NSColor(tone).usingColorSpace(.sRGB)!, b = NSColor(LightColor.deep(tone)).usingColorSpace(.sRGB)!
+                check(LightColor.hex(tone) != LightColor.hex(LightColor.deep(tone)) && (b.hueComponent > 0.08 && b.hueComponent < 0.9), "\(c.title): Ton außen ist \(LightColor.hex(LightColor.deep(tone)) ?? "–")")
+                check(abs(a.hueComponent - b.hueComponent) < 0.09 && (c != .think || b.saturationComponent < 0.35), "\(c.title): außen eine andere Farbe")
+            }
+        }
+
         // The layers in a window that never reaches the screen.
         let size = CGSize(width: 185 + 2 * beside, height: 33 + below), v = GlowLayerView(frame: CGRect(origin: .zero, size: size)), p = PlanLineView(frame: v.frame), holder = NSView(frame: v.frame)
         let win = NSWindow(contentRect: CGRect(x: -4000, y: -4000, width: size.width, height: size.height), styleMask: .borderless, backing: .buffered, defer: false)
@@ -1360,6 +1533,7 @@ extension NotchLight {
         let w = GlowLayerView(frame: v.frame); holder.addSubview(w)
         w.set(.working(.read), plan: a(2, 5), edge: edge, running: true); w.set(.working(.read), plan: a(3, 5), edge: edge, running: true)
         check(w.tally == (1, 0) && w.root.sublayers?.first?.mask?.sublayers?.last?.animation(forKey: "wander") != nil, "Licht wandert nicht zum nächsten Schritt: \(w.tally)")
+        check(w.drifting == Veils.Band.all.count, "nur \(w.drifting) Bänder treiben")
         holder.subviews.forEach { $0.removeFromSuperview() }; win.close()
         return out
     }
