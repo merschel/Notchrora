@@ -170,7 +170,7 @@ import SwiftUI
     static let cases: [(name: String, days: [Int?])] = [("kurz", [0, 0, 0]), ("gemischt", [0, 3, 1]), ("längste", [longest, longest, longest]), ("Wert fehlt", [nil, 3, 3])]
 
     /// Tag mit der breitesten Zeile: „frei morgen 20:00“. Englisch steht immer der Wochentag, am breitesten ist einer davon („resets Wed 20:00“).
-    static let longest = Lang.english ? (1...7).max { firstColumn($0) < firstColumn($1) }! : 1
+    static let longest = Lang.code != "de" ? (1...7).max { firstColumn($0) < firstColumn($1) }! : 1
     private static func firstColumn(_ day: Int) -> CGFloat { UsagePlan(usage([42, 42, 42], day: day)).columns(height: 70)[0] }
 
     static func usage(days: [Int?], percent: Double = 42) -> IslandModel {

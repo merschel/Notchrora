@@ -67,9 +67,9 @@ struct Payment: Identifiable, Equatable {
         let cents = (parts.count > 1 ? String(parts[1]) : "").padding(toLength: 2, withPad: "0", startingAt: 0)
         guard whole > 0 || cents != "00" else { return nil }
         var out = ""
-        for (i, c) in String(whole).reversed().enumerated() { if i > 0, i % 3 == 0 { out.append(L(".", ",")) }; out.append(c) }
+        for (i, c) in String(whole).reversed().enumerated() { if i > 0, i % 3 == 0 { out.append(Lang.locale.groupingSeparator ?? " ") }; out.append(c) }
         let digits = String(out.reversed())
-        return L("\(digits),\(cents) €", "€\(digits).\(cents)")
+        return L("€\(digits + (Lang.locale.decimalSeparator ?? ",") + cents)")
     }
 
     static let day: DateFormatter = {
@@ -79,7 +79,7 @@ struct Payment: Identifiable, Equatable {
     }()
     static let shortDay: DateFormatter = {
         let f = DateFormatter()
-        f.locale = Lang.locale; f.dateFormat = L("dd.MM.yyyy", "d MMM yyyy")
+        f.locale = Lang.locale; f.dateFormat = L("d MMM yyyy")
         return f
     }()
 
@@ -111,7 +111,7 @@ struct Payment: Identifiable, Equatable {
     static let sampleCode = "BCD\n002\n1\nSCT\n\nMuster GmbH\nDE89370400440532013000\nEUR1234.56\n\n\nRechnung 2027-17, Kundennummer 4711"
     static func demo(_ n: Int = 1) -> Payment {
         var p = parse(code: sampleCode, file: URL(fileURLWithPath: "/beispiel/\(n).json"))!
-        p.due = day.date(from: "2027-01-15"); p.sphere = L("Privat", "Private")
+        p.due = day.date(from: "2027-01-15"); p.sphere = L("Private")
         return p
     }
 
@@ -124,7 +124,7 @@ struct Payment: Identifiable, Equatable {
         }
 
         let p = json(sampleCode, ["faellig": "2027-01-15", "sphaere": "Privat"])
-        check(p?.name == "Muster GmbH" && p?.amount == L("1.234,56 €", "€1,234.56") && p?.ibanGrouped == "DE89 3704 0044 0532 0130 00"
+        check(p?.name == "Muster GmbH" && p?.amount == Lang.sample("1.234,56 €", "€1,234.56") && p?.ibanGrouped == "DE89 3704 0044 0532 0130 00"
               && p?.purpose == "Rechnung 2027-17, Kundennummer 4711" && p?.due != nil && p?.sphere == "Privat", "gültiger Code falsch gelesen")
         check(json(sampleCode.replacingOccurrences(of: "\n\nRechnung 2027-17, Kundennummer 4711", with: "\nRF18539007547034"))?.purpose == "RF18539007547034", "RF-Referenz nicht gelesen")
         for (from, to) in [("DE89", "DE88"), ("EUR1234.56", "EUR0.00"), ("EUR1234.56", "EUR-5"), ("EUR1234.56", "USD5"), ("EUR1234.56", "EUR1,50"), ("Muster GmbH", ""),
@@ -134,8 +134,8 @@ struct Payment: Identifiable, Equatable {
         }
         check(json(sampleCode, ["faellig": "15.01.2027"]) == nil && json(sampleCode, ["faellig": "2027-02-30"]) == nil, "falsches Datum angenommen")
         check(parse(Data("kein json".utf8), file: file) == nil && parse(Data(count: 5000), file: file) == nil, "kaputte Datei angenommen")
-        for (raw, want) in ["EUR0.01": L("0,01 €", "€0.01"), "EUR238": L("238,00 €", "€238.00"), "EUR12.5": L("12,50 €", "€12.50"),
-                            "EUR999999999.99": L("999.999.999,99 €", "€999,999,999.99")] { check(euro(raw) == want, "Betrag \(raw)") }
+        for (raw, want) in ["EUR0.01": Lang.sample("0,01 €", "€0.01"), "EUR238": Lang.sample("238,00 €", "€238.00"), "EUR12.5": Lang.sample("12,50 €", "€12.50"),
+                            "EUR999999999.99": Lang.sample("999.999.999,99 €", "€999,999,999.99")] { check(euro(raw) == want, "Betrag \(raw)") }
 
         // Der gezeichnete Code muss sich zurücklesen lassen, auch der längste und einer mit Umlauten.
         let long = "BCD\n002\n1\nSCT\nCOBADEFFXXX\n" + String(repeating: "x", count: 70) + "\nDE89370400440532013000\nEUR999999999.99\n\n\n" + String(repeating: "W", count: 140)
@@ -219,7 +219,7 @@ extension IslandModel {
     }
 
     static func payNotice() -> Notice {
-        Notice(kind: .info, appName: L("Zahlung", "Payment"), title: L("Zahlung", "Payment"), body: "", card: payCard, hold: payWait)
+        Notice(kind: .info, appName: L("Payment"), title: L("Payment"), body: "", card: payCard, hold: payWait)
     }
 }
 
@@ -324,10 +324,10 @@ struct PaymentView: View {
                     Text(p.purpose).font(Theme.font(TypeScale.small)).foregroundStyle(Theme.muted).lineLimit(3).padding(.top, 4)
                     Spacer(minLength: 8)
                     HStack(spacing: 8) {
-                        Button(L("Später", "Later")) { model.payLater() }.buttonStyle(CapsuleStyle(compact: true))
-                            .help(L("Karte schließen, die Zahlung bleibt im Menü von Notchbeacon", "Close the card, the payment stays in Notchbeacon’s menu"))
-                        Button(L("Erledigt", "Done##payment")) { model.payDone(p) }.buttonStyle(CapsuleStyle(primary: true, compact: true))
-                            .help(L("Karte wegräumen. Gezahlt wird nur in deiner Banking-App.", "Clear the card. You only ever pay in your banking app."))
+                        Button(L("Later")) { model.payLater() }.buttonStyle(CapsuleStyle(compact: true))
+                            .help(L("Close the card, the payment stays in Notchbeacon’s menu"))
+                        Button(L("Done##payment")) { model.payDone(p) }.buttonStyle(CapsuleStyle(primary: true, compact: true))
+                            .help(L("Clear the card. You only ever pay in your banking app."))
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -336,7 +336,7 @@ struct PaymentView: View {
             .frame(height: Self.side + Raster.edge - Raster.textTop)
             .padding(.horizontal, Raster.side).padding(.top, Raster.textTop).padding(.bottom, Raster.edge)
         } else {
-            FitLine(L("Zahlung ausgeblendet", "Payment hidden")).font(Theme.font(TypeScale.body)).foregroundStyle(Theme.muted)
+            FitLine(L("Payment hidden")).font(Theme.font(TypeScale.body)).foregroundStyle(Theme.muted)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, Raster.side).padding(.top, Raster.textTop).padding(.bottom, Raster.textBottom)
         }
@@ -344,7 +344,7 @@ struct PaymentView: View {
 
     /// „PRIVAT · BIS 15.01.2027 · NOCH 3“. Nicht „FÄLLIG“: Die Punkte auf dem Ä ragen 3 pt in den oberen Rand (`LayoutCheck.probeTest`).
     static func kicker(_ p: Payment, count: Int) -> String {
-        [p.sphere.isEmpty ? L("Zahlung", "Payment") : p.sphere, p.due.map { L("bis \(Payment.shortDay.string(from: $0))", "due \(Payment.shortDay.string(from: $0))") }, count > 1 ? L("noch \(count)", "\(count) left") : nil]
+        [p.sphere.isEmpty ? L("Payment") : p.sphere, p.due.map { L("due \(Payment.shortDay.string(from: $0))") }, count > 1 ? L("\(count) left") : nil]
             .compactMap { $0 }.joined(separator: " · ").uppercased(with: Lang.locale)
     }
 }
@@ -373,6 +373,6 @@ private struct PaymentCode: View {
                 }
             }
             .frame(width: PaymentView.side, height: PaymentView.side)
-            .accessibilityElement().accessibilityLabel(L("GiroCode zum Scannen mit der Banking-App", "GiroCode to scan with your banking app"))
+            .accessibilityElement().accessibilityLabel(L("GiroCode to scan with your banking app"))
     }
 }

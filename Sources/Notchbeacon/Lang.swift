@@ -1,66 +1,122 @@
 import AppKit
 
-/// Die Sprache der Oberfläche. Beide Fassungen stehen nebeneinander im Code: `L("Später", "Later")`.
-/// So fehlt nie ein Text, und wer einen neuen schreibt, schreibt beide.
-/// Protokoll, Tests und Schlüssel, nach denen Notchbeacon sucht, bleiben deutsch.
+/// The language of the interface. The code holds every text once, in English: `L("Later")`. The translations live in
+/// `Resources/<language>.lproj/Localizable.strings` (plurals in `Localizable.stringsdict`), so another language is another folder.
+/// What has no translation appears in English. How to add one: `docs/translating.md`; `scripts/check-translations.py` finds what is missing.
+/// The log, the tests and the keys Notchbeacon searches for stay as they are and never go through `L`.
 enum Lang {
-    /// Schlüssel der Einstellung: `de`, `en`, sonst wie das System.
-    static let key = "sprache"
-
-    /// Die gespeicherte Wahl, leer heißt „wie das System“.
+    /// Setting: a language code, or empty for "same as the system".
+    static let key = "language"
     static var saved: String {
         let s = UserDefaults.standard.string(forKey: key) ?? ""
-        return s == "de" || s == "en" ? s : ""
+        return available.contains(s) ? s : ""
     }
-    /// Die Wahl, mit der Notchbeacon läuft (gemerkt beim ersten Text, also beim Start).
+    /// The choice Notchbeacon is running with. It holds until it quits, otherwise two languages would be mixed on screen.
     static let savedAtStart = saved
+    static let code = decide(override: ProcessInfo.processInfo.environment["BEACON_LANG"], installed: installed, saved: savedAtStart,
+                             system: Locale.preferredLanguages, available: available)
 
-    /// Gilt bis zum Beenden, sonst stünden nach dem Umschalten beide Sprachen gemischt in der Insel.
-    static let english: Bool = decide(override: ProcessInfo.processInfo.environment["BEACON_LANG"],
-                                      installed: installed,
-                                      saved: savedAtStart,
-                                      system: Locale.preferredLanguages.first)
+    /// Dates and weekdays. English the British way: day before month, 24 hours like everywhere in Notchbeacon.
+    static let locale = Locale(identifier: ["en": "en_GB", "de": "de_DE"][code] ?? code)
 
-    /// Datum und Wochentage. Englisch nach britischer Art: Tag vor Monat, 24 Stunden wie überall in Notchbeacon.
-    static let locale = Locale(identifier: english ? "en_GB" : "de_DE")
+    /// What calls are transcribed in unless chosen otherwise: German or English, the two the settings offer.
+    static var speech: String { code == "de" ? "de-DE" : "en-US" }
 
-    /// Selbsttest und Probebilder aus dem Bauordner sind deutsch, egal wie der Rechner eingestellt ist
-    /// (die Prüfung auf GitHub läuft auf einem englischen Mac). Englisch dort mit `BEACON_LANG=en`.
+    /// The languages there are, by their folders; English needs none.
+    static let available: [String] = {
+        let found = (try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? []
+        return ["en"] + found.filter { $0.hasSuffix(".lproj") }.map { String($0.dropLast(6)) }.filter { $0 != "en" }.sorted()
+    }()
+    /// A language by its own name: „Deutsch“, „Русский“.
+    static func name(_ code: String) -> String {
+        let own = Locale(identifier: code), n = own.localizedString(forLanguageCode: code) ?? code
+        return n.prefix(1).uppercased(with: own) + n.dropFirst()
+    }
+
+    /// In the app its resources; previews and self-test run from the folder of the repository.
+    private static let folder: URL = {
+        let app = Bundle.main.resourceURL ?? URL(fileURLWithPath: ".")
+        return FileManager.default.fileExists(atPath: app.appendingPathComponent("en.lproj").path) ? app : URL(fileURLWithPath: "Resources")
+    }()
+    private static func bundle(_ code: String) -> Bundle? { Bundle(url: folder.appendingPathComponent("\(code).lproj")) }
+    private static let mine = bundle(code), english = bundle("en")
+
+    /// Self-test and previews from the build folder are German whatever the Mac is set to (GitHub's are English); `BEACON_LANG=en` changes that.
     private static var installed: Bool {
         Bundle.main.bundlePath.hasSuffix("Applications/Notchbeacon.app") && !CommandLine.arguments.contains("--selftest")
     }
 
-    static func decide(override: String?, installed: Bool, saved: String?, system: String?) -> Bool {
-        if let o = override, o == "de" || o == "en" { return o == "en" }
-        guard installed else { return false }
-        if let s = saved, s == "de" || s == "en" { return s == "en" }
-        return !(system ?? "de").lowercased().hasPrefix("de")
+    static func decide(override: String?, installed: Bool, saved: String, system: [String], available: [String]) -> String {
+        if let o = override, available.contains(o) { return o }
+        guard installed else { return "de" }
+        if available.contains(saved) { return saved }
+        for s in system {
+            if let l = s.lowercased().split(separator: "-").first.map(String.init), available.contains(l) { return l }
+        }
+        return "en"
     }
+
+    fileprivate static func text(_ p: Phrase) -> String {
+        let key = p.key, none = "\u{0}"
+        var t = mine?.localizedString(forKey: key, value: none, table: nil) ?? none
+        if t == none { t = english?.localizedString(forKey: key, value: none, table: nil) ?? none }
+        if t == none { t = key.range(of: "##", options: .backwards).map { String(key[..<$0.lowerBound]) } ?? key }
+        return p.args.isEmpty ? t : String(format: t, locale: locale, arguments: p.args)
+    }
+
+    /// Sample data of the previews and expected values of the self-test. No translator needs to see them, other languages show the English.
+    static func sample(_ de: String, _ en: String) -> String { code == "de" ? de : en }
 
     static func selfTest() -> [String] {
         var out: [String] = []
         func check(_ ok: Bool, _ what: String) { if !ok { out.append("Sprache: " + what) } }
-        check(!decide(override: nil, installed: true, saved: nil, system: "de-DE"), "deutscher Mac zeigt nicht Deutsch")
-        check(!decide(override: nil, installed: true, saved: nil, system: "de-AT"), "österreichischer Mac zeigt nicht Deutsch")
-        check(!decide(override: nil, installed: true, saved: nil, system: nil), "ohne Angabe nicht Deutsch")
-        check(decide(override: nil, installed: true, saved: nil, system: "en-US"), "englischer Mac zeigt nicht Englisch")
-        check(decide(override: nil, installed: true, saved: nil, system: "fr-FR"), "andere Sprache zeigt nicht Englisch")
-        check(!decide(override: nil, installed: true, saved: "de", system: "en-US"), "Wahl Deutsch gilt nicht")
-        check(decide(override: nil, installed: true, saved: "en", system: "de-DE"), "Wahl Englisch gilt nicht")
-        check(!decide(override: nil, installed: false, saved: "en", system: "en-US"), "Testfassung nicht deutsch")
-        check(decide(override: "en", installed: false, saved: "de", system: "de-DE"), "BEACON_LANG gilt nicht")
-        check(Set([UsagePlan.loginTitle, UsagePlan.loginText, UsagePlan.loginShort]).count == 3, "Anmelde-Hinweis zeigt mehrmals denselben Text")
-        guard english else { return out }
-        // Was sich je Sprache rechnet, einmal in Englisch.
-        check(Payment.euro("EUR1234.5") == "€1,234.50", "Betrag: \(Payment.euro("EUR1234.5") ?? "–")")
-        check(UsageLimit.title("Woche (nur Fable)") == "Week (Fable)", "Name des Fensters: \(UsageLimit.title("Woche (nur Fable)"))")
-        check(UsageText.short("5 Stunden") == "5 hr" && UsageText.short("Woche") == "Week" && UsageText.short("Woche (nur Fable)") == "Fable", "kurzer Name des Fensters")
-        check(Leave.distance(6140) == "6.1 km", "Entfernung: \(Leave.distance(6140))")
+        let all = ["en", "de", "ru"]
+        func pick(_ system: [String], saved: String = "", override: String? = nil, installed: Bool = true) -> String {
+            decide(override: override, installed: installed, saved: saved, system: system, available: all)
+        }
+        check(pick(["de-DE"]) == "de" && pick(["de-AT", "en-US"]) == "de", "deutscher Mac zeigt nicht Deutsch")
+        check(pick(["ru-RU"]) == "ru", "russischer Mac zeigt nicht Russisch")
+        check(pick(["fr-FR", "de-DE"]) == "de" && pick(["fr-FR"]) == "en" && pick([]) == "en", "Ersatzsprache falsch")
+        check(pick(["en-US"], saved: "de") == "de" && pick(["de-DE"], saved: "en") == "en", "gewählte Sprache gilt nicht")
+        check(pick(["de-DE"], saved: "xx") == "de", "unbekannte Wahl gilt")
+        check(pick(["en-US"], installed: false) == "de" && pick(["de-DE"], override: "en", installed: false) == "en", "Testfassung in falscher Sprache")
+        check(available.contains("de") && mine != nil && english != nil, "Sprachdateien fehlen (Selbsttest aus dem Ordner des Repos starten)")
+        // The key alone, with inserts, with a percent sign, with a context that nobody may see, and without a translation.
+        check(L("Later") == sample("Später", "Later") || !["de", "en"].contains(code), "Text nicht übersetzt: \(L("Later"))")
+        check(Phrase("a \("b") 5% \(count: 2)").key == "a %@ 5%% %lld" && Phrase("5%").key == "5%", "Schlüssel falsch gebildet")
+        check(L("no such text, \("x") 5%##test") == "no such text, x 5%", "Text ohne Übersetzung: \(L("no such text, \("x") 5%##test"))")
+        check(L("\(count: 1) sessions") != L("\(count: 2) sessions").replacingOccurrences(of: "2", with: "1"), "Mehrzahl gilt nicht: \(L("\(count: 1) sessions"))")
+        check(name("de") == "Deutsch" && name("ru") == "Русский" && name("tr") == "Türkçe", "Name der Sprache")
         return out
     }
 }
 
-/// Beendet Notchbeacon und startet es neu.
+/// A text in English with its inserts. The key in the language files has `%@` for `\(x)` and `%lld` for `\(count: n)`.
+struct Phrase: ExpressibleByStringInterpolation {
+    var key = "", args: [CVarArg] = []
+
+    init(stringLiteral value: String) { key = value }
+    init(stringInterpolation s: StringInterpolation) {
+        // With inserts the text is a format, so a percent sign of its own is doubled there.
+        key = s.parts.map { $0.insert || s.args.isEmpty ? $0.text : $0.text.replacingOccurrences(of: "%", with: "%%") }.joined()
+        args = s.args
+    }
+
+    struct StringInterpolation: StringInterpolationProtocol {
+        fileprivate var parts: [(text: String, insert: Bool)] = [], args: [CVarArg] = []
+        init(literalCapacity: Int, interpolationCount: Int) {}
+        mutating func appendLiteral(_ s: String) { if !s.isEmpty { parts.append((s, false)) } }
+        mutating func appendInterpolation<T>(_ value: T) { parts.append(("%@", true)); args.append("\(value)") }
+        /// A number that decides about the form of the word next to it: 1 file, 2 files. In other languages there are more than two forms.
+        mutating func appendInterpolation(count n: Int) { parts.append(("%lld", true)); args.append(n) }
+    }
+}
+
+/// The text in the language of the interface. Write whole sentences, never pieces to be put together: the order of words differs.
+/// `L("Play##island")`: what follows `##` is never shown, it tells apart two texts that are the same in English only.
+func L(_ text: Phrase) -> String { Lang.text(text) }
+
+/// Quits Notchbeacon and starts it again.
 enum Relaunch {
     @MainActor static func now() {
         let p = Process()
@@ -69,11 +125,4 @@ enum Relaunch {
         try? p.run()
         NSApp.terminate(nil)
     }
-}
-
-/// Deutsch und Englisch desselben Textes. Gerechnet wird nur die Fassung, die gilt.
-/// In Typen je Text eine eigene Deklaration: Bei `static let a = L(…), b = L(…)` gibt Swift 6 auch für `b` den Text von `a` zurück
-/// (Compilerfehler, betrifft auch `let` und `var` an Instanzen; in Funktionen geht es).
-func L(_ de: @autoclosure () -> String, _ en: @autoclosure () -> String) -> String {
-    Lang.english ? en() : de()
 }

@@ -14,7 +14,7 @@ final class SettingsWindow {
         if window == nil {
             let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 760, height: 540),
                              styleMask: [.titled, .closable, .miniaturizable], backing: .buffered, defer: false)
-            w.title = L("Notchbeacon – Einstellungen", "Notchbeacon – Settings")
+            w.title = L("Notchbeacon – Settings")
             w.isReleasedWhenClosed = false
             w.contentView = NSHostingView(rootView: SettingsView(model: model))
             w.center()
@@ -33,8 +33,8 @@ struct SettingsView: View {
 
     @State var tab = 0
     private static let tabs: [(String, String)] = [
-        (L("Allgemein", "General"), "gearshape"), (L("Mitteilungen", "Notifications"), "bell"), (L("Kalender", "Calendar"), "calendar"),
-        (L("Schnellzugriff und Ablage", "Quick access and shelf"), "folder"), (L("Hilfe", "Help"), "questionmark.circle"),
+        (L("General"), "gearshape"), (L("Notifications"), "bell"), (L("Calendar"), "calendar"),
+        (L("Quick access and shelf"), "folder"), (L("Help"), "questionmark.circle"),
     ]
 
     var body: some View {
@@ -94,7 +94,7 @@ private struct GeneralPane: View {
         Form {
             // Dieselbe Liste wie Karte und Sprechblase; hier auch, was dort auf „Nicht mehr zeigen“ steht.
             if !model.gaps.isEmpty {
-                Section(L("Das fehlt noch", "Still missing")) {
+                Section(L("Still missing")) {
                     ForEach(model.gaps) { g in
                         LabeledContent {
                             Button(g.button) { model.fixGap?(g) }
@@ -106,16 +106,15 @@ private struct GeneralPane: View {
                 }
             }
             Section {
-                // Beide Sprachen im Namen: Wer sich vertan hat, muss den Weg zurück lesen können.
-                LabeledContent("Sprache / Language") {
+                LabeledContent(Lang.code == "en" ? "Language" : L("Language") + " / Language") {
                     HStack {
                         if language != savedAtStart {
-                            Button(L("Notchbeacon neu starten", "Restart Notchbeacon")) { Relaunch.now() }
+                            Button(L("Restart Notchbeacon")) { Relaunch.now() }
                         }
                         Picker("", selection: $language) {
-                            Text(L("Wie das System", "Same as system")).tag("")
-                            Text("Deutsch").tag("de")
-                            Text("English").tag("en")
+                            Text(L("Same as system")).tag("")
+                            // Each by its own name, so that whoever picked the wrong one finds the way back.
+                            ForEach(Lang.available, id: \.self) { Text(Lang.name($0)).tag($0) }
                         }
                         .labelsHidden().fixedSize()
                         .onChange(of: language) { _, v in
@@ -123,118 +122,118 @@ private struct GeneralPane: View {
                         }
                     }
                 }
-                Toggle(L("Notchbeacon beim Anmelden starten", "Start Notchbeacon at login"), isOn: $login)
+                Toggle(L("Start Notchbeacon at login"), isOn: $login)
                     .onChange(of: login) { _, on in
                         do { if on { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() } }
                         catch { log("Login-Item: \(error)") }
                         login = SMAppService.mainApp.status == .enabled
                     }
             }
-            Section(L("Bedienung", "Behaviour")) {
-                LabeledContent(L("Aufklappen nach", "Expand after")) {
+            Section(L("Behaviour")) {
+                LabeledContent(L("Expand after")) {
                     HStack {
                         Slider(value: $model.hoverDelay, in: 0.05...1.0, step: 0.05).frame(width: 180)
                         Text(String(format: "%.2f s", model.hoverDelay)).monospacedDigit().frame(width: 52, alignment: .trailing)
                     }
                 }
-                Text(L("So lange muss der Zeiger auf der Pille ruhen, bevor die Insel aufklappt.", "How long the pointer has to rest on the pill before the island expands."))
+                Text(L("How long the pointer has to rest on the pill before the island expands."))
                     .font(.caption).foregroundStyle(.secondary)
             }
-            Section(L("Was die Insel zeigt", "What the island shows")) {
-                part(L("Reiter „Fokus, Zwischenablage, Termine“", "“Focus, clipboard, events” tab"), "tab.work")
-                part(L("Reiter „Ablage“", "“Shelf” tab"), "tab.stow")
-                part(L("Überblick: Musik", "Overview: music"), "home.music")
-                part(L("Überblick: Wetter", "Overview: weather"), "home.weather")
-                part(L("Überblick: Datum und nächster Termin", "Overview: date and next event"), "home.date")
-                part(L("Überblick: Mitteilungen", "Overview: notifications"), "home.notices")
+            Section(L("What the island shows")) {
+                part(L("“Focus, clipboard, events” tab"), "tab.work")
+                part(L("“Shelf” tab"), "tab.stow")
+                part(L("Overview: music"), "home.music")
+                part(L("Overview: weather"), "home.weather")
+                part(L("Overview: date and next event"), "home.date")
+                part(L("Overview: notifications"), "home.notices")
             }
-            Section(L("Mitschnitt", "Recording")) {
-                Toggle(L("Nach dem Mitschnitt automatisch mitschreiben", "Transcribe automatically after recording"), isOn: $model.autoTranscribe)
-                Picker(L("Sprache des Calls", "Language of the call"), selection: $model.transcriptLanguage) {
-                    Text(L("Deutsch", "German")).tag(L("de-DE", "en-US"))
-                    Text(L("Englisch", "English")).tag("en-US")
+            Section(L("Recording")) {
+                Toggle(L("Transcribe automatically after recording"), isOn: $model.autoTranscribe)
+                Picker(L("Language of the call"), selection: $model.transcriptLanguage) {
+                    Text(L("German")).tag("de-DE")
+                    Text(L("English")).tag("en-US")
                 }
-                Text(L("Mitgeschrieben wird auf diesem Mac; der Ton verlässt ihn nicht. Beim ersten Mal lädt macOS einmalig das Sprachmodell von Apple.", "Transcription runs on this Mac and the audio never leaves it. The first time, macOS downloads Apple’s speech model once."))
+                Text(L("Transcription runs on this Mac and the audio never leaves it. The first time, macOS downloads Apple’s speech model once."))
                     .font(.caption).foregroundStyle(.secondary)
             }
             Section("Dock") {
                 if !dockReadable, model.dockPlace == .dock && (model.dockUsageOn || model.dockEventOn) || model.dockShelfOn {
-                    LabeledContent(L("Neben dem Dock erscheint nichts: Dafür fehlt die Freigabe „Bedienungshilfen“.", "Nothing appears next to the Dock because the Accessibility permission is missing.")) {
-                        Button(L("Freigabe öffnen", "Open permission")) {
+                    LabeledContent(L("Nothing appears next to the Dock because the Accessibility permission is missing.")) {
+                        Button(L("Open permission")) {
                             NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility")!)
                         }
                     }
                 }
-                Picker(L("Termin und Nutzung stehen", "Event and usage are shown"), selection: $model.dockPlace) {
+                Picker(L("Event and usage are shown"), selection: $model.dockPlace) {
                     ForEach(DockPlace.allCases, id: \.self) { Text($0.title).tag($0) }
                 }
-                Toggle(L("Claude-Nutzung", "Claude usage"), isOn: $model.dockUsageOn)
+                Toggle(L("Claude usage"), isOn: $model.dockUsageOn)
                 Text(model.dockPlace == .corners
-                     ? L("Drei Ringe unten rechts zeigen, wie viel Prozent verbraucht sind: 5 Stunden, Woche, Woche eines Modells. Mit der Maus darauf steht, wann es wieder frei wird.", "Three rings at the bottom right show how much is used up in percent: 5 hours, week, week of one model. Point at them to see when they reset.")
-                     : L("Zeigt rechts neben dem Dock, wie viel vom 5-Stunden- und vom Wochenlimit verbraucht ist und wann es wieder frei wird.", "Shows to the right of the Dock how much of the 5-hour and weekly limits is used and when they reset."))
+                     ? L("Three rings at the bottom right show how much is used up in percent: 5 hours, week, week of one model. Point at them to see when they reset.")
+                     : L("Shows to the right of the Dock how much of the 5-hour and weekly limits is used and when they reset."))
                     .font(.caption).foregroundStyle(.secondary)
-                Toggle(L("Musik-Lippe am rechten Bildschirmrand", "Music lip at the right edge of the screen"), isOn: $model.dockMusicOn)
-                Text(L("In der Mitte des rechten Bildschirmrands sitzt eine schmale Lippe mit ▶. Läuft Musik, ist sie farbig. Fahr mit der Maus darauf, dann kommt die Musik heraus.", "A slim lip with ▶ sits in the middle of the right edge of the screen. It is coloured while music is playing. Point at it and the music comes out."))
+                Toggle(L("Music lip at the right edge of the screen"), isOn: $model.dockMusicOn)
+                Text(L("A slim lip with ▶ sits in the middle of the right edge of the screen. It is coloured while music is playing. Point at it and the music comes out."))
                     .font(.caption).foregroundStyle(.secondary)
-                Picker(L("Musik kommt von", "Music comes from"), selection: $model.musicFrom) {
+                Picker(L("Music comes from"), selection: $model.musicFrom) {
                     ForEach(MusicFrom.allCases, id: \.self) { Text($0.title).tag($0) }
                 }
                 Text(model.musicFrom == .spotify
-                     ? L("Zeigt und steuert Spotify. Für YouTube Music „\(MusicFrom.system.title)“ wählen.", "Shows and controls Spotify. For YouTube Music choose “\(MusicFrom.system.title)”.")
-                     : L("Zeigt und steuert, was auf diesem Mac gerade läuft, zum Beispiel YouTube Music im Browser. Auch Videos erscheinen hier. Statt des Covers zeigt die Lippe das Symbol der App, in der Insel oben steht keins.", "Shows and controls whatever is playing on this Mac, for example YouTube Music in the browser. Videos show up here too. Instead of the cover the lip shows the icon of the app; the island at the top shows none."))
+                     ? L("Shows and controls Spotify. For YouTube Music choose “\(MusicFrom.system.title)”.")
+                     : L("Shows and controls whatever is playing on this Mac, for example YouTube Music in the browser. Videos show up here too. Instead of the cover the lip shows the icon of the app; the island at the top shows none."))
                     .font(.caption).foregroundStyle(.secondary)
-                Toggle(L("Nächster Termin", "Next event"), isOn: $model.dockEventOn)
+                Toggle(L("Next event"), isOn: $model.dockEventOn)
                 Text(model.dockPlace == .corners
-                     ? L("Unten links steht der nächste Termin der kommenden acht Stunden, kurz vorher mit Knopf zum Beitreten oder Losgehen. Steht nichts an, bleibt die Ecke leer.", "The next event of the coming eight hours is shown at the bottom left, shortly before it with a button to join or leave. If nothing is coming up, the corner stays empty.")
-                     : L("Zeigt den nächsten Termin links neben dem Dock, mit Knopf zum Beitreten oder Losgehen. Oben in der Insel steht er dann nicht noch einmal.", "Shows the next event to the left of the Dock, with a button to join or leave. It is then not repeated in the island at the top."))
+                     ? L("The next event of the coming eight hours is shown at the bottom left, shortly before it with a button to join or leave. If nothing is coming up, the corner stays empty.")
+                     : L("Shows the next event to the left of the Dock, with a button to join or leave. It is then not repeated in the island at the top."))
                     .font(.caption).foregroundStyle(.secondary)
-                Toggle(L("Ablage neben dem Dock", "Shelf next to the Dock"), isOn: $model.dockShelfOn)
-                Text(L("Zeigt geparkte Dateien links neben dem Dock, außen neben dem Termin. Erscheint nur, wenn etwas in der Ablage liegt oder du eine Datei ziehst.", "Shows parked files to the left of the Dock, beyond the event. Only appears when something is on the shelf or you are dragging a file."))
+                Toggle(L("Shelf next to the Dock"), isOn: $model.dockShelfOn)
+                Text(L("Shows parked files to the left of the Dock, beyond the event. Only appears when something is on the shelf or you are dragging a file."))
                     .font(.caption).foregroundStyle(.secondary)
             }
             if model.musicFrom == .spotify { SpotifySection(model: model) }
-            Section(L("Losgehen", "Time to leave")) {
-                Toggle(L("Rechtzeitig zum Aufbruch erinnern", "Remind me when it’s time to leave"), isOn: $model.leaveOn)
+            Section(L("Time to leave")) {
+                Toggle(L("Remind me when it’s time to leave"), isOn: $model.leaveOn)
                 Text(model.locationDenied
-                     ? L("Standort ist für Notchbeacon ausgeschaltet – in Systemeinstellungen → Datenschutz & Sicherheit → Ortungsdienste einschalten.", "Location is off for Notchbeacon. Turn it on in System Settings → Privacy & Security → Location Services.")
-                     : L("Bei Terminen mit Adresse rechnet Notchbeacon mit Apple Karten die Fahrzeit aus und meldet sich fünf Minuten vor dem Losgehen. Die Route öffnet Google Maps.", "For events with an address, Notchbeacon works out the travel time with Apple Maps and tells you five minutes before you need to leave. The route opens in Google Maps."))
+                     ? L("Location is off for Notchbeacon. Turn it on in System Settings → Privacy & Security → Location Services.")
+                     : L("For events with an address, Notchbeacon works out the travel time with Apple Maps and tells you five minutes before you need to leave. The route opens in Google Maps."))
                     .font(.caption).foregroundStyle(.secondary)
             }
-            Section(L("Zwischenablage", "Clipboard")) {
-                Toggle(L("Verlauf der Zwischenablage führen", "Keep a clipboard history"), isOn: $model.clipboardOn)
-                Text(L("Notchbeacon merkt sich die letzten 40 kopierten Texte, Bilder und Dateien – nur im Arbeitsspeicher, nach dem Beenden sind sie weg. Als vertraulich markierte Inhalte aus Passwort-Managern werden übersprungen.", "Notchbeacon remembers the last 40 texts, images and files you copied, in memory only, and forgets them when it quits. Content that password managers mark as confidential is skipped."))
+            Section(L("Clipboard")) {
+                Toggle(L("Keep a clipboard history"), isOn: $model.clipboardOn)
+                Text(L("Notchbeacon remembers the last 40 texts, images and files you copied, in memory only, and forgets them when it quits. Content that password managers mark as confidential is skipped."))
                     .font(.caption).foregroundStyle(.secondary)
             }
-            Section(L("Aussehen", "Appearance")) {
-                Picker(L("Farben", "Colours"), selection: $model.palette) {
+            Section(L("Appearance")) {
+                Picker(L("Colours"), selection: $model.palette) {
                     ForEach(Palette.allCases, id: \.self) { Text($0.title).tag($0) }
                 }
-                Picker(L("Fläche der Insel", "Island surface"), selection: $model.glass) {
+                Picker(L("Island surface"), selection: $model.glass) {
                     ForEach([GlassStyle.liquid, .frosted, .solid], id: \.self) { Text($0.title).tag($0) }
                 }
                 if model.hasNotch {
-                    Text(L("Um den Notch leuchtet ein durchsichtiges Nordlicht, seine Farbe zeigt, was Claude gerade tut (Farben unten). Hat Claude einen Plan, wandert es unter dem Notch von links nach rechts: Am hellsten ist es dort, wo Claude gerade arbeitet, links davon ist alles fertig. Bis acht Schritte hat die Linie am Rand ein Stück je Schritt. Braucht Claude dich, leuchtet alles in einer eigenen Farbe (Gold) und viel größer. Arbeiten mehrere Sessions zugleich, steht links am Rand ein weißer Punkt je Session (vier heißt: vier oder mehr). Ein roter Halbkreis oben rechts heißt Mitschnitt. Alles andere siehst du, sobald du mit der Maus auf den Notch gehst.", "Translucent northern lights glow around the notch, and their colour shows what Claude is doing right now (colours below). When Claude has a plan, they move from left to right below the notch: they are brightest where Claude is working, and everything to the left of that is done. With up to eight steps, the line at the edge has one piece per step. When Claude needs you, everything glows in a colour of its own (gold) and much larger. When several sessions are working at once, there is a white dot per session at the left edge (four means four or more). A red half circle at the top right means recording. You see everything else as soon as you point at the notch."))
+                    Text(L("Translucent northern lights glow around the notch, and their colour shows what Claude is doing right now (colours below). When Claude has a plan, they move from left to right below the notch: they are brightest where Claude is working, and everything to the left of that is done. With up to eight steps, the line at the edge has one piece per step. When Claude needs you, everything glows in a colour of its own (gold) and much larger. When several sessions are working at once, there is a white dot per session at the left edge (four means four or more). A red half circle at the top right means recording. You see everything else as soon as you point at the notch."))
                         .font(.caption).foregroundStyle(.secondary)
-                    Toggle(L("Nordlicht, wenn Claude arbeitet oder fertig ist", "Northern lights while Claude is working or done"), isOn: Binding(get: { model.workLight }, set: { on in
+                    Toggle(L("Northern lights while Claude is working or done"), isOn: Binding(get: { model.workLight }, set: { on in
                         model.workLight = on
                         if on { model.previewLight() }
                     }))
                     NotchLight.Colors(model: model)
-                    LabeledContent(L("Stärke des Nordlichts", "Strength of the northern lights")) {
+                    LabeledContent(L("Strength of the northern lights")) {
                         Slider(value: Binding(get: { model.auroraStrength }, set: { model.auroraStrength = ($0 * 10).rounded() / 10; model.previewLight() }), in: IslandModel.auroraRange)
                             .frame(width: 190)
-                        Text(L("\(Int((model.auroraStrength * 100).rounded())) %", "\(Int((model.auroraStrength * 100).rounded()))%")).monospacedDigit().foregroundStyle(.secondary).frame(width: 48, alignment: .trailing)
+                        Text(L("\(Int((model.auroraStrength * 100).rounded()))%")).monospacedDigit().foregroundStyle(.secondary).frame(width: 48, alignment: .trailing)
                     }
-                    Toggle(L("Bei Claude von selbst aufklappen", "Expand by itself for Claude"), isOn: $model.claudeOpens)
-                    Text(L("Aus: Das Licht leuchtet einmal groß auf. Ist Claude fertig, leuchten danach alle Farben weiter, bis du mit der Maus auf den Notch gehst, höchstens eine Minute. Braucht Claude dich, wächst der Notch zur Seite und nennt den Grund. Erlauben und beantworten kannst du, sobald du mit der Maus darauf gehst.", "Off: the light flares up once. When Claude is done, all colours keep glowing until you point at the notch, for a minute at most. When Claude needs you, the notch grows sideways and tells you why. You can allow and answer as soon as you point at it."))
+                    Toggle(L("Expand by itself for Claude"), isOn: $model.claudeOpens)
+                    Text(L("Off: the light flares up once. When Claude is done, all colours keep glowing until you point at the notch, for a minute at most. When Claude needs you, the notch grows sideways and tells you why. You can allow and answer as soon as you point at it."))
                         .font(.caption).foregroundStyle(.secondary)
                 }
             }
-            Section(L("Das Leuchtfeuer", "The beacon")) {
-                LabeledContent(L("Arbeitet, Plan, braucht dich, Limit-Warnung, fertig", "Working, plan, needs you, limit warning, done")) {
-                    Button(L("Zustände vorführen", "Show the states")) { model.runTour() }
+            Section(L("The beacon")) {
+                LabeledContent(L("Working, plan, needs you, limit warning, done")) {
+                    Button(L("Show the states")) { model.runTour() }
                 }
-                Text(L("Gelber Schein: Vom 5-Stunden-Limit sind 80 % verbraucht. Rote Flammen: 95 %.", "Yellow glow: 80% of the 5-hour limit is used. Red flames: 95%."))
+                Text(L("Yellow glow: 80% of the 5-hour limit is used. Red flames: 95%."))
                     .font(.caption).foregroundStyle(.secondary)
             }
         }
@@ -260,22 +259,22 @@ private struct NoticesPane: View {
 
     var body: some View {
         Form {
-            Section(L("Besprechungsmodus", "Meeting mode")) {
-                Picker(L("Modus", "Mode"), selection: $model.meetingSetting) {
-                    Text(L("Automatisch", "Automatic")).tag(IslandModel.Meeting.auto)
-                    Text(L("Jetzt einschalten", "Turn on now")).tag(IslandModel.Meeting.on)
-                    Text(L("Aus", "Off")).tag(IslandModel.Meeting.off)
+            Section(L("Meeting mode")) {
+                Picker(L("Mode"), selection: $model.meetingSetting) {
+                    Text(L("Automatic")).tag(IslandModel.Meeting.auto)
+                    Text(L("Turn on now")).tag(IslandModel.Meeting.on)
+                    Text(L("Off")).tag(IslandModel.Meeting.off)
                 }
                 .pickerStyle(.segmented)
-                Text(L("Automatisch: Im Call zeigt Notchbeacon Hinweise ohne Inhalt, beim Teilen des Bildschirms klappt nichts auf.", "Automatic: during a call, Notchbeacon shows notifications without their content; while you share your screen, nothing expands."))
+                Text(L("Automatic: during a call, Notchbeacon shows notifications without their content; while you share your screen, nothing expands."))
                     .font(.caption).foregroundStyle(.secondary)
             }
-            Section(L("Diese Apps dürfen die Insel aufklappen", "These apps may expand the island")) {
+            Section(L("These apps may expand the island")) {
                 ForEach(apps, id: \.id) { app in
                     Toggle(app.name, isOn: Binding(get: { model.filter.popsUp(app: app.id) },
                                                    set: { on in if on != model.filter.popsUp(app: app.id) { model.filter.toggle(app: app.id) } }))
                 }
-                Text(L("Ohne Haken erscheinen Mitteilungen der App nur leise in der Liste.", "Without a tick, the app’s notifications only appear quietly in the list."))
+                Text(L("Without a tick, the app’s notifications only appear quietly in the list."))
                     .font(.caption).foregroundStyle(.secondary)
             }
         }
@@ -297,28 +296,28 @@ private struct CalendarPane: View {
 
     var body: some View {
         Form {
-            Section(L("Wetter", "Weather")) {
+            Section(L("Weather")) {
                 HStack {
-                    TextField(L("Ort", "Place"), text: $city, prompt: Text(L("z. B. Hamburg", "e.g. London")))
+                    TextField(L("Place"), text: $city, prompt: Text(L("e.g. London")))
                         .onSubmit { model.setWeatherCity?(city) }
-                    Button(L("Sichern", "Save")) { model.setWeatherCity?(city) }.disabled(city == model.weatherCity)
+                    Button(L("Save")) { model.setWeatherCity?(city) }.disabled(city == model.weatherCity)
                 }
-                Text(L("Der Ortsname wird an den Wetterdienst Open-Meteo geschickt. Leer lassen, um das Wetter abzuschalten.", "The place name is sent to the weather service Open-Meteo. Leave it empty to turn weather off."))
+                Text(L("The place name is sent to the weather service Open-Meteo. Leave it empty to turn weather off."))
                     .font(.caption).foregroundStyle(.secondary)
             }
-            Section(L("Erinnerungen", "Reminders")) {
-                Toggle(L("Ton, wenn ein Termin beginnt", "Sound when an event starts"), isOn: Binding(
+            Section(L("Reminders")) {
+                Toggle(L("Sound when an event starts"), isOn: Binding(
                     get: { UserDefaults.standard.object(forKey: "calendarSound") as? Bool ?? true },
                     set: { UserDefaults.standard.set($0, forKey: "calendarSound") }))
-                Button(L("Ton anhören", "Play sound")) { IslandModel.playMeetingSound() }
-                Text(L("Notchbeacon erinnert fünf Minuten vorher ohne Ton (bleibt zwölf Sekunden stehen) und zum Beginn mit Ton – diese Erinnerung bleibt eine Minute stehen, bis du sie wegklickst oder beitrittst. Im Call bleibt der Ton aus.", "Notchbeacon reminds you five minutes before without sound (for twelve seconds) and at the start with sound. That reminder stays for one minute, or until you dismiss it or join. During a call the sound stays off."))
+                Button(L("Play sound")) { IslandModel.playMeetingSound() }
+                Text(L("Notchbeacon reminds you five minutes before without sound (for twelve seconds) and at the start with sound. That reminder stays for one minute, or until you dismiss it or join. During a call the sound stays off."))
                     .font(.caption).foregroundStyle(.secondary)
             }
             if model.calendars.isEmpty {
-                Section(L("Kalender", "Calendar")) { Text(L("Keine Kalender gefunden.", "No calendars found.")).foregroundStyle(.secondary) }
+                Section(L("Calendar")) { Text(L("No calendars found.")).foregroundStyle(.secondary) }
             } else {
                 Section {
-                    Text(L("Lege je Kalender fest, ob er zur Arbeit gehört oder privat ist. Termine tragen dann eine Aktentasche oder ein Haus, die Wochenansicht lässt sich danach filtern, und im Besprechungsmodus zeigt Notchbeacon private Termine ohne Titel.", "Mark each calendar as work or private. Events then carry a briefcase or a house, the week view can be filtered by it, and in meeting mode Notchbeacon shows private events without a title."))
+                    Text(L("Mark each calendar as work or private. Events then carry a briefcase or a house, the week view can be filtered by it, and in meeting mode Notchbeacon shows private events without a title."))
                         .font(.caption).foregroundStyle(.secondary)
                 }
             }
@@ -350,8 +349,8 @@ private struct QuickPane: View {
 
     var body: some View {
         Form {
-            Section(L("Schnellzugriff auf Ordner", "Quick access to folders")) {
-                if folders.isEmpty { Text(L("Noch kein Ordner festgelegt.", "No folder chosen yet.")).foregroundStyle(.secondary) }
+            Section(L("Quick access to folders")) {
+                if folders.isEmpty { Text(L("No folder chosen yet.")).foregroundStyle(.secondary) }
                 ForEach(folders, id: \.self) { path in
                     HStack {
                         Image(nsImage: NSWorkspace.shared.icon(forFile: path)).resizable().frame(width: 18, height: 18)
@@ -361,22 +360,22 @@ private struct QuickPane: View {
                                 .lineLimit(1).truncationMode(.middle)
                         }
                         Spacer()
-                        Button(L("Entfernen", "Remove")) { save(folders.filter { $0 != path }) }
+                        Button(L("Remove")) { save(folders.filter { $0 != path }) }
                     }
                 }
-                Button(L("Ordner hinzufügen …", "Add folder …")) { add() }
-                Text(L("Die Ordner öffnest du über das Ordner-Symbol oben rechts in der Insel.", "Open the folders with the folder icon at the top right of the island."))
+                Button(L("Add folder …")) { add() }
+                Text(L("Open the folders with the folder icon at the top right of the island."))
                     .font(.caption).foregroundStyle(.secondary)
             }
-            Section(L("Ablage", "Shelf")) {
-                Picker(L("Dateien verschwinden aus der Ablage", "Files leave the shelf"), selection: $model.shelfMinutes) {
-                    Text(L("nach 10 Minuten", "after 10 minutes")).tag(10)
-                    Text(L("nach 30 Minuten", "after 30 minutes")).tag(30)
-                    Text(L("nach 1 Stunde", "after 1 hour")).tag(60)
-                    Text(L("nach 4 Stunden", "after 4 hours")).tag(240)
-                    Text(L("nie", "never")).tag(0)
+            Section(L("Shelf")) {
+                Picker(L("Files leave the shelf"), selection: $model.shelfMinutes) {
+                    Text(L("after 10 minutes")).tag(10)
+                    Text(L("after 30 minutes")).tag(30)
+                    Text(L("after 1 hour")).tag(60)
+                    Text(L("after 4 hours")).tag(240)
+                    Text(L("never")).tag(0)
                 }
-                Text(L("Die Ablage merkt sich nur, wo eine Datei liegt. Es wird nichts kopiert, und beim Verschwinden wird nichts gelöscht.", "The shelf only remembers where a file is. Nothing is copied, and nothing is deleted when a file leaves the shelf."))
+                Text(L("The shelf only remembers where a file is. Nothing is copied, and nothing is deleted when a file leaves the shelf."))
                     .font(.caption).foregroundStyle(.secondary)
             }
         }
@@ -392,8 +391,8 @@ private struct QuickPane: View {
     private func add() {
         let panel = NSOpenPanel()
         panel.canChooseDirectories = true; panel.canChooseFiles = false; panel.allowsMultipleSelection = true
-        panel.prompt = L("Hinzufügen", "Add")
-        panel.message = L("Wähle Ordner für den Schnellzugriff in Notchbeacon.", "Choose folders for quick access in Notchbeacon.")
+        panel.prompt = L("Add")
+        panel.message = L("Choose folders for quick access in Notchbeacon.")
         panel.begin { answer in
             guard answer == .OK else { return }
             var list = folders
@@ -409,27 +408,27 @@ private struct HelpPane: View {
     @ObservedObject var model: IslandModel
 
     private static let keys: [(String, String)] = [
-        ("⌃⌥I", L("Insel öffnen und offen halten", "Open the island and keep it open")), ("Esc", L("Insel wieder schließen", "Close the island again")),
-        ("⌃⌥J", L("Zur Claude-Session springen, die dich braucht", "Jump to the Claude session that needs you")),
-        ("⌃⌥Y", L("Sichtbare Claude-Freigabe erlauben (nicht, wenn sie riskant oder nicht ganz zu sehen ist)", "Allow the visible Claude request (not if it is risky or not fully visible)")),
-        ("⌃⌥N", L("Sichtbare Claude-Freigabe ablehnen", "Deny the visible Claude request")),
+        ("⌃⌥I", L("Open the island and keep it open")), ("Esc", L("Close the island again")),
+        ("⌃⌥J", L("Jump to the Claude session that needs you")),
+        ("⌃⌥Y", L("Allow the visible Claude request (not if it is risky or not fully visible)")),
+        ("⌃⌥N", L("Deny the visible Claude request")),
     ]
     private static let tricks: [(String, String)] = [
-        (L("Dateien parken", "Park files"), L("Dateien auf die Insel ziehen. Im Reiter „Ablage“ liegen sie bereit und lassen sich in jede App herausziehen.", "Drag files onto the island. They wait in the “Shelf” tab, and you can drag them into any app.")),
-        (L("Bilder umwandeln", "Convert images"), L("In der Ablage auf „Bilder umwandeln“ klicken – die Kopie landet neben dem Original.", "Click “Convert images” on the shelf. The copy lands next to the original.")),
-        (L("Früher Kopiertes wieder einfügen", "Paste something you copied earlier"), L("Im Reiter mit der Uhr steht der Verlauf der Zwischenablage – anklicken, dann wie gewohnt einfügen.", "The tab with the clock holds the clipboard history. Click an entry, then paste as usual.")),
-        (L("Kalender und Wetter", "Calendar and weather"), L("Ein Klick auf die Kachel öffnet die jeweilige App.", "Clicking the tile opens the app.")),
-        (L("Hinweis später lesen", "Read a notice later"), L("„Später“ schließt die Karte, der Hinweis bleibt in der Liste.", "“Later” closes the card, the notice stays in the list.")),
+        (L("Park files"), L("Drag files onto the island. They wait in the “Shelf” tab, and you can drag them into any app.")),
+        (L("Convert images"), L("Click “Convert images” on the shelf. The copy lands next to the original.")),
+        (L("Paste something you copied earlier"), L("The tab with the clock holds the clipboard history. Click an entry, then paste as usual.")),
+        (L("Calendar and weather"), L("Clicking the tile opens the app.")),
+        (L("Read a notice later"), L("“Later” closes the card, the notice stays in the list.")),
     ]
 
     var body: some View {
         Form {
-            Section(L("Tastenkürzel", "Keyboard shortcuts")) {
+            Section(L("Keyboard shortcuts")) {
                 ForEach(Self.keys, id: \.0) { key, what in
                     LabeledContent(what) { Text(key).font(.system(.body, design: .monospaced)) }
                 }
             }
-            Section(L("Was man leicht übersieht", "Easy to miss")) {
+            Section(L("Easy to miss")) {
                 ForEach(Self.tricks, id: \.0) { title, what in
                     VStack(alignment: .leading, spacing: 2) {
                         Text(title)
@@ -438,10 +437,10 @@ private struct HelpPane: View {
                 }
             }
             Section {
-                Button(L("Einrichtung erneut öffnen", "Open setup again")) { model.openSetup?() }
-                Button(L("Einen Test-Hinweis zeigen", "Show a test notice")) {
-                    model.post(Notice(kind: .claude, appID: Apps.claude, appName: "Notchbeacon", title: L("So sieht ein Hinweis aus", "This is what a notice looks like"),
-                                      body: L("Fahr mit der Maus über die Insel, um alles zu sehen.", "Move the pointer over the island to see everything.")))
+                Button(L("Open setup again")) { model.openSetup?() }
+                Button(L("Show a test notice")) {
+                    model.post(Notice(kind: .claude, appID: Apps.claude, appName: "Notchbeacon", title: L("This is what a notice looks like"),
+                                      body: L("Move the pointer over the island to see everything.")))
                 }
             }
         }
@@ -455,23 +454,23 @@ private struct SpotifySection: View {
     @State private var id = SpotifyConnect.shared.clientID
 
     var body: some View {
-        Section(L("Musik in andere Räume", "Music in other rooms")) {
+        Section(L("Music in other rooms")) {
             if model.spotifyConnected {
                 HStack {
-                    Label(L("Mit Spotify verbunden", "Connected to Spotify"), systemImage: "checkmark.circle.fill").foregroundStyle(.green)
+                    Label(L("Connected to Spotify"), systemImage: "checkmark.circle.fill").foregroundStyle(.green)
                     Spacer()
-                    Button(L("Abmelden", "Sign out")) { SpotifyConnect.shared.signOut() }
+                    Button(L("Sign out")) { SpotifyConnect.shared.signOut() }
                 }
-                Text(L("Über den Lautsprecher-Knopf im Musik-Widget am Dock schickst du die Musik in einen Sonos-Raum oder auf ein anderes Gerät.", "Use the speaker button in the music lip to send the music to a Sonos room or another device."))
+                Text(L("Use the speaker button in the music lip to send the music to a Sonos room or another device."))
                     .font(.caption).foregroundStyle(.secondary)
             } else {
-                TextField(L("Client-ID", "Client ID"), text: $id).textFieldStyle(.roundedBorder)
+                TextField(L("Client ID"), text: $id).textFieldStyle(.roundedBorder)
                     .onChange(of: id) { _, v in SpotifyConnect.shared.clientID = v }
                 HStack {
-                    Button(L("Mit Spotify anmelden", "Sign in to Spotify")) { SpotifyConnect.shared.signIn() }.disabled(id.trimmingCharacters(in: .whitespaces).isEmpty)
-                    Button(L("Spotify-Entwicklerseite öffnen", "Open Spotify developer page")) { NSWorkspace.shared.open(URL(string: "https://developer.spotify.com/dashboard")!) }
+                    Button(L("Sign in to Spotify")) { SpotifyConnect.shared.signIn() }.disabled(id.trimmingCharacters(in: .whitespaces).isEmpty)
+                    Button(L("Open Spotify developer page")) { NSWorkspace.shared.open(URL(string: "https://developer.spotify.com/dashboard")!) }
                 }
-                Text(L("Einmalig: Auf der Entwicklerseite eine App anlegen, bei „Redirect URI“ \(SpotifyConnect.redirect) eintragen und „Web API“ anhaken. Die Client-ID hier einfügen und anmelden. Braucht Spotify Premium.", "Once only: create an app on the developer page, enter \(SpotifyConnect.redirect) as “Redirect URI” and tick “Web API”. Paste the client ID here and sign in. Requires Spotify Premium."))
+                Text(L("Once only: create an app on the developer page, enter \(SpotifyConnect.redirect) as “Redirect URI” and tick “Web API”. Paste the client ID here and sign in. Requires Spotify Premium."))
                     .font(.caption).foregroundStyle(.secondary).textSelection(.enabled)
             }
         }
@@ -483,8 +482,8 @@ extension Demo {
     /// damit AppKit-Bedienelemente mitgezeichnet werden.
     @MainActor static func snapshotSettings(to path: String, tab: Int) {
         let m = IslandModel(persist: false)
-        m.calendars = [CalendarChoice(id: "1", title: L("Arbeit", "Work"), account: "Google", enabled: true),
-                       CalendarChoice(id: "2", title: L("Privat", "Private"), account: "Google", enabled: true)]
+        m.calendars = [CalendarChoice(id: "1", title: L("Work"), account: "Google", enabled: true),
+                       CalendarChoice(id: "2", title: L("Private"), account: "Google", enabled: true)]
         // BEACON_NOTCH=1: as at a notch; BEACON_SCROLL=600 shows what lies further down.
         let env = ProcessInfo.processInfo.environment
         if env["BEACON_NOTCH"] != nil { m.hasNotch = true; m.notchWidth = 185 }

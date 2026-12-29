@@ -22,10 +22,10 @@ enum Activity: String, CaseIterable {
 
     var said: String {
         switch self {
-        case .read: return L("liest", "is reading")
-        case .write: return L("schreibt", "is writing")
-        case .run: return L("führt etwas aus", "is running something##spoken")
-        case .web: return L("ist im Internet", "is on the web##spoken")
+        case .read: return L("is reading")
+        case .write: return L("is writing")
+        case .run: return L("is running something##spoken")
+        case .web: return L("is on the web##spoken")
         }
     }
     var tones: [Color] { (LightColor(rawValue: rawValue) ?? .think).tones }
@@ -39,12 +39,12 @@ enum LightColor: String, CaseIterable {
 
     var title: String {
         switch self {
-        case .read: return L("Claude liest", "Claude is reading")
-        case .write: return L("Claude schreibt", "Claude is writing")
-        case .run: return L("führt etwas aus", "runs something")
-        case .web: return L("ist im Internet", "is on the web")
-        case .think: return L("denkt nach", "is thinking")
-        case .need: return L("braucht dich", "needs you")
+        case .read: return L("Claude is reading")
+        case .write: return L("Claude is writing")
+        case .run: return L("runs something")
+        case .web: return L("is on the web")
+        case .think: return L("is thinking")
+        case .need: return L("needs you")
         }
     }
     /// The state that shows this colour, for trying it out.
@@ -196,22 +196,22 @@ enum NotchState: Equatable {
     /// For VoiceOver; the light itself says nothing to it.
     @MainActor static func spoken(_ m: IslandModel) -> String {
         var parts: [String] = []
-        if case .recording = m.recState { parts.append(L("Mitschnitt läuft", "Recording##running")) }
+        if case .recording = m.recState { parts.append(L("Recording##running")) }
         let state = of(m)
         switch state {
         case .none: break
         case .waiting:
             let who = m.asks.first?.agent ?? m.sessions.first { $0.status == .waiting }?.agent ?? .claude
-            parts.append(L("\(who.name) braucht dich", "\(who.name) needs you"))
+            parts.append(L("\(who.name) needs you"))
             if let w = NotchWings.of(m), !m.asks.isEmpty { parts.append(([w.kind, w.project, w.matter].filter { !$0.isEmpty }).joined(separator: ", ")) }
-        case .done: parts.append(L("fertig", "done"))
+        case .done: parts.append(L("done"))
         case .working(let a):
             let who = TopRow.workingForTrail(m)?.agent ?? .claude
-            parts.append("\(who.name) \(a?.said ?? L("arbeitet", "is working"))")
+            parts.append("\(who.name) \(a?.said ?? L("is working"))")
         }
-        if state != .none, let d = PlanSteps.of(m) { parts.append(d.done >= d.total ? L("alle Schritte erledigt", "all steps done") : L("Schritt \(d.done + 1) von \(d.total)", "Step \(d.done + 1) of \(d.total)")) }
+        if state != .none, let d = PlanSteps.of(m) { parts.append(d.done >= d.total ? L("all steps done") : L("Step \(d.done + 1) of \(d.total)")) }
         let n = parallel(m)
-        if n > 0 { parts.append(L("\(n) Sessions arbeiten", "\(n) sessions working")) }
+        if n > 0 { parts.append(L("\(count: n) sessions working")) }
         return parts.isEmpty ? "Notchbeacon" : parts.joined(separator: ", ")
     }
 }
@@ -266,15 +266,15 @@ struct NotchWings: Equatable {
 
     @MainActor private static func said(_ m: IslandModel) -> NotchWings? {
         guard m.hasNotch, NotchState.of(m) == .waiting else { return nil }
-        if m.sessions.contains(where: { $0.id == "tour" }) { return NotchWings(kind: L("Freigabe", "Permission"), project: L("Vorführung", "Demo"), matter: L("App neu bauen", "Rebuild the app")) }
+        if m.sessions.contains(where: { $0.id == "tour" }) { return NotchWings(kind: L("Permission"), project: L("Demo"), matter: L("Rebuild the app")) }
         guard let a = m.asks.first(where: { !$0.later }) else {
             // Put off with „Später“: the golden light alone remains.
             guard m.asks.isEmpty, let s = m.sessions.first(where: { $0.status == .waiting }) else { return nil }
-            return NotchWings(kind: L("\(s.agent.name) wartet", "\(s.agent.name) is waiting"), matter: m.discreet ? L("auf dich", "for you") : s.project)
+            return NotchWings(kind: L("\(s.agent.name) is waiting"), matter: m.discreet ? L("for you") : s.project)
         }
-        let kind = a.isQuestion ? L("Frage", "Question") : a.risk.isEmpty ? L("Freigabe", "Permission") : L("Riskante Freigabe", "Risky permission")
+        let kind = a.isQuestion ? L("Question") : a.risk.isEmpty ? L("Permission") : L("Risky permission")
         // In a call or while the screen is shared neither project nor contents.
-        if m.discreet { return NotchWings(kind: kind, matter: L("von \(a.agent.name)", "from \(a.agent.name)##asker")) }
+        if m.discreet { return NotchWings(kind: kind, matter: L("from \(a.agent.name)##asker")) }
         // Of a question only the question: an example behind it is in the open island.
         func question(_ s: String) -> String { s.firstIndex(of: "?").map { String(s[...$0]) } ?? s }
         let first = (a.isQuestion ? question(a.questions[0].text) : a.summary.isEmpty ? a.detail : a.summary).components(separatedBy: "\n").first ?? ""
@@ -754,9 +754,9 @@ struct NotchLight: View {
         var body: some View {
             VStack(alignment: .leading, spacing: 10) {
                 HStack {
-                    Text(L("Farben des Nordlichts", "Colours of the northern lights"))
+                    Text(L("Colours of the northern lights"))
                     Spacer()
-                    if !model.lightColors.isEmpty { Button(L("Zurücksetzen", "Reset")) { model.resetLightColors() }.controlSize(.small) }
+                    if !model.lightColors.isEmpty { Button(L("Reset")) { model.resetLightColors() }.controlSize(.small) }
                 }
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 16, alignment: .leading), count: 3), alignment: .leading, spacing: 8) {
                     ForEach(LightColor.allCases, id: \.self) { c in
@@ -767,7 +767,7 @@ struct NotchLight: View {
                         .accessibilityElement(children: .combine)
                     }
                 }
-                Text(L("Klick auf ein Feld, um die Farbe zu ändern. Der Notch zeigt sie ein paar Sekunden zur Probe. Ist Claude fertig, leuchten die vier Farben der Arbeit zusammen.", "Click a field to change its colour. The notch shows it for a few seconds so you can try it. When Claude is done, the four colours of the work glow together."))
+                Text(L("Click a field to change its colour. The notch shows it for a few seconds so you can try it. When Claude is done, the four colours of the work glow together."))
                     .font(.caption).foregroundStyle(.secondary)
             }
         }
@@ -1431,7 +1431,7 @@ extension NotchLight {
                 let shown = got == .none ? nil : PlanSteps.of(m)
                 check((shown != nil) == steps, "\(name): Schritte \(shown == nil ? "fehlen" : "zu viel")")
                 if let shown { check(shown.done == 2 && shown.total == 5, "\(name): Plan falsch gelesen") }
-                check(NotchState.spoken(m).contains("Mitschnitt") == recording && NotchState.spoken(m).contains("Schritt 3 von 5") == steps, "\(name): VoiceOver sagt „\(NotchState.spoken(m))“")
+                check(NotchState.spoken(m).contains(L("Recording##running")) == recording && NotchState.spoken(m).contains(L("Step \(3) of \(5)")) == steps, "\(name): VoiceOver sagt „\(NotchState.spoken(m))“")
                 // Only when Claude needs you the island comes out of the notch, and then to both sides.
                 let whole = IslandView.compactWidth(m), wide = got == .waiting, span = wide ? whole - 2 * NotchShape.earWidth : m.notchWidth
                 check(wide ? whole > m.notchWidth + 80 && whole <= m.notchWidth + 2 * NotchWings.most(m) : whole == m.notchWidth, "\(name): \(whole) pt breit, Notch \(m.notchWidth)")
@@ -1499,7 +1499,7 @@ extension NotchLight {
         for (n, want) in [(0, 0), (1, 0), (2, 2), (3, 3), (4, 4), (6, 4)] {
             let m = island(n, [.done]), got = dots(m)
             check(got == (want, 0), "\(n) Sessions zugleich: links \(got.left) Punkte statt \(want), rechts \(got.right)")
-            check(NotchState.spoken(m).contains(L("\(n) Sessions arbeiten", "\(n) sessions working")) == (n > 1), "\(n) Sessions zugleich: VoiceOver sagt „\(NotchState.spoken(m))“")
+            check(NotchState.spoken(m).contains(L("\(count: n) sessions working")) == (n > 1), "\(n) Sessions zugleich: VoiceOver sagt „\(NotchState.spoken(m))“")
         }
         check(SessionDots.place(SessionDots.most - 1, edge).y + SessionDots.size / 2 <= NotchEdge(left: beside, width: 185, strip: 32).side, "Punkte reichen in die Rundung")
         let asking = island(2, [.waiting])
@@ -1599,9 +1599,9 @@ extension NotchLight {
         var ask = PermissionAsk(id: "w", sessionID: sid, project: "notchbeacon", tool: "Bash", detail: "rm -rf build\nsudo reboot")
         m.asks = [ask]; m.post(note(Agent.claude.waits))
         check(m.mode == .compact, "Rückfrage klappt am Notch von selbst auf")
-        check(NotchWings.of(m) == NotchWings(kind: "Freigabe", project: "notchbeacon", matter: "rm -rf build"), "Seiten zeigen die Freigabe falsch")
+        check(NotchWings.of(m) == NotchWings(kind: L("Permission"), project: "notchbeacon", matter: "rm -rf build"), "Seiten zeigen die Freigabe falsch")
         check(m.visibleAsk == nil, "Freigabe gilt als gesehen, obwohl nur die Seiten zu sehen sind")
-        ask.risk = "löscht"; m.asks = [ask]; check(NotchWings.of(m)?.kind == "Riskante Freigabe", "Seiten verschweigen das Risiko")
+        ask.risk = "löscht"; m.asks = [ask]; check(NotchWings.of(m)?.kind == L("Risky permission"), "Seiten verschweigen das Risiko")
         m.meetingSetting = .on
         check(NotchWings.of(m).map { !($0.kind + $0.project + $0.matter).contains("notchbeacon") && !$0.matter.contains("rm") } == true, "Seiten zeigen in der Besprechung Inhalte")
         m.meetingSetting = .off

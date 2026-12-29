@@ -87,7 +87,7 @@ struct DockShelfView: View {
             if items.isEmpty {
                 HStack(spacing: 8) {
                     Image(systemName: "tray.and.arrow.down.fill").font(.system(size: 13, weight: .semibold)).foregroundStyle(Theme.accent)
-                    Text(L("Hier ablegen", "Drop here")).font(Theme.font(TypeScale.body, .medium)).foregroundStyle(DockInk.primary)
+                    Text(L("Drop here")).font(Theme.font(TypeScale.body, .medium)).foregroundStyle(DockInk.primary)
                 }
                 .frame(maxWidth: .infinity)
             } else {
@@ -128,11 +128,11 @@ struct DockShelfView: View {
             .frame(width: size, height: size)
             .scaleEffect(on ? 1.06 : 1)
             if on {
-                badge("xmark", L("\(item.url.lastPathComponent) aus der Ablage nehmen", "Remove \(item.url.lastPathComponent) from the shelf")) {
+                badge("xmark", L("Remove \(item.url.lastPathComponent) from the shelf")) {
                     withAnimation(Motion.content) { model.shelf.removeAll { $0.id == item.id } }
                 }
                 .offset(x: size / 2 - 3, y: -size / 2 + 3)
-                badge("sparkle", L("\(item.url.lastPathComponent) an Claude geben", "Give \(item.url.lastPathComponent) to Claude")) {
+                badge("sparkle", L("Give \(item.url.lastPathComponent) to Claude")) {
                     withAnimation(Motion.size(IslandModel.spring)) { model.claudeFiles = [item.url]; model.tab = .stow; model.mode = .expanded }
                 }
                 .offset(x: size / 2 - 3, y: size / 2 - 3)

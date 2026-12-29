@@ -7,7 +7,7 @@ enum MusicFrom: String, CaseIterable {
     /// Whatever macOS reports as playing: a browser with YouTube Music, a podcast app, a video.
     case system
 
-    var title: String { self == .spotify ? "Spotify" : L("Browser und andere Apps", "Browser and other apps") }
+    var title: String { self == .spotify ? "Spotify" : L("Browser and other apps") }
 }
 
 /// Reads what macOS reports as playing and sends the media keys to it.
@@ -115,7 +115,7 @@ final class NowPlayingSource {
         helper?.terminate(); helper = nil
     }
 
-    static let closed = L("macOS verrät gerade nicht, was läuft.", "macOS isn’t telling what is playing right now.")
+    static let closed = L("macOS isn’t telling what is playing right now.")
 
     private func ended(_ mine: Int, after seconds: Double) {
         guard turn == mine else { return }

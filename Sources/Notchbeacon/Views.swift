@@ -63,11 +63,11 @@ enum Palette: String, CaseIterable {
     case ice, amber, deep, lime, aqua
     var title: String {
         switch self {
-        case .ice: return L("Eisblau auf Schiefer", "Ice blue on slate")
-        case .amber: return L("Bernstein auf Graphit", "Amber on graphite")
-        case .deep: return L("Aqua Splash auf Tiefsee", "Aqua Splash on deep sea")
-        case .lime: return L("Limette auf Kohle", "Lime on charcoal")
-        case .aqua: return L("Aqua Splash auf Kohle", "Aqua Splash on charcoal")
+        case .ice: return L("Ice blue on slate")
+        case .amber: return L("Amber on graphite")
+        case .deep: return L("Aqua Splash on deep sea")
+        case .lime: return L("Lime on charcoal")
+        case .aqua: return L("Aqua Splash on charcoal")
         }
     }
     var tones: Tones {
@@ -727,10 +727,10 @@ enum GlassStyle: String, CaseIterable {
     case liquid, frosted, solid, preview
     var title: String {
         switch self {
-        case .liquid: return L("Schiefer mit Verlauf (Standard)", "Slate with gradient (default)")
-        case .frosted: return L("Milchglas", "Frosted glass")
-        case .solid: return L("Dunkel, undurchsichtig", "Dark, opaque")
-        case .preview: return L("Vorschau", "Preview")
+        case .liquid: return L("Slate with gradient (default)")
+        case .frosted: return L("Frosted glass")
+        case .solid: return L("Dark, opaque")
+        case .preview: return L("Preview")
         }
     }
 }
@@ -843,17 +843,17 @@ struct TopRow: View {
     static func status(for model: IslandModel) -> Status {
         if model.mode == .peek, let n = model.peekNotice, !n.small {
             if n.kind == .calendar, n.event != nil {
-                return Status(text: L("Termin", "Event"), color: Theme.accent, pulsing: true)
+                return Status(text: L("Event"), color: Theme.accent, pulsing: true)
             }
             // Am Notch steht in der Kopfzeile nur, von wem der Hinweis kommt – der Titel steht ohnehin in der Karte darunter.
             let from = n.appName.components(separatedBy: " · ").first ?? ""
             return Status(text: n.kind == .system ? n.appName : n.title, short: from.isEmpty ? n.title : from, color: n.needsYou ? Theme.gold : Theme.accent, pulsing: true)
         }
-        if model.mode == .drop { return Status(text: L("Ablage", "Shelf"), color: Theme.accent, pulsing: true) }
+        if model.mode == .drop { return Status(text: L("Shelf"), color: Theme.accent, pulsing: true) }
         // Im Besprechungsmodus nennt die Pille keine Projekt- oder Terminnamen.
         let hide = model.discreet
         if let a = model.asks.first, a.isQuestion {
-            return Status(text: hide ? a.agent.asks : "\(a.agent.asks) · \(a.project)", short: L("Frage", "Question"), color: Theme.gold, pulsing: true)
+            return Status(text: hide ? a.agent.asks : "\(a.agent.asks) · \(a.project)", short: L("Question"), color: Theme.gold, pulsing: true)
         }
         if let a = model.asks.first {
             return Status(text: hide ? a.agent.waits : "\(a.agent.waits) · \(a.project)", short: "OK?", color: Theme.gold, pulsing: true)
@@ -868,11 +868,11 @@ struct TopRow: View {
            !busy || e.start.timeIntervalSince(model.now) > -60 {
             // Läuft der Termin schon, sagt die Pille, welcher es ist und bis wann – „läuft" allein erklärt nichts.
             if e.start <= model.now {
-                let end = L("bis \(Fmt.time.string(from: e.end))", "until \(Fmt.time.string(from: e.end))")
-                return Status(text: (hide ? L("Termin", "Event") : e.title) + " · " + end, short: L("Termin", "Event"), color: Theme.accent)
+                let end = L("until \(Fmt.time.string(from: e.end))")
+                return Status(text: (hide ? L("Event") : e.title) + " · " + end, short: L("Event"), color: Theme.accent)
             }
             let t = Fmt.until(e.start, now: model.now)
-            return Status(text: hide ? L("Termin \(t)", "Event \(t)") : "\(e.title) \(t)", short: t, color: Theme.accent, pulsing: e.start.timeIntervalSince(model.now) < 300)
+            return Status(text: hide ? L("Event \(t)") : "\(e.title) \(t)", short: t, color: Theme.accent, pulsing: e.start.timeIntervalSince(model.now) < 300)
         }
         let working = model.sessions.filter { $0.status == .working }
         if working.count > 1 {
@@ -880,19 +880,19 @@ struct TopRow: View {
             var names: [String] = []
             for s in working where !names.contains(s.project) { names.append(s.project) }
             let list = names.prefix(2).joined(separator: ", ") + (names.count > 2 ? " +\(names.count - 2)" : "")
-            return Status(text: hide ? L("\(working.count) Sessions arbeiten", "\(working.count) sessions working") : L("\(working.count) Sessions arbeiten · \(list)", "\(working.count) sessions working · \(list)"),
+            return Status(text: hide ? L("\(count: working.count) sessions working") : L("\(count: working.count) sessions working · \(list)"),
                           short: "\(working.count)×", color: Theme.accent, pulsing: true)
         }
         if let s = model.sessions.first(where: { $0.status == .working }) {
             let what = s.planStep.isEmpty ? s.detail : s.planStep
-            let text = what.isEmpty ? L("\(s.agent.name) arbeitet · \(s.project)", "\(s.agent.name) is working · \(s.project)") : "\(s.project) · \(what)"
-            return Status(text: hide ? L("\(s.agent.name) arbeitet", "\(s.agent.name) is working") : text, short: s.agent.short, color: Theme.accent, pulsing: true)
+            let text = what.isEmpty ? L("\(s.agent.name) is working · \(s.project)") : "\(s.project) · \(what)"
+            return Status(text: hide ? L("\(s.agent.name) is working") : text, short: s.agent.short, color: Theme.accent, pulsing: true)
         }
         // Ist die Musik-Lippe am rechten Rand an, bleibt oben nur das Cover: Der Platz gehört dann Claude, Terminen und Mitteilungen.
         if let t = model.track, t.isPlaying { return Status(text: model.dockMusicHint ? "" : "\(t.title) · \(t.artist)") }
         if !model.dockEventHint, let e = model.nextEvent, e.start.timeIntervalSince(model.now) < 8 * 3600 {
             let time = Fmt.time.string(from: e.start)
-            return Status(text: hide ? L("Termin · \(time)", "Event · \(time)") : "\(e.title) · \(time)", short: time)
+            return Status(text: hide ? L("Event · \(time)") : "\(e.title) · \(time)", short: time)
         }
         // Nichts los: Datum und Uhr stehen schon in der Menüleiste – die Pille zeigt dann nur das Leuchtfeuer.
         return Status(text: "")
@@ -990,7 +990,7 @@ struct TopRow: View {
     /// VoiceOver erfährt den Zustand der KI schon aus dem Statustext oder rechts aus Schrittzahl und Laufzeit: Dann schweigt das Leuchtfeuer.
     private var agentSaid: Bool {
         let working = model.sessions.filter { $0.status == .working }.count
-        if status.text.hasPrefix(speaker.name) || status.text.hasPrefix(L("\(working) Sessions arbeiten", "\(working) sessions working")) { return true }
+        if status.text.hasPrefix(speaker.name) || status.text.hasPrefix(L("\(count: working) sessions working")) { return true }
         if case .recording = model.recState { return false }
         guard mood == .working, !model.discreet, model.unread == 0, !model.focusRunning, let s = workingForTrail else { return false }
         return s.planTotal > 0 || s.startedAt != nil
@@ -998,9 +998,9 @@ struct TopRow: View {
 
     private var tabs: some View {
         HStack(spacing: 4) {
-            tab(.home, "house.fill", L("Überblick", "Overview"))
-            if model.shows("tab.work") { tab(.work, "timer", L("Fokus, Zwischenablage, Termine", "Focus, clipboard, events")) }
-            if model.shows("tab.stow") { tab(.stow, "tray.and.arrow.down.fill", L("Ablage", "Shelf")) }
+            tab(.home, "house.fill", L("Overview"))
+            if model.shows("tab.work") { tab(.work, "timer", L("Focus, clipboard, events")) }
+            if model.shows("tab.stow") { tab(.stow, "tray.and.arrow.down.fill", L("Shelf")) }
         }
     }
 
@@ -1036,7 +1036,7 @@ struct TopRow: View {
     /// Was rechts oben als leiser Status steht.
     private var note: String {
         if model.discreet { return "" }
-        if let a = model.asks.first { return a.isQuestion ? L("hat eine Frage", "has a question") : L("wartet auf dein OK", "needs your OK") }
+        if let a = model.asks.first { return a.isQuestion ? L("has a question") : L("needs your OK") }
         // „… fertig in … s“ stand hier früher auch – doppelt zum Kurz-Hinweis und zur Claude-Karte.
         return ""
     }
@@ -1065,8 +1065,8 @@ struct TopRow: View {
                 Text(note)
                 .font(Theme.system(TypeScale.small)).foregroundStyle(Theme.faint).lineLimit(1).padding(.trailing, 8)
             }
-            tool("folder", L("Schnellzugriff auf deine Ordner", "Quick access to your folders")) { model.showFolders?() }
-            tool("gearshape", L("Einstellungen von Notchbeacon", "Notchbeacon settings")) { model.openSettings?() }
+            tool("folder", L("Quick access to your folders")) { model.showFolders?() }
+            tool("gearshape", L("Notchbeacon settings")) { model.openSettings?() }
         } else if case .recording(let since) = model.recState, model.mode == .compact {
             // Ein laufender Mitschnitt hat Vorrang vor allem anderen – er darf nie unbemerkt weiterlaufen.
             TimelineView(.periodic(from: .now, by: 1)) { ctx in
@@ -1074,13 +1074,13 @@ struct TopRow: View {
                     Circle().fill(RecordTile.red).frame(width: 7, height: 7)
                     Text(Fmt.elapsed(ctx.date.timeIntervalSince(since))).font(Theme.bar).monospacedDigit().foregroundStyle(Theme.text)
                 }
-                .accessibilityLabel(L("Mitschnitt läuft", "Recording in progress"))
+                .accessibilityLabel(L("Recording in progress"))
             }
         } else if model.discreet, model.unread == 0, model.mode == .compact {
             // Zeigt, dass der Besprechungsmodus gerade Inhalte zurückhält.
             Image(systemName: "eye.slash.fill").font(.system(size: 10)).foregroundStyle(Theme.muted)
-                .help(L("Besprechungsmodus: Inhalte von Hinweisen sind ausgeblendet", "Meeting mode: notification contents are hidden"))
-                .accessibilityLabel(L("Besprechungsmodus aktiv", "Meeting mode is on"))
+                .help(L("Meeting mode: notification contents are hidden"))
+                .accessibilityLabel(L("Meeting mode is on"))
         } else if model.unread > 0, model.mode == .compact {
             Text("\(min(model.unread, 99))")
                 .font(Theme.system(TypeScale.small, .semibold)).monospacedDigit().foregroundStyle(Theme.onIce)
@@ -1099,15 +1099,15 @@ struct TopRow: View {
                 // Hat Claude einen Plan, füllt sich mit jedem erledigten Schritt ein schmaler Balken.
                 if s.planTotal > 0 {
                     PlanTrack(done: s.planDone, total: s.planTotal).frame(width: 40)
-                        .help(L("Schritt \(min(s.planDone + 1, s.planTotal)) von \(s.planTotal)", "Step \(min(s.planDone + 1, s.planTotal)) of \(s.planTotal)"))
-                        .accessibilityLabel(L("\(s.agent.name) hat \(s.planDone) von \(s.planTotal) Schritten erledigt", "\(s.agent.name) has done \(s.planDone) of \(s.planTotal) steps"))
+                        .help(L("Step \(min(s.planDone + 1, s.planTotal)) of \(s.planTotal)"))
+                        .accessibilityLabel(L("\(s.agent.name) has done \(s.planDone) of \(s.planTotal) steps"))
                 }
                 // Statt der Uhr (die steht schon in der Menüleiste): wie lange Claude am laufenden Auftrag arbeitet.
                 if let since = s.startedAt {
                     TimelineView(.periodic(from: .now, by: 1)) { ctx in
                         Text(Fmt.elapsed(ctx.date.timeIntervalSince(since)))
                             .font(Theme.bar).monospacedDigit().foregroundStyle(Theme.muted)
-                            .accessibilityLabel(L("\(s.agent.name) arbeitet seit \(Int(ctx.date.timeIntervalSince(since)) / 60) Minuten", "\(s.agent.name) has been working for \(Int(ctx.date.timeIntervalSince(since)) / 60) minutes"))
+                            .accessibilityLabel(L("\(s.agent.name) has been working for \(count: Int(ctx.date.timeIntervalSince(since)) / 60) minutes"))
                     }
                 }
             }
@@ -1184,7 +1184,7 @@ struct PeekView: View {
         } else if notice.brief {
             // Kleine Meldung: eine Zeile direkt unter der Kopfzeile.
             HStack(spacing: 8) {
-                Image(systemName: notice.symbol ?? (notice.title == L("Abgelehnt", "Denied") ? "xmark.circle.fill" : "checkmark.circle.fill"))
+                Image(systemName: notice.symbol ?? (notice.title == L("Denied") ? "xmark.circle.fill" : "checkmark.circle.fill"))
                     .font(.system(size: 12, weight: .semibold)).foregroundStyle(Theme.accent)
                 Text(notice.title).font(Theme.font(TypeScale.body, .semibold)).foregroundStyle(Theme.text)
                 if !notice.body.isEmpty {
@@ -1216,9 +1216,9 @@ struct PeekView: View {
 
     private var buttons: some View {
         HStack(spacing: 8) {
-            Button(L("Später", "Later")) { model.dismissPeek() }.buttonStyle(CapsuleStyle(compact: true))
+            Button(L("Later")) { model.dismissPeek() }.buttonStyle(CapsuleStyle(compact: true))
             if notice.kind != .info {
-                Button(notice.kind == .calendar ? (notice.url != nil ? L("Beitreten", "Join") : "OK") : L("Öffnen", "Open")) {
+                Button(notice.kind == .calendar ? (notice.url != nil ? L("Join") : "OK") : L("Open")) {
                     model.open(notice); model.dismissPeek()
                 }
                 .buttonStyle(CapsuleStyle(primary: true, compact: true, gold: notice.needsYou))
@@ -1272,14 +1272,14 @@ struct CalendarPeek: View {
     private var started: Bool { event.start <= model.now }
     private var duration: String {
         let m = Int(event.end.timeIntervalSince(event.start) / 60)
-        return m >= 60 && m % 60 == 0 ? L("\(m / 60) Std", "\(m / 60) hr") : m > 60 ? L("\(m / 60) Std \(m % 60) Min", "\(m / 60) hr \(m % 60) min") : L("\(m) Min", "\(m) min")
+        return m >= 60 && m % 60 == 0 ? L("\(m / 60) hr") : m > 60 ? L("\(m / 60) hr \(m % 60) min") : L("\(m) min")
     }
     private var place: String { model.discreet && event.role == .personal ? "" : event.whereLabel }
 
     private var buttons: some View {
         HStack(spacing: 8) {
-            Button(L("Später", "Later")) { model.dismissPeek() }.buttonStyle(CapsuleStyle(compact: true))
-            Button(notice.url != nil ? L("Beitreten", "Join") : "OK") { model.open(notice); model.dismissPeek() }
+            Button(L("Later")) { model.dismissPeek() }.buttonStyle(CapsuleStyle(compact: true))
+            Button(notice.url != nil ? L("Join") : "OK") { model.open(notice); model.dismissPeek() }
                 .buttonStyle(CapsuleStyle(primary: true, compact: true))
         }
         .fixedSize().layoutPriority(1)      // die Knöpfe bleiben ganz, bei Platzmangel kürzen die Marken
@@ -1290,7 +1290,7 @@ struct CalendarPeek: View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 8) {
                 Circle().fill(event.color).frame(width: 7, height: 7)
-                Text((started ? L("BEGINNT JETZT", "STARTING NOW") : L("IN \(minutes) MIN", "IN \(minutes) MIN")) + " · " + span)
+                Text((started ? L("STARTING NOW") : L("IN \(minutes) MIN")) + " · " + span)
                     .font(Theme.font(TypeScale.caption, .semibold)).tracking(0.7).monospacedDigit().foregroundStyle(Theme.accent)
             }
             Text(title).font(Theme.font(TypeScale.display, .semibold)).foregroundStyle(Theme.text)
@@ -1449,7 +1449,7 @@ struct FinishedText: View {
     /// „Claude fertig in 20 s“ – oder schlicht „Claude ist fertig“, wenn die Dauer fehlt.
     static func took(_ agent: Agent, _ seconds: Int?) -> String {
         guard let t = seconds else { return agent.finished }
-        return t < 90 ? L("\(agent.name) fertig in \(t) s", "\(agent.name) done in \(t) s") : L("\(agent.name) fertig in \(t / 60) Min", "\(agent.name) done in \(t / 60) min")
+        return t < 90 ? L("\(agent.name) done in \(t) s") : L("\(agent.name) done in \(t / 60) min")
     }
 }
 
@@ -1502,10 +1502,10 @@ struct AskScene: View {
                     VStack(alignment: .leading, spacing: 8) {
                         questions.modifier(SlideIn(step: 1, active: staged))
                         HStack(spacing: 8) {
-                            Button(L("In \(ask.agent.name) beantworten", "Answer in \(ask.agent.name)")) { model.askInApp(ask) }
+                            Button(L("Answer in \(ask.agent.name)")) { model.askInApp(ask) }
                                 .buttonStyle(CapsuleStyle(primary: true, compact: true, gold: true))
                             Text("⌃⌥J").font(Theme.font(TypeScale.small)).foregroundStyle(Theme.faint)
-                            if ask.early { quiet(L("Später", "Later")) { model.askLater(ask) }.padding(.leading, 4) }
+                            if ask.early { quiet(L("Later")) { model.askLater(ask) }.padding(.leading, 4) }
                         }
                         .modifier(SlideIn(step: 3, active: staged))
                     }
@@ -1520,20 +1520,20 @@ struct AskScene: View {
                 if risky {
                     HStack(spacing: 8) {
                         Image(systemName: "exclamationmark.triangle.fill").font(.system(size: 11))
-                        Text((ask.tool == "Bash" ? L("Vorsicht: Dieser Befehl \(ask.risk).", "Careful: this command \(ask.risk).") : L("Vorsicht: Diese Aktion \(ask.risk).", "Careful: this action \(ask.risk).")) + " "
-                             + (Risk.isConcealed(ask.risk) ? L("Bitte erst in \(ask.agent.name) ansehen.", "Please look at it in \(ask.agent.name) first.") : L("Bitte erst lesen.", "Please read it first.")))
+                        Text((ask.tool == "Bash" ? L("Careful: this command \(ask.risk).") : L("Careful: this action \(ask.risk).")) + " "
+                             + (Risk.isConcealed(ask.risk) ? L("Please look at it in \(ask.agent.name) first.") : L("Please read it first.")))
                             .font(Theme.font(TypeScale.small)).fixedSize(horizontal: false, vertical: true)
                     }
                     .foregroundStyle(Theme.warn)
                 }
                 if !ask.isQuestion {
                 HStack(spacing: 8) {
-                    Button { model.answer?(ask, "deny") } label: { keyed(L("Ablehnen", "Deny"), "⌃⌥N") }
+                    Button { model.answer?(ask, "deny") } label: { keyed(L("Deny"), "⌃⌥N") }
                         .buttonStyle(CapsuleStyle(compact: true))
                     // Bei riskanten Befehlen gibt es kein Kürzel und keine hervorgehobene Voreinstellung.
-                    Button { model.answer?(ask, "allow") } label: { keyed(L("Erlauben", "Allow"), risky ? "" : "⌃⌥Y", dim: 0.72) }
+                    Button { model.answer?(ask, "allow") } label: { keyed(L("Allow"), risky ? "" : "⌃⌥Y", dim: 0.72) }
                         .buttonStyle(CapsuleStyle(primary: !risky, compact: true, gold: true))
-                    Button(L("In \(ask.agent.name) ansehen", "View in \(ask.agent.name)")) { model.askInApp(ask) }
+                    Button(L("View in \(ask.agent.name)")) { model.askInApp(ask) }
                     .buttonStyle(.plain).font(Theme.font(TypeScale.small)).foregroundStyle(Theme.muted).padding(.leading, 4)
                 }
                 .modifier(SlideIn(step: 3, active: staged))
@@ -1561,8 +1561,8 @@ struct AskScene: View {
             }
             .modifier(SlideIn(step: 2, active: staged))
             HStack(spacing: 16) {
-                quiet(L("Später", "Later")) { model.askLater(ask) }
-                quiet(L("In \(ask.agent.name) beantworten", "Answer in \(ask.agent.name)")) { model.askInApp(ask) }
+                quiet(L("Later")) { model.askLater(ask) }
+                quiet(L("Answer in \(ask.agent.name)")) { model.askInApp(ask) }
             }
             .modifier(SlideIn(step: 3, active: staged))
         }
@@ -1594,16 +1594,16 @@ struct AskScene: View {
                                 }
                             }
                             if q.options.count > 4 {
-                                Text(L("und \(q.options.count - 4) weitere", "and \(q.options.count - 4) more")).font(Theme.font(TypeScale.small)).foregroundStyle(Theme.faint)
+                                Text(L("and \(q.options.count - 4) more")).font(Theme.font(TypeScale.small)).foregroundStyle(Theme.faint)
                             }
                         }
                     }
                 }
                 .accessibilityElement(children: .combine)
-                .accessibilityLabel(L("Frage \(i + 1): \(q.text). Antworten: \(q.options.joined(separator: ", "))", "Question \(i + 1): \(q.text). Answers: \(q.options.joined(separator: ", "))"))
+                .accessibilityLabel(L("Question \(i + 1): \(q.text). Answers: \(q.options.joined(separator: ", "))"))
             }
             if ask.questions.count > 3 {
-                Text(L("und \(ask.questions.count - 3) weitere", "and \(ask.questions.count - 3) more")).font(Theme.font(TypeScale.small)).foregroundStyle(Theme.faint)
+                Text(L("and \(ask.questions.count - 3) more")).font(Theme.font(TypeScale.small)).foregroundStyle(Theme.faint)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -1630,7 +1630,7 @@ struct AskScene: View {
             }
         }
         .background(field(risky ? Theme.warn.opacity(0.55) : .white.opacity(0.13)))
-        .accessibilityLabel(L("Befehl: \(ask.detail)", "Command: \(ask.detail)"))
+        .accessibilityLabel(L("Command: \(ask.detail)"))
     }
 
     /// Knopftext mit leise danebengestelltem Tastenkürzel.
@@ -1643,15 +1643,15 @@ struct AskScene: View {
 
     private var sentence: String {
         let who = ask.agent.name
-        if ask.isQuestion { return ask.questions.count == 1 ? ask.agent.asks : L("\(who) hat \(ask.questions.count) Fragen", "\(who) has \(ask.questions.count) questions") }
+        if ask.isQuestion { return ask.questions.count == 1 ? ask.agent.asks : L("\(who) has \(count: ask.questions.count) questions") }
         switch ask.tool {
-        case "Bash": return L("\(who) möchte einen Befehl ausführen", "\(who) wants to run a command")
-        case "Edit", "Write", "MultiEdit", "NotebookEdit": return ask.detail.contains("\n") ? L("\(who) möchte Dateien ändern", "\(who) wants to change files") : L("\(who) möchte eine Datei ändern", "\(who) wants to change a file")
-        case "WebFetch", "WebSearch": return L("\(who) möchte ins Web", "\(who) wants to access the web")
+        case "Bash": return L("\(who) wants to run a command")
+        case "Edit", "Write", "MultiEdit", "NotebookEdit": return ask.detail.contains("\n") ? L("\(who) wants to change files") : L("\(who) wants to change a file")
+        case "WebFetch", "WebSearch": return L("\(who) wants to access the web")
         default:
             return ask.tool.hasPrefix("mcp__")
-                ? L("\(who) möchte \(ClaudeSource.readable(ask.tool)) nutzen (externes Werkzeug)", "\(who) wants to use \(ClaudeSource.readable(ask.tool)) (external tool)")
-                : L("\(who) möchte \(ask.tool) nutzen", "\(who) wants to use \(ask.tool)")
+                ? L("\(who) wants to use \(ClaudeSource.readable(ask.tool)) (external tool)")
+                : L("\(who) wants to use \(ask.tool)")
         }
     }
 }
@@ -1660,7 +1660,7 @@ struct DropHint: View {
     var body: some View {
         HStack(spacing: 8) {
             Image(systemName: "tray.and.arrow.down.fill").font(.system(size: 14, weight: .medium)).foregroundStyle(Theme.accent)
-            Text(L("Hier loslassen, um zu parken", "Drop here to park")).font(Theme.font(TypeScale.body, .medium)).foregroundStyle(Theme.text)
+            Text(L("Drop here to park")).font(Theme.font(TypeScale.body, .medium)).foregroundStyle(Theme.text)
         }
         .frame(maxWidth: .infinity).frame(height: 54)
         .background(RoundedRectangle(cornerRadius: Raster.cardRadius, style: .continuous)
@@ -1681,7 +1681,7 @@ struct DropTargets: View {
             HStack(alignment: .top, spacing: 8) {
                 park.frame(width: 170)
                 VStack(alignment: .leading, spacing: 8) {
-                    Text(L("AN SESSION GEBEN", "GIVE TO SESSION")).font(Theme.font(TypeScale.caption, .semibold)).tracking(0.7).foregroundStyle(Theme.faint)
+                    Text(L("GIVE TO SESSION")).font(Theme.font(TypeScale.caption, .semibold)).tracking(0.7).foregroundStyle(Theme.faint)
                         .padding(.leading, 4).padding(.bottom, 1)
                     ForEach(list) { s in row(s) }
                 }
@@ -1697,8 +1697,8 @@ struct DropTargets: View {
         return VStack(spacing: 8) {
             Image(systemName: "tray.and.arrow.down.fill").font(.system(size: 18, weight: .medium))
                 .foregroundStyle(on ? Theme.accent : Theme.muted)
-            Text(L("Parken", "Park")).font(Theme.font(TypeScale.body, .medium)).foregroundStyle(on ? Theme.text : Theme.soft)
-            Text(L("in der Ablage", "on the shelf")).font(Theme.font(TypeScale.small)).foregroundStyle(Theme.faint)
+            Text(L("Park")).font(Theme.font(TypeScale.body, .medium)).foregroundStyle(on ? Theme.text : Theme.soft)
+            Text(L("on the shelf")).font(Theme.font(TypeScale.small)).foregroundStyle(Theme.faint)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .frame(minHeight: 120)
@@ -1708,7 +1708,7 @@ struct DropTargets: View {
 
     private func row(_ s: ClaudeSession) -> some View {
         let on = model.dropTarget == s.id
-        let state = s.status == .working ? L("arbeitet", "working") : s.status == .waiting ? L("wartet auf dich", "waiting for you") : L("fertig", "done") + " · " + Fmt.ago(s.doneAt ?? s.updated, now: model.now)
+        let state = s.status == .working ? L("working") : s.status == .waiting ? L("waiting for you") : L("done") + " · " + Fmt.ago(s.doneAt ?? s.updated, now: model.now)
         return HStack(spacing: 8) {
             Mascot(size: 26, state: s.status == .waiting ? .waiting : s.status == .working ? .working : .idle)
             VStack(alignment: .leading, spacing: 4) {
@@ -1809,8 +1809,8 @@ struct StripMusic: View {
                         Text(t.title).font(Theme.font(TypeScale.body, .semibold)).foregroundStyle(Theme.text).lineLimit(1)
                         Text(t.artist).font(Theme.font(TypeScale.small)).foregroundStyle(Theme.muted).lineLimit(1)
                         HStack(spacing: 4) {
-                            control(t.isPlaying ? "pause.fill" : "play.fill", "playpause", t.isPlaying ? L("Pause", "Pause") : L("Wiedergabe", "Play##island"))
-                            control("forward.fill", "next track", L("Nächster Titel", "Next track"))
+                            control(t.isPlaying ? "pause.fill" : "play.fill", "playpause", t.isPlaying ? L("Pause") : L("Play##island"))
+                            control("forward.fill", "next track", L("Next track"))
                         }
                         .padding(.leading, -7).padding(.top, 1)
                     }
@@ -1853,19 +1853,19 @@ struct StripWeather: View {
                     }
                     Text(w.city).font(Theme.font(TypeScale.small)).foregroundStyle(Theme.muted).lineLimit(1)
                     Spacer(minLength: 0)
-                    Text(L("H \(w.high)°  T \(w.low)°", "H \(w.high)°  L \(w.low)°")).font(Theme.font(TypeScale.small)).monospacedDigit().foregroundStyle(Theme.faint)
+                    Text(L("H \(w.high)°  L \(w.low)°")).font(Theme.font(TypeScale.small)).monospacedDigit().foregroundStyle(Theme.faint)
                 }
                 .accessibilityElement(children: .ignore)
-                .accessibilityLabel(L("\(w.city): \(w.temperature) Grad, Höchstwert \(w.high), Tiefstwert \(w.low)", "\(w.city): \(w.temperature) degrees, high \(w.high), low \(w.low)"))
+                .accessibilityLabel(L("\(w.city): \(w.temperature) degrees, high \(w.high), low \(w.low)"))
                 .accessibilityAddTraits(.isButton)
                 .contentShape(Rectangle())
                 .onTapGesture { model.toggleForecast() }
-                .help(model.showForecast ? L("Vorschau schließen", "Close forecast") : L("Die nächsten Stunden zeigen", "Show the next few hours"))
+                .help(model.showForecast ? L("Close forecast") : L("Show the next few hours"))
             } else {
                 VStack(alignment: .leading, spacing: 8) {
-                    Text(model.weatherCity.isEmpty ? L("Wetter", "Weather") : L("Wetter wird geladen …", "Loading weather …")).font(Theme.font(TypeScale.small)).foregroundStyle(Theme.muted)
+                    Text(model.weatherCity.isEmpty ? L("Weather") : L("Loading weather …")).font(Theme.font(TypeScale.small)).foregroundStyle(Theme.muted)
                     if model.weatherCity.isEmpty {
-                        Button(L("Ort festlegen", "Set a place")) { model.askWeatherCity?() }.buttonStyle(CapsuleStyle(compact: true))
+                        Button(L("Set a place")) { model.askWeatherCity?() }.buttonStyle(CapsuleStyle(compact: true))
                     }
                 }
             }
@@ -1880,21 +1880,21 @@ struct ForecastRow: View {
         HStack(spacing: 0) {
             ForEach(Array(model.forecast.prefix(8).enumerated()), id: \.element.id) { i, h in
                 VStack(spacing: 4) {
-                    Text(i == 0 ? L("jetzt", "now") : L("\(String(Fmt.time.string(from: h.time).prefix(2))) Uhr", "\(String(Fmt.time.string(from: h.time).prefix(2))):00"))
+                    Text(i == 0 ? L("now") : L("\(String(Fmt.time.string(from: h.time).prefix(2))):00"))
                         .font(Theme.font(TypeScale.small)).foregroundStyle(i == 0 ? Theme.text : Theme.muted)
                     WeatherIcon(symbol: h.symbol, size: 15).frame(height: 18)
                     Text("\(h.temperature)°").font(Theme.font(TypeScale.body, .medium)).monospacedDigit().foregroundStyle(Theme.text)
-                    Text(h.rain >= 20 ? L("\(h.rain) %", "\(h.rain)%") : " ").font(Theme.font(TypeScale.caption)).monospacedDigit().foregroundStyle(Theme.accent)
+                    Text(h.rain >= 20 ? L("\(h.rain)%") : " ").font(Theme.font(TypeScale.caption)).monospacedDigit().foregroundStyle(Theme.accent)
                 }
                 .frame(maxWidth: .infinity)
                 .accessibilityElement(children: .ignore)
-                .accessibilityLabel(L("\(Fmt.time.string(from: h.time)): \(h.temperature) Grad, Regen \(h.rain) Prozent", "\(Fmt.time.string(from: h.time)): \(h.temperature) degrees, rain \(h.rain) percent"))
+                .accessibilityLabel(L("\(Fmt.time.string(from: h.time)): \(h.temperature) degrees, rain \(h.rain) percent"))
             }
             Button { NSWorkspace.shared.open(URL(fileURLWithPath: "/System/Applications/Weather.app")) } label: {
                 Image(systemName: "arrow.up.right").font(.system(size: 10, weight: .semibold)).foregroundStyle(Theme.muted)
                     .frame(width: 28, height: 28).contentShape(Rectangle())
             }
-            .buttonStyle(.plain).modifier(HoverGlow()).help(L("Wetter-App öffnen", "Open Weather app")).accessibilityLabel(L("Wetter-App öffnen", "Open Weather app"))
+            .buttonStyle(.plain).modifier(HoverGlow()).help(L("Open Weather app")).accessibilityLabel(L("Open Weather app"))
         }
         .padding(.horizontal, Raster.cardPad).padding(.vertical, 12)
         .modifier(GlassPiece(shape: RoundedRectangle(cornerRadius: Raster.cardRadius, style: .continuous)))
@@ -1905,7 +1905,7 @@ struct ForecastRow: View {
 struct WeekRow: View {
     @ObservedObject var model: IslandModel
     private static let head: DateFormatter = {
-        let f = DateFormatter(); f.locale = Lang.locale; f.dateFormat = L("EE d.", "EE d"); return f
+        let f = DateFormatter(); f.locale = Lang.locale; f.dateFormat = L("EE d"); return f
     }()
 
     private var days: [Date] {
@@ -1924,14 +1924,14 @@ struct WeekRow: View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 8) {
                 Image(systemName: "calendar").font(.system(size: 10, weight: .semibold)).foregroundStyle(Theme.soft)
-                Text(L("Die nächsten sieben Tage", "The next seven days")).font(Theme.font(TypeScale.body, .medium)).foregroundStyle(Theme.text)
+                Text(L("The next seven days")).font(Theme.font(TypeScale.body, .medium)).foregroundStyle(Theme.text)
                 Spacer()
                 // Nur anbieten, wenn überhaupt ein Kalender als Arbeit oder privat markiert ist.
                 if model.week.contains(where: { $0.role != .none }) {
                     HStack(spacing: 4) {
                         ForEach([CalRole.none, .work, .personal], id: \.self) { r in
                             Button { model.setWeekRole(r) } label: {
-                                Text(r == .none ? L("Alle", "All") : r.title).font(Theme.font(TypeScale.caption, .medium))
+                                Text(r == .none ? L("All") : r.title).font(Theme.font(TypeScale.caption, .medium))
                                     .foregroundStyle(model.weekRole == r ? Theme.text : Theme.muted)
                                     .padding(.horizontal, 8).frame(height: 22)
                                     .background(Capsule().fill(model.weekRole == r ? Theme.text.opacity(0.14) : .clear))
@@ -1945,15 +1945,15 @@ struct WeekRow: View {
                     Image(systemName: "arrow.up.right").font(.system(size: 10, weight: .semibold)).foregroundStyle(Theme.muted)
                         .frame(width: 28, height: 22).contentShape(Rectangle())
                 }
-                .buttonStyle(.plain).modifier(HoverGlow()).help(L("Kalender öffnen", "Open Calendar")).accessibilityLabel(L("Kalender öffnen", "Open Calendar"))
+                .buttonStyle(.plain).modifier(HoverGlow()).help(L("Open Calendar")).accessibilityLabel(L("Open Calendar"))
                 Button { model.closeWeek() } label: {
                     Image(systemName: "xmark").font(.system(size: 10, weight: .semibold)).foregroundStyle(Theme.muted)
                         .frame(width: 28, height: 22).contentShape(Rectangle())
                 }
-                .buttonStyle(.plain).modifier(HoverGlow()).help(L("Woche schließen", "Close week")).accessibilityLabel(L("Woche schließen", "Close week"))
+                .buttonStyle(.plain).modifier(HoverGlow()).help(L("Close week")).accessibilityLabel(L("Close week"))
             }
             if model.calendarDenied {
-                Text(L("Kein Kalenderzugriff.", "No calendar access.")).font(Theme.font(TypeScale.small)).foregroundStyle(Theme.muted)
+                Text(L("No calendar access.")).font(Theme.font(TypeScale.small)).foregroundStyle(Theme.muted)
             } else {
                 HStack(alignment: .top, spacing: 8) {
                     ForEach(Array(days.enumerated()), id: \.element) { i, day in column(day, today: i == 0) }
@@ -1975,7 +1975,7 @@ struct WeekRow: View {
                 .font(Theme.font(TypeScale.caption, .semibold)).foregroundStyle(today ? Theme.accent : Theme.muted)
             Rectangle().fill(today ? Theme.accent.opacity(0.6) : Theme.line).frame(height: 1)
             if list.isEmpty {
-                Text(gone > 0 ? L("nichts mehr", "nothing more") : L("frei", "free")).font(Theme.font(TypeScale.small)).foregroundStyle(Theme.faint)
+                Text(gone > 0 ? L("nothing more") : L("free")).font(Theme.font(TypeScale.small)).foregroundStyle(Theme.faint)
             }
             ForEach(list.prefix(6)) { e in
                 let past = e.end < model.now
@@ -1984,7 +1984,7 @@ struct WeekRow: View {
                 VStack(alignment: .leading, spacing: 0) {
                     // Das Rollen-Symbol steht in der Zeitzeile, damit es bei langen Titeln nicht allein umbricht.
                     HStack(spacing: 4) {
-                        Text(e.allDay ? L("ganztägig", "all day") : e.spansDays ? DockEvent.until(e) : running ? L("jetzt · bis \(Fmt.time.string(from: e.end))", "now · until \(Fmt.time.string(from: e.end))##week") : Fmt.time.string(from: e.start))
+                        Text(e.allDay ? L("all day") : e.spansDays ? DockEvent.until(e) : running ? L("now · until \(Fmt.time.string(from: e.end))##week") : Fmt.time.string(from: e.start))
                             .font(Theme.font(TypeScale.caption, running ? .semibold : .regular)).monospacedDigit()
                         if !running, let sym = e.role.symbol { Image(systemName: sym).font(.system(size: 8.5, weight: .semibold)) }
                     }
@@ -2003,9 +2003,9 @@ struct WeekRow: View {
                 }
                 .opacity(past ? 0.45 : 1)
                 .accessibilityElement(children: .combine)
-                .help("\(e.label(discreet: model.discreet))\(e.role == .none ? "" : " (" + e.role.title + ")") · \(e.allDay ? L("ganztägig", "all day") : Fmt.time.string(from: e.start) + " – " + Fmt.time.string(from: e.end))")
+                .help("\(e.label(discreet: model.discreet))\(e.role == .none ? "" : " (" + e.role.title + ")") · \(e.allDay ? L("all day") : Fmt.time.string(from: e.start) + " – " + Fmt.time.string(from: e.end))")
             }
-            let more = [list.count > 6 ? L("+ \(list.count - 6) weitere", "+ \(list.count - 6) more") : nil, gone > 0 ? L("\(gone) vorbei", "\(gone) past") : nil].compactMap { $0 }
+            let more = [list.count > 6 ? L("+ \(list.count - 6) more") : nil, gone > 0 ? L("\(gone) past") : nil].compactMap { $0 }
             if !more.isEmpty {
                 Text(more.joined(separator: " · ")).font(Theme.font(TypeScale.caption)).foregroundStyle(Theme.faint)
             }
@@ -2035,21 +2035,21 @@ struct StripDate: View {
                             .foregroundStyle(e.start.timeIntervalSince(model.now) < 3600 ? Theme.soft : Theme.muted).lineLimit(1)
                         if let url = e.joinURL, e.start.timeIntervalSince(model.now) < 15 * 60 {
                             // Erst in den letzten fünf Minuten wird er zum hellsten Knopf.
-                            Button(L("Beitreten", "Join")) { NSWorkspace.shared.open(url) }
+                            Button(L("Join")) { NSWorkspace.shared.open(url) }
                                 // 3 pt Abstand: So passt die Kachel mit Knopf genau in die 92 pt der Reihe (mit 4 ragte sie 1 pt heraus).
                                 .buttonStyle(CapsuleStyle(primary: e.start.timeIntervalSince(model.now) < 5 * 60, compact: true)).padding(.top, 3)
                         }
                     } else if let gap = model.calendarGap, !model.gapsDone.contains(gap) {
                         Group {
                             HStack(spacing: 8) {
-                                FitLine(L("Kalender fehlt", "No calendar")).font(Theme.font(TypeScale.body, .semibold)).foregroundStyle(Theme.text)
+                                FitLine(L("No calendar")).font(Theme.font(TypeScale.body, .semibold)).foregroundStyle(Theme.text)
                                 Dot()
                             }
                             FitLine(gap.short).font(Theme.font(TypeScale.small)).foregroundStyle(Theme.muted)
                         }
                         .transition(Motion.swap)
                     } else {
-                        Text(model.calendarDenied && model.calendarGap == nil ? L("Kein Kalenderzugriff", "No calendar access") : L("Nichts geplant", "Nothing planned")).font(Theme.font(TypeScale.small)).foregroundStyle(Theme.muted)
+                        Text(model.calendarDenied && model.calendarGap == nil ? L("No calendar access") : L("Nothing planned")).font(Theme.font(TypeScale.small)).foregroundStyle(Theme.muted)
                             .transition(Motion.swap)
                     }
                 }
@@ -2057,12 +2057,12 @@ struct StripDate: View {
             }
             .contentShape(Rectangle())
             .onTapGesture { model.toggleWeek() }
-            .help(model.calendarGap != nil ? L("Zeigen, was dem Kalender fehlt", "Show what the calendar needs") : model.showWeek ? L("Woche schließen", "Close week") : L("Alle Termine der Woche zeigen", "Show all events this week"))
+            .help(model.calendarGap != nil ? L("Show what the calendar needs") : model.showWeek ? L("Close week") : L("Show all events this week"))
         }
     }
     private func when(_ e: CalEvent) -> String {
         let range = "\(Fmt.time.string(from: e.start)) – \(Fmt.time.string(from: e.end))"
-        if !Calendar.current.isDate(e.start, inSameDayAs: model.now) { return L("morgen, \(range)", "tomorrow, \(range)") }
+        if !Calendar.current.isDate(e.start, inSameDayAs: model.now) { return L("tomorrow, \(range)") }
         // Kurz vor Beginn zählt der Abstand; das Ende steht im Reiter „Fokus, Zwischenablage, Termine".
         return e.start.timeIntervalSince(model.now) < 3600 ? "\(Fmt.until(e.start, now: model.now)) · \(Fmt.time.string(from: e.start))" : range
     }
@@ -2079,8 +2079,8 @@ struct StripTimer: View {
                 }
                 Button { model.focusToggle() } label: { Image(systemName: model.focusRunning ? "pause.fill" : "play.fill") }
                     .buttonStyle(RoundStyle(size: 28))
-                    .help(model.focusRunning ? L("Fokus pausieren", "Pause focus") : L("Fokus starten", "Start focus"))
-                    .accessibilityLabel(model.focusRunning ? L("Fokus pausieren", "Pause focus") : L("Fokus starten", "Start focus"))
+                    .help(model.focusRunning ? L("Pause focus") : L("Start focus"))
+                    .accessibilityLabel(model.focusRunning ? L("Pause focus") : L("Start focus"))
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
@@ -2119,7 +2119,7 @@ struct ClaudeTile: View {
                         Button { model.openSession?(s) } label: { lane(s) }.buttonStyle(.plain)
                     }
                     if lanes.count > 5 {
-                        Text(lanes.count == 6 ? L("und 1 weitere Session", "and 1 more session") : L("und \(lanes.count - 5) weitere Sessions", "and \(lanes.count - 5) more sessions"))
+                        Text(lanes.count == 6 ? L("and 1 more session") : L("and \(count: lanes.count - 5) more sessions"))
                             .font(Theme.font(TypeScale.small)).foregroundStyle(Theme.faint)
                     }
                 } else if let s = lead {
@@ -2142,7 +2142,7 @@ struct ClaudeTile: View {
                     }
                     let hidden = model.sessions.count - 1 - rest.count
                     if hidden > 0 {
-                        Text(hidden == 1 ? L("und 1 weitere Session", "and 1 more session") : L("und \(hidden) weitere Sessions", "and \(hidden) more sessions"))
+                        Text(L("and \(count: hidden) more sessions"))
                             .font(Theme.font(TypeScale.small)).foregroundStyle(Theme.faint)
                     }
                 }
@@ -2161,7 +2161,7 @@ struct ClaudeTile: View {
                 if model.limits.isEmpty, !model.usageHint.isEmpty {
                     Text(model.usageHint).font(Theme.font(TypeScale.small)).foregroundStyle(Theme.faint)
                 } else if let u = model.limitsUpdated, !model.limits.isEmpty, model.now.timeIntervalSince(u) > 20 * 60 {
-                    Text(L("Nutzung: Stand \(Fmt.ago(u, now: model.now))", "Usage: updated \(Fmt.ago(u, now: model.now))")).font(Theme.font(TypeScale.small)).foregroundStyle(Theme.faint)
+                    Text(L("Usage: updated \(Fmt.ago(u, now: model.now))")).font(Theme.font(TypeScale.small)).foregroundStyle(Theme.faint)
                 }
             }
         }
@@ -2183,7 +2183,7 @@ struct ClaudeTile: View {
     /// Eine Bahn: links das Leuchtfeuer als Status, in der Mitte Projekt und Tätigkeit, rechts Strecke, Schritt und Laufzeit.
     private func lane(_ s: ClaudeSession) -> some View {
         let waiting = s.status == .waiting
-        let second = waiting ? (s.message.isEmpty ? L("Wartet auf deine Eingabe.", "Waiting for your input.") : s.message)
+        let second = waiting ? (s.message.isEmpty ? L("Waiting for your input.") : s.message)
             : s.status == .working ? s.detail : (s.summary.isEmpty ? "" : s.summary)
         return HStack(alignment: .center, spacing: 12) {
             Mascot(size: 25, state: s.status == .working ? .working : waiting ? .waiting : .idle, plan: Mascot.plan(s)).environment(\.agent, s.agent)
@@ -2223,22 +2223,22 @@ struct ClaudeTile: View {
     static func day(_ d: ClaudeDay) -> String {
         let n = Double(d.tokens)
         let millions = String(format: "%.1f", locale: Lang.locale, n / 1_000_000)
-        let tokens = n >= 1_000_000 ? L("\(millions) Mio.", "\(millions)M")
-            : n >= 1_000 ? L("\(Int(n / 1_000)) Tsd.", "\(Int(n / 1_000))K") : "\(d.tokens)"
-        var parts = [L("Heute: \(tokens) Tokens", "Today: \(tokens) tokens"), d.sessions == 1 ? L("1 Session", "1 session") : L("\(d.sessions) Sessions", "\(d.sessions) sessions")]
-        if d.tools > 0 { parts.append(L("\(d.tools) Werkzeug-Aufrufe", "\(d.tools) tool calls")) }
-        if !d.top.isEmpty, d.sessions > 1 { parts.append(L("am meisten in \(d.top)", "most in \(d.top)")) }
+        let tokens = n >= 1_000_000 ? L("\(millions)M")
+            : n >= 1_000 ? L("\(Int(n / 1_000))K") : "\(d.tokens)"
+        var parts = [L("Today: \(tokens) tokens"), L("\(count: d.sessions) sessions")]
+        if d.tools > 0 { parts.append(L("\(count: d.tools) tool calls")) }
+        if !d.top.isEmpty, d.sessions > 1 { parts.append(L("most in \(d.top)")) }
         return parts.joined(separator: " · ")
     }
 
     private var info: String {
         // Den Zustand zeigen Leuchtfeuer und Satz – hier steht nur, wie viele Sessions es gibt.
-        return model.sessions.count > 1 ? L("\(model.sessions.count) Sessions", "\(model.sessions.count) sessions") : ""
+        return model.sessions.count > 1 ? L("\(count: model.sessions.count) sessions") : ""
     }
 
     private func sentence(_ s: ClaudeSession) -> String {
         switch s.status {
-        case .working: return s.planStep.isEmpty ? L("\(s.agent.name) arbeitet", "\(s.agent.name) is working") : s.planStep
+        case .working: return s.planStep.isEmpty ? L("\(s.agent.name) is working") : s.planStep
         case .waiting: return s.agent.needsYou
         case .done: return s.agent.finished
         }
@@ -2248,7 +2248,7 @@ struct ClaudeTile: View {
     /// Projekt und Satz, was gerade läuft, Schritt und Rahmendaten. Die Planschritte zeigt der Ring selbst.
     private func scene(_ s: ClaudeSession) -> some View {
         let now = s.status == .waiting ? s.message : s.status == .working ? s.detail : ""
-        let step = s.status == .working && s.planTotal > 0 ? L("Schritt \(min(s.planDone + 1, s.planTotal)) von \(s.planTotal)", "Step \(min(s.planDone + 1, s.planTotal)) of \(s.planTotal)") : ""
+        let step = s.status == .working && s.planTotal > 0 ? L("Step \(min(s.planDone + 1, s.planTotal)) of \(s.planTotal)") : ""
         let rest = Text((step.isEmpty ? "" : " · ") + meta(s)).font(Theme.font(TypeScale.small)).foregroundStyle(Theme.faint)
         var lines = [AnyView(HStack(alignment: .firstTextBaseline, spacing: 8) {
             Text(s.project).font(Theme.font(TypeScale.body, .semibold)).foregroundStyle(Theme.text)
@@ -2276,7 +2276,7 @@ struct ClaudeTile: View {
     private func meta(_ s: ClaudeSession) -> String {
         var parts: [String] = []
         if !s.model.isEmpty { parts.append(s.model) }
-        if let c = s.contextPercent { parts.append(L("Kontext \(c) %", "Context \(c)%")) }
+        if let c = s.contextPercent { parts.append(L("Context \(c)%")) }
         parts.append(Fmt.ago(s.updated, now: model.now))
         return parts.joined(separator: " · ")
     }
@@ -2344,7 +2344,7 @@ struct Meter: View {
             HStack(spacing: 8) {
                 Text(limit.title).font(Theme.font(TypeScale.small)).foregroundStyle(Theme.muted).lineLimit(1)
                 Spacer(minLength: 4)
-                Text(pending ? L("– %", "–%") : L("\(Int(limit.percent.rounded())) %", "\(Int(limit.percent.rounded()))%")).font(Theme.font(TypeScale.small, .semibold)).monospacedDigit()
+                Text(pending ? L("–%") : L("\(Int(limit.percent.rounded()))%")).font(Theme.font(TypeScale.small, .semibold)).monospacedDigit()
                     .foregroundStyle(high ? UsageTone.textColor(limit.percent) : Theme.soft)
                 if let r = limit.resets, r > now {
                     Text(reset(r)).font(Theme.font(TypeScale.small)).foregroundStyle(Theme.faint).lineLimit(1)
@@ -2355,16 +2355,16 @@ struct Meter: View {
         }
         .frame(maxWidth: .infinity)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(pending ? L("\(limit.title): wird geladen", "\(limit.title): loading")
-            : L("\(limit.title): \(Int(limit.percent.rounded())) Prozent verbraucht", "\(limit.title): \(Int(limit.percent.rounded())) percent used") + (high ? L(", fast aufgebraucht", ", almost used up") : ""))
+        .accessibilityLabel(pending ? L("\(limit.title): loading")
+            : L("\(limit.title): \(Int(limit.percent.rounded())) percent used") + (high ? L(", almost used up") : ""))
     }
 
     private func reset(_ d: Date) -> String {
         let h = d.timeIntervalSince(now) / 3600
-        if h < 1 { return L("neu in \(max(1, Int(h * 60))) Min.", "resets in \(max(1, Int(h * 60))) min") }
-        if h < 24 { return L("neu in \(Int(h.rounded())) Std.", "resets in \(Int(h.rounded())) hr") }
+        if h < 1 { return L("resets in \(max(1, Int(h * 60))) min") }
+        if h < 24 { return L("resets in \(Int(h.rounded())) hr") }
         let days = Int((h / 24).rounded())
-        return days == 1 ? L("neu morgen", "resets tomorrow") : L("neu in \(days) Tagen", "resets in \(days) days")
+        return days == 1 ? L("resets tomorrow") : L("resets in \(count: days) days")
     }
 }
 
@@ -2413,22 +2413,22 @@ struct CalendarTile: View {
     private var day: (label: String, date: Date, events: [CalEvent]) {
         let cal = Calendar.current
         let today = model.events.filter { cal.isDate($0.start, inSameDayAs: model.now) }
-        if today.contains(where: { $0.end > model.now }) { return (L("Heute", "Today"), model.now, today) }
+        if today.contains(where: { $0.end > model.now }) { return (L("Today"), model.now, today) }
         let next = cal.date(byAdding: .day, value: 1, to: model.now) ?? model.now
         let tomorrow = model.events.filter { cal.isDate($0.start, inSameDayAs: next) }
-        if !tomorrow.isEmpty { return (L("Morgen", "Tomorrow"), next, tomorrow) }
-        return (L("Heute", "Today"), model.now, today)
+        if !tomorrow.isEmpty { return (L("Tomorrow"), next, tomorrow) }
+        return (L("Today"), model.now, today)
     }
 
     var body: some View {
         let d = day
         let open = d.events.filter { $0.end > model.now }
-        Tile(icon: "calendar", title: compact ? L("Termine", "Events") : d.label, info: info(d.label, d.events.count)) {
+        Tile(icon: "calendar", title: compact ? L("Events") : d.label, info: info(d.label, d.events.count)) {
             if model.calendarDenied {
-                Hint(text: L("Notchbeacon darf deinen Kalender noch nicht lesen.", "Notchbeacon can’t read your calendar yet."), button: L("Zugriff erlauben", "Allow access"),
+                Hint(text: L("Notchbeacon can’t read your calendar yet."), button: L("Allow access"),
                      url: "x-apple.systempreferences:com.apple.preference.security?Privacy_Calendars")
             } else if d.events.isEmpty {
-                Text(L("Heute und morgen steht nichts an.", "Nothing on today or tomorrow.")).font(Theme.font(TypeScale.small)).foregroundStyle(Theme.muted)
+                Text(L("Nothing on today or tomorrow.")).font(Theme.font(TypeScale.small)).foregroundStyle(Theme.muted)
             } else if compact {
                 list(d.events, lead: open.first)
                 // Ist heute wenig los, füllt der nächste Tag die Spalte, statt sie leer zu lassen.
@@ -2436,7 +2436,7 @@ struct CalendarTile: View {
                 let next = cal.date(byAdding: .day, value: 1, to: d.date) ?? d.date
                 let later = model.events.filter { cal.isDate($0.start, inSameDayAs: next) }
                 if d.events.count < 5, !later.isEmpty {
-                    Text(d.label == L("Heute", "Today") ? L("MORGEN", "TOMORROW") : L("ÜBERMORGEN", "THE DAY AFTER")).font(Theme.font(TypeScale.caption, .semibold)).tracking(0.6)
+                    Text(d.label == L("Today") ? L("TOMORROW") : L("THE DAY AFTER")).font(Theme.font(TypeScale.caption, .semibold)).tracking(0.6)
                         .foregroundStyle(Theme.faint).padding(.top, 8)
                     list(Array(later.prefix(6 - d.events.count)), lead: nil)
                 }
@@ -2453,7 +2453,7 @@ struct CalendarTile: View {
 
     private func info(_ label: String, _ count: Int) -> String {
         if count == 0 { return "" }
-        let n = count == 1 ? L("1 Termin", "1 event") : L("\(count) Termine", "\(count) events")
+        let n = L("\(count: count) events")
         return compact ? "\(label.lowercased()) · \(n)" : n
     }
 
@@ -2461,7 +2461,7 @@ struct CalendarTile: View {
     private func lead(_ e: CalEvent) -> some View {
         HStack(alignment: .bottom) {
             VStack(alignment: .leading, spacing: 4) {
-                Text(L("\(Fmt.time.string(from: e.start)) bis \(Fmt.time.string(from: e.end))", "\(Fmt.time.string(from: e.start)) to \(Fmt.time.string(from: e.end))"))
+                Text(L("\(Fmt.time.string(from: e.start)) to \(Fmt.time.string(from: e.end))"))
                     .font(Theme.font(TypeScale.small)).monospacedDigit().foregroundStyle(Theme.faint)
                 e.marked(discreet: model.discreet).font(Theme.font(TypeScale.title)).foregroundStyle(Theme.text).lineLimit(1)
                 // Steht der Termin erst morgen an, sagt die Überschrift schon alles.
@@ -2475,7 +2475,7 @@ struct CalendarTile: View {
             // Der Knopf erscheint erst, wenn der Termin wirklich ansteht – vorher lenkt er nur ab.
             // Erst in den letzten fünf Minuten wird er zum hellsten Knopf.
             if let url = e.joinURL, e.start.timeIntervalSince(model.now) < 15 * 60 {
-                Button(L("Beitreten", "Join")) { NSWorkspace.shared.open(url) }
+                Button(L("Join")) { NSWorkspace.shared.open(url) }
                     .buttonStyle(CapsuleStyle(primary: e.start.timeIntervalSince(model.now) < 5 * 60, compact: true))
             }
         }
@@ -2520,9 +2520,9 @@ struct MusicTile: View {
                 }
                 Spacer(minLength: 8)
                 HStack(spacing: 8) {
-                    control("backward.fill", "previous track", L("Vorheriger Titel", "Previous track"))
-                    control(t.isPlaying ? "pause.fill" : "play.fill", "playpause", t.isPlaying ? L("Pause", "Pause") : L("Wiedergabe", "Play##island"), size: 30)
-                    control("forward.fill", "next track", L("Nächster Titel", "Next track"))
+                    control("backward.fill", "previous track", L("Previous track"))
+                    control(t.isPlaying ? "pause.fill" : "play.fill", "playpause", t.isPlaying ? L("Pause") : L("Play##island"), size: 30)
+                    control("forward.fill", "next track", L("Next track"))
                 }
             }
             .padding(.horizontal, Raster.cardPad).padding(.vertical, 8)
@@ -2544,22 +2544,22 @@ struct NotificationsTile: View {
     @State private var all = false
 
     var body: some View {
-        Tile(icon: "bell.fill", title: L("Mitteilungen", "Notifications"),
+        Tile(icon: "bell.fill", title: L("Notifications"),
              trailing: model.notices.isEmpty ? nil : AnyView(
-                Button(model.cleared.isEmpty ? L("Leeren", "Clear") : L("Rückgängig", "Undo")) {
+                Button(model.cleared.isEmpty ? L("Clear") : L("Undo")) {
                     if model.cleared.isEmpty { model.clearNotices() } else { model.restoreNotices() }
                 }
                     .buttonStyle(.plain).font(Theme.font(TypeScale.small, .medium)).foregroundStyle(Theme.muted))) {
             if model.notificationsDenied {
-                Hint(text: L("Damit Notchbeacon die Mitteilungen anderer Apps zeigen kann, braucht es Festplattenvollzugriff.", "Notchbeacon needs Full Disk Access to show notifications from other apps."),
-                     button: L("Einstellungen öffnen", "Open settings"),
+                Hint(text: L("Notchbeacon needs Full Disk Access to show notifications from other apps."),
+                     button: L("Open settings"),
                      url: "x-apple.systempreferences:com.apple.preference.security?Privacy_AllFiles")
             } else if model.notices.isEmpty {
                 HStack(spacing: 8) {
-                    Text(model.cleared.isEmpty ? L("Alles ruhig.", "All quiet.") : L("Mitteilungen geleert.", "Notifications cleared."))
+                    Text(model.cleared.isEmpty ? L("All quiet.") : L("Notifications cleared."))
                         .font(Theme.font(TypeScale.small)).foregroundStyle(Theme.muted)
                     if !model.cleared.isEmpty {
-                        Button(L("Rückgängig", "Undo")) { model.restoreNotices() }.buttonStyle(CapsuleStyle(compact: true))
+                        Button(L("Undo")) { model.restoreNotices() }.buttonStyle(CapsuleStyle(compact: true))
                     }
                 }
             } else {
@@ -2585,7 +2585,7 @@ struct NotificationsTile: View {
                                     }
                                     if !n.body.isEmpty {
                                         // Solange der Bildschirm geteilt wird, bleibt der Inhalt auch hier verborgen.
-                                        Text(model.silent ? L("Inhalt ausgeblendet (Besprechungsmodus)", "Content hidden (meeting mode)") : n.body)
+                                        Text(model.silent ? L("Content hidden (meeting mode)") : n.body)
                                             .font(Theme.font(TypeScale.small)).foregroundStyle(Theme.muted).lineLimit(1)
                                     }
                                 }
@@ -2596,21 +2596,21 @@ struct NotificationsTile: View {
                                     .background(Capsule().fill(Color.white.opacity(0.09)).strokeBorder(Color.white.opacity(0.10), lineWidth: 1))
                                     .contentShape(Rectangle())
                             }
-                            .buttonStyle(.plain).modifier(HoverGlow()).help(L("In \(n.appName) öffnen", "Open in \(n.appName)")).accessibilityLabel(L("Öffnen", "Open"))
+                            .buttonStyle(.plain).modifier(HoverGlow()).help(L("Open in \(n.appName)")).accessibilityLabel(L("Open"))
                             Button { withAnimation(Motion.content) { model.notices.removeAll { $0.id == n.id } } } label: {
                                 Image(systemName: "checkmark").font(.system(size: 10, weight: .semibold)).foregroundStyle(Theme.soft)
                                     .frame(width: 30, height: 24)
                                     .background(Capsule().fill(Color.white.opacity(0.09)).strokeBorder(Color.white.opacity(0.10), lineWidth: 1))
                                     .contentShape(Rectangle())
                             }
-                            .buttonStyle(.plain).modifier(HoverGlow()).help(L("Abhaken", "Mark as done")).accessibilityLabel(L("Abhaken", "Mark as done"))
+                            .buttonStyle(.plain).modifier(HoverGlow()).help(L("Mark as done")).accessibilityLabel(L("Mark as done"))
                         }
                     }
                     if model.notices.count > 3 {
                         Button {
                             withAnimation(Motion.content) { all.toggle() }
                         } label: {
-                            Text(all ? L("Weniger zeigen", "Show less") : L("\(min(model.notices.count, 8) - 3) weitere zeigen", "Show \(min(model.notices.count, 8) - 3) more"))
+                            Text(all ? L("Show less") : L("Show \(min(model.notices.count, 8) - 3) more"))
                                 .font(Theme.font(TypeScale.small, .medium)).foregroundStyle(Theme.muted)
                                 .frame(maxWidth: .infinity, alignment: .leading).padding(.leading, 32).padding(.top, 8)
                                 .contentShape(Rectangle())
@@ -2629,34 +2629,34 @@ struct ShelfView: View {
     @State private var hovered: String?
 
     private var note: String {
-        model.shelfMinutes == 0 ? L("bleibt, bis du sie entfernst", "stays until you remove it")
-            : model.shelfMinutes < 60 ? L("verschwindet nach \(model.shelfMinutes) Min aus der Ablage", "leaves the shelf after \(model.shelfMinutes) min")
-            : L("verschwindet nach \(model.shelfMinutes / 60) Std aus der Ablage", "leaves the shelf after \(model.shelfMinutes / 60) hr")
+        model.shelfMinutes == 0 ? L("stays until you remove it")
+            : model.shelfMinutes < 60 ? L("leaves the shelf after \(model.shelfMinutes) min")
+            : L("leaves the shelf after \(model.shelfMinutes / 60) hr")
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 8) {
                 Image(systemName: "tray.full.fill").font(.system(size: 10, weight: .semibold)).foregroundStyle(Theme.soft)
-                Text(L("Ablage", "Shelf")).font(Theme.font(TypeScale.body, .medium)).foregroundStyle(Theme.text)
+                Text(L("Shelf")).font(Theme.font(TypeScale.body, .medium)).foregroundStyle(Theme.text)
                 Text(note).font(Theme.font(TypeScale.small)).foregroundStyle(Theme.faint).lineLimit(1)
                 Spacer(minLength: 6)
                 Button { model.prepareForClaude(Array(model.shelf.prefix(10).map(\.url))) } label: {
-                    Label(model.shelf.count == 1 ? L("An Claude", "To Claude") : L("Alle an Claude", "All to Claude"), systemImage: "sparkle")
+                    Label(model.shelf.count == 1 ? L("To Claude") : L("All to Claude"), systemImage: "sparkle")
                 }
                 .buttonStyle(CapsuleStyle(compact: true))
-                .help(L("Neue Claude-Session mit diesen Dateien vorbereiten", "Prepare a new Claude session with these files"))
+                .help(L("Prepare a new Claude session with these files"))
                 if model.shelf.contains(where: { Stow.isImage($0.url) }) {
-                    Button(L("Bilder umwandeln", "Convert images")) { model.convertShelfImages() }.buttonStyle(CapsuleStyle(compact: true))
+                    Button(L("Convert images")) { model.convertShelfImages() }.buttonStyle(CapsuleStyle(compact: true))
                 }
-                Button(L("Leeren", "Clear")) { withAnimation(Motion.content) { model.shelf = [] } }
+                Button(L("Clear")) { withAnimation(Motion.content) { model.shelf = [] } }
                     .buttonStyle(.plain).font(Theme.font(TypeScale.small, .medium)).foregroundStyle(Theme.muted)
             }
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 6), spacing: 8) {
                 ForEach(model.shelf.prefix(12)) { item in tile(item) }
             }
             if model.shelf.count > 12 {
-                Text(L("und \(model.shelf.count - 12) weitere", "and \(model.shelf.count - 12) more")).font(Theme.font(TypeScale.small)).foregroundStyle(Theme.faint)
+                Text(L("and \(model.shelf.count - 12) more")).font(Theme.font(TypeScale.small)).foregroundStyle(Theme.faint)
             }
         }
         .padding([.horizontal, .bottom], Raster.cardPad).padding(.top, Raster.cardTextTop)
@@ -2682,7 +2682,7 @@ struct ShelfView: View {
                             .frame(width: 18, height: 18).background(Circle().fill(Theme.ice))
                     }
                     .buttonStyle(.plain).offset(x: 6, y: -6)
-                    .help(L("Aus der Ablage nehmen (die Datei bleibt)", "Remove from the shelf (the file stays)")).accessibilityLabel(L("\(item.url.lastPathComponent) aus der Ablage nehmen", "Remove \(item.url.lastPathComponent) from the shelf"))
+                    .help(L("Remove from the shelf (the file stays)")).accessibilityLabel(L("Remove \(item.url.lastPathComponent) from the shelf"))
                 }
                 if on {
                     Button { model.prepareForClaude([item.url]) } label: {
@@ -2690,7 +2690,7 @@ struct ShelfView: View {
                             .frame(width: 18, height: 18).background(Circle().fill(Theme.ice))
                     }
                     .buttonStyle(.plain).offset(x: 6, y: 48)
-                    .help(L("An Claude geben", "Give to Claude")).accessibilityLabel(L("\(item.url.lastPathComponent) an Claude geben", "Give \(item.url.lastPathComponent) to Claude"))
+                    .help(L("Give to Claude")).accessibilityLabel(L("Give \(item.url.lastPathComponent) to Claude"))
                 }
             }
             Text(item.url.lastPathComponent).font(Theme.font(TypeScale.caption)).foregroundStyle(Theme.soft)
@@ -2703,7 +2703,7 @@ struct ShelfView: View {
         // Herausziehen in jede andere App; ein Doppelklick öffnet die Datei.
         .onDrag { NSItemProvider(contentsOf: item.url) ?? NSItemProvider() }
         .onTapGesture(count: 2) { NSWorkspace.shared.open(item.url) }
-        .help(L("\(item.url.lastPathComponent) – herausziehen oder doppelklicken zum Öffnen", "\(item.url.lastPathComponent): drag it out, or double-click to open"))
+        .help(L("\(item.url.lastPathComponent): drag it out, or double-click to open"))
     }
 }
 
@@ -2739,34 +2739,34 @@ struct ClipTile: View {
     }
 
     var body: some View {
-        Tile(icon: "doc.on.clipboard", title: L("Zwischenablage", "Clipboard"),
+        Tile(icon: "doc.on.clipboard", title: L("Clipboard"),
              trailing: model.clips.isEmpty ? nil : AnyView(
-                Button(L("Leeren", "Clear")) { withAnimation(Motion.content) { model.clips = []; query = "" } }
+                Button(L("Clear")) { withAnimation(Motion.content) { model.clips = []; query = "" } }
                     .buttonStyle(.plain).font(Theme.font(TypeScale.small, .medium)).foregroundStyle(Theme.muted))) {
             // Die Suche erscheint erst, wenn es etwas zu durchsuchen gibt.
             if model.clipboardOn, model.clips.count > 4 {
                 HStack(spacing: 4) {
                     Image(systemName: "magnifyingglass").font(.system(size: 10, weight: .semibold)).foregroundStyle(Theme.faint)
-                    TextField(L("Suchen", "Search"), text: $query).textFieldStyle(.plain).font(Theme.font(TypeScale.small)).foregroundStyle(Theme.text)
-                        .accessibilityLabel(L("Zwischenablage durchsuchen", "Search clipboard"))
+                    TextField(L("Search"), text: $query).textFieldStyle(.plain).font(Theme.font(TypeScale.small)).foregroundStyle(Theme.text)
+                        .accessibilityLabel(L("Search clipboard"))
                     if !query.isEmpty {
                         Button { query = "" } label: { Image(systemName: "xmark.circle.fill").font(.system(size: 11)).foregroundStyle(Theme.faint) }
-                            .buttonStyle(.plain).accessibilityLabel(L("Suche leeren", "Clear search"))
+                            .buttonStyle(.plain).accessibilityLabel(L("Clear search"))
                     }
                 }
                 .padding(.horizontal, 8).frame(height: 24)
                 .background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(Theme.raised))
             }
             if !model.clipboardOn {
-                Text(L("Der Verlauf ist in den Einstellungen abgeschaltet.", "The history is turned off in the settings.")).font(Theme.font(TypeScale.small)).foregroundStyle(Theme.muted)
+                Text(L("The history is turned off in the settings.")).font(Theme.font(TypeScale.small)).foregroundStyle(Theme.muted)
             } else if model.clips.isEmpty {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(L("Noch nichts kopiert.", "Nothing copied yet.")).font(Theme.font(TypeScale.small)).foregroundStyle(Theme.muted)
-                    Text(L("Was du ab jetzt kopierst – Text, Bilder, Dateien –, steht hier zum erneuten Einfügen bereit.", "Whatever you copy from now on (text, images, files) waits here to be pasted again."))
+                    Text(L("Nothing copied yet.")).font(Theme.font(TypeScale.small)).foregroundStyle(Theme.muted)
+                    Text(L("Whatever you copy from now on (text, images, files) waits here to be pasted again."))
                         .font(Theme.font(TypeScale.small)).foregroundStyle(Theme.faint).fixedSize(horizontal: false, vertical: true)
                 }
             } else if found.isEmpty {
-                Text(L("Nichts gefunden für „\(query)“.", "Nothing found for “\(query)”.")).font(Theme.font(TypeScale.small)).foregroundStyle(Theme.muted)
+                Text(L("Nothing found for “\(query)”.")).font(Theme.font(TypeScale.small)).foregroundStyle(Theme.muted)
             } else {
                 // Bis acht Einträge passen ohne Rollen; erst darüber wird die Liste rollbar.
                 Group {
@@ -2804,7 +2804,7 @@ struct ClipTile: View {
                 Text(Self.line(clip.text)).font(Theme.font(TypeScale.body)).foregroundStyle(Theme.text).lineLimit(1).truncationMode(.tail).layoutPriority(1)
                 Spacer(minLength: 6)
                 if copied == clip.id {
-                    Label(L("kopiert", "copied"), systemImage: "checkmark").font(Theme.font(TypeScale.small, .medium)).foregroundStyle(Theme.accent)
+                    Label(L("copied"), systemImage: "checkmark").font(Theme.font(TypeScale.small, .medium)).foregroundStyle(Theme.accent)
                 } else {
                     // Nur die Zeit – der Text selbst braucht den Platz; die Herkunft steht im Hinweis beim Darüberfahren.
                     Text(Fmt.ago(clip.date, now: model.now)).font(Theme.font(TypeScale.small)).foregroundStyle(Theme.faint).fixedSize()
@@ -2816,8 +2816,8 @@ struct ClipTile: View {
         }
         .buttonStyle(.plain)
         .onHover { inside in hovered = inside ? clip.id : (hovered == clip.id ? nil : hovered) }
-        .help((clip.app.isEmpty ? "" : L("Kopiert in \(clip.app)\n\n", "Copied in \(clip.app)\n\n")) + String(clip.text.prefix(600)))
-        .accessibilityLabel(L("Kopieren: \(Self.line(clip.text))", "Copy: \(Self.line(clip.text))"))
+        .help((clip.app.isEmpty ? "" : L("Copied in \(clip.app)\n\n")) + String(clip.text.prefix(600)))
+        .accessibilityLabel(L("Copy: \(Self.line(clip.text))"))
     }
 
     /// Erste nichtleere Zeile, ohne Einrückung – mehrzeiliges bekommt ein Auslassungszeichen.
@@ -2835,15 +2835,15 @@ struct RecordTile: View {
 
     private var info: String {
         switch model.recState {
-        case .recording: return L("läuft", "now##running")
-        case .starting: return L("startet", "starting")
-        case .saving: return L("speichert", "saving")
+        case .recording: return L("now##running")
+        case .starting: return L("starting")
+        case .saving: return L("saving")
         default: return ""
         }
     }
 
     var body: some View {
-        Tile(icon: "waveform", title: L("Mitschnitt", "Recording"), info: info) {
+        Tile(icon: "waveform", title: L("Recording"), info: info) {
             switch model.recState {
             case .recording(let since):
                 HStack(spacing: 8) {
@@ -2853,11 +2853,11 @@ struct RecordTile: View {
                             .font(Theme.font(TypeScale.display, .light)).monospacedDigit().foregroundStyle(Theme.text)
                     }
                     Spacer(minLength: 0)
-                    Button(L("Stopp", "Stop")) { model.toggleRecording?() }.buttonStyle(CapsuleStyle(primary: true, compact: true))
+                    Button(L("Stop")) { model.toggleRecording?() }.buttonStyle(CapsuleStyle(primary: true, compact: true))
                 }
                 .frame(maxHeight: .infinity)
             case .starting, .saving:
-                Text(model.recState == .saving ? L("Wird gespeichert …", "Saving …") : L("Startet …", "Starting …##recording"))
+                Text(model.recState == .saving ? L("Saving …") : L("Starting …##recording"))
                     .font(Theme.font(TypeScale.small)).foregroundStyle(Theme.muted).frame(maxHeight: .infinity)
             case .done(let url):
                 VStack(alignment: .leading, spacing: 8) {
@@ -2870,34 +2870,34 @@ struct RecordTile: View {
                     case .ready(let text):
                         HStack(spacing: 8) {
                             Button("Text") { NSWorkspace.shared.open(text) }.buttonStyle(CapsuleStyle(compact: true)).fixedSize()
-                                .help(L("Das Transkript öffnen", "Open the transcript"))
-                            Button(L("An Claude", "To Claude")) { model.askClaude?(text) }.buttonStyle(CapsuleStyle(primary: true, compact: true)).fixedSize()
-                                .help(L("Kopiert einen Auftrag zur Zusammenfassung samt Transkript und öffnet Claude", "Copies a request for a summary with the transcript and opens Claude"))
+                                .help(L("Open the transcript"))
+                            Button(L("To Claude")) { model.askClaude?(text) }.buttonStyle(CapsuleStyle(primary: true, compact: true)).fixedSize()
+                                .help(L("Copies a request for a summary with the transcript and opens Claude"))
                         }
                     case .failed(let why):
                         Text(why).font(Theme.font(TypeScale.small)).foregroundStyle(Theme.warn).lineLimit(2).fixedSize(horizontal: false, vertical: true)
                     case .none:
-                        Button(L("Mitschreiben", "Transcribe")) { model.transcribe?(url) }.buttonStyle(CapsuleStyle(compact: true))
-                            .help(L("Schreibt den Mitschnitt auf diesem Mac mit", "Transcribes the recording on this Mac"))
+                        Button(L("Transcribe")) { model.transcribe?(url) }.buttonStyle(CapsuleStyle(compact: true))
+                            .help(L("Transcribes the recording on this Mac"))
                     }
                     HStack(spacing: 8) {
-                        Button(L("Zeigen", "Show")) { NSWorkspace.shared.activateFileViewerSelecting([url]) }.buttonStyle(CapsuleStyle(compact: true))
-                        Button(L("Neu", "New")) { model.toggleRecording?() }.buttonStyle(CapsuleStyle(compact: true))
+                        Button(L("Show")) { NSWorkspace.shared.activateFileViewerSelecting([url]) }.buttonStyle(CapsuleStyle(compact: true))
+                        Button(L("New")) { model.toggleRecording?() }.buttonStyle(CapsuleStyle(compact: true))
                     }
                 }
             case .failed(let why):
                 VStack(alignment: .leading, spacing: 8) {
                     Text(why).font(Theme.font(TypeScale.small)).foregroundStyle(Theme.warn).lineLimit(2).fixedSize(horizontal: false, vertical: true)
-                    Button(L("Nochmal", "Try again")) { model.toggleRecording?() }.buttonStyle(CapsuleStyle(compact: true))
+                    Button(L("Try again")) { model.toggleRecording?() }.buttonStyle(CapsuleStyle(compact: true))
                 }
             case .idle:
                 VStack(alignment: .leading, spacing: 8) {
                     Button { model.toggleRecording?() } label: {
-                        HStack(spacing: 8) { Circle().fill(Self.red).frame(width: 7, height: 7); Text(L("Ton aufnehmen", "Record audio")) }
+                        HStack(spacing: 8) { Circle().fill(Self.red).frame(width: 7, height: 7); Text(L("Record audio")) }
                     }
                     .buttonStyle(CapsuleStyle(compact: true))
-                    .help(L("Nimmt den Ton des Macs und dein Mikrofon auf – kein Bild", "Records the Mac’s sound and your microphone, no picture"))
-                    Text(L("Nur mit Einverständnis aller.", "Only if everyone agrees.")).font(Theme.font(TypeScale.small)).foregroundStyle(Theme.faint)
+                    .help(L("Records the Mac’s sound and your microphone, no picture"))
+                    Text(L("Only if everyone agrees.")).font(Theme.font(TypeScale.small)).foregroundStyle(Theme.faint)
                 }
             }
         }
@@ -2908,7 +2908,7 @@ struct FocusTile: View {
     @ObservedObject var model: IslandModel
 
     var body: some View {
-        Tile(icon: "timer", title: L("Fokus", "Focus"), info: model.focusRunning ? L("läuft", "now##running") : model.focusPaused != nil ? L("pausiert", "paused") : L("bereit", "ready")) {
+        Tile(icon: "timer", title: L("Focus"), info: model.focusRunning ? L("now##running") : model.focusPaused != nil ? L("paused") : L("ready")) {
             TimelineView(.periodic(from: .now, by: 1)) { ctx in
                 let left = model.focusRemaining(at: ctx.date)
                 let total = TimeInterval(model.focusMinutes * 60)
@@ -2928,16 +2928,16 @@ struct FocusTile: View {
             HStack(spacing: 8) {
                 if model.focusRunning || model.focusPaused != nil {
                     Button { model.focusReset() } label: { Image(systemName: "arrow.counterclockwise") }.buttonStyle(RoundStyle(size: 26))
-                        .help(L("Zurücksetzen", "Reset")).accessibilityLabel(L("Fokus zurücksetzen", "Reset focus"))
+                        .help(L("Reset")).accessibilityLabel(L("Reset focus"))
                 } else {
                     Button { model.focusAdjust(-5) } label: { Image(systemName: "minus") }.buttonStyle(RoundStyle(size: 26))
-                        .help(L("5 Minuten weniger", "5 minutes less")).accessibilityLabel(L("5 Minuten weniger", "5 minutes less"))
+                        .help(L("5 minutes less")).accessibilityLabel(L("5 minutes less"))
                 }
-                Button(model.focusRunning ? L("Pause", "Pause") : model.focusPaused != nil ? L("Weiter", "Resume") : L("Start", "Start##timer")) { model.focusToggle() }
+                Button(model.focusRunning ? L("Pause") : model.focusPaused != nil ? L("Resume") : L("Start##timer")) { model.focusToggle() }
                     .buttonStyle(CapsuleStyle(primary: true, compact: true))
                 if !(model.focusRunning || model.focusPaused != nil) {
                     Button { model.focusAdjust(5) } label: { Image(systemName: "plus") }.buttonStyle(RoundStyle(size: 26))
-                        .help(L("5 Minuten mehr", "5 minutes more")).accessibilityLabel(L("5 Minuten mehr", "5 minutes more"))
+                        .help(L("5 minutes more")).accessibilityLabel(L("5 minutes more"))
                 }
             }
             .frame(maxWidth: .infinity)
@@ -2959,8 +2959,8 @@ struct StowView: View {
         } else if model.stowFiles.isEmpty, model.shelf.isEmpty {
             VStack(spacing: 8) {
                 Image(systemName: "tray.and.arrow.down.fill").font(.system(size: 20, weight: .medium)).foregroundStyle(Theme.accent)
-                Text(L("Zieh Dateien auf die Insel, um sie hier zu parken.", "Drag files onto the island to park them here.")).font(Theme.font(TypeScale.body)).foregroundStyle(Theme.soft)
-                Text(L("Von dort ziehst du sie in jede App. Bilder lassen sich umwandeln.", "From there you can drag them into any app. Images can be converted."))
+                Text(L("Drag files onto the island to park them here.")).font(Theme.font(TypeScale.body)).foregroundStyle(Theme.soft)
+                Text(L("From there you can drag them into any app. Images can be converted."))
                     .font(Theme.font(TypeScale.small)).foregroundStyle(Theme.faint)
             }
             .frame(maxWidth: .infinity).frame(height: 120)
@@ -2973,8 +2973,8 @@ struct StowView: View {
                 VStack(spacing: Raster.gap) {
                     HStack(spacing: Raster.gap) {
                         big("globe", "Web", "JPEG, 2000 px") { model.runStow(.web) }
-                        big("paperplane.fill", L("Senden", "Send"), "JPEG, 1280 px") { model.runStow(.send) }
-                        big("printer.fill", L("Drucken", "Print"), "PDF, A4") { model.runStow(.print) }
+                        big("paperplane.fill", L("Send"), "JPEG, 1280 px") { model.runStow(.send) }
+                        big("printer.fill", L("Print"), "PDF, A4") { model.runStow(.print) }
                     }
                     HStack(spacing: 8) {
                         ForEach(Stow.formats, id: \.ext) { f in
@@ -2984,17 +2984,17 @@ struct StowView: View {
                     HStack(spacing: 8) {
                         if model.stowBusy {
                             ProgressView().controlSize(.small).scaleEffect(0.7)
-                            Text(L("Wandle um …", "Converting …")).font(Theme.font(TypeScale.small)).foregroundStyle(Theme.muted)
+                            Text(L("Converting …")).font(Theme.font(TypeScale.small)).foregroundStyle(Theme.muted)
                         } else {
-                            Text(model.stowMessage.isEmpty ? L("Wähle, was daraus werden soll.", "Choose what to turn it into.") : model.stowMessage)
+                            Text(model.stowMessage.isEmpty ? L("Choose what to turn it into.") : model.stowMessage)
                                 .font(Theme.font(TypeScale.small)).foregroundStyle(model.stowResult.isEmpty ? Theme.faint : Theme.soft).lineLimit(1)
                         }
                         Spacer()
                         if !model.stowResult.isEmpty {
-                            Button(L("Im Finder zeigen", "Show in Finder")) { NSWorkspace.shared.activateFileViewerSelecting(model.stowResult) }
+                            Button(L("Show in Finder")) { NSWorkspace.shared.activateFileViewerSelecting(model.stowResult) }
                                 .buttonStyle(CapsuleStyle(primary: true, compact: true))
                         }
-                        Button(model.stowResult.isEmpty ? L("Abbrechen", "Cancel") : L("Fertig", "Done")) { model.closeStow() }.buttonStyle(CapsuleStyle(compact: true))
+                        Button(model.stowResult.isEmpty ? L("Cancel") : L("Done")) { model.closeStow() }.buttonStyle(CapsuleStyle(compact: true))
                     }
                 }
             }
@@ -3018,7 +3018,7 @@ struct StowView: View {
                 }
             }
             .frame(height: 92)
-            Text(model.stowFiles.count == 1 ? model.stowFiles[0].lastPathComponent : L("\(model.stowFiles.count) Bilder", "\(model.stowFiles.count) images"))
+            Text(model.stowFiles.count == 1 ? model.stowFiles[0].lastPathComponent : L("\(count: model.stowFiles.count) images"))
                 .font(Theme.font(TypeScale.small, .medium)).foregroundStyle(Theme.soft).lineLimit(1).truncationMode(.middle)
                 .padding(.horizontal, 12).frame(height: 22).background(Capsule().fill(Theme.raised))
         }
