@@ -44,9 +44,9 @@ enum Risk {
     private static let agentTools = ["Task", "Agent"]
 
     // Reasons that mean "the island does not show everything". The advice next to them points to the AI itself (`isConcealed`).
-    private static let partlyShown = "lässt sich hier nicht vollständig anzeigen"
-    private static let editConcealed = "zeigt hier nur den Pfad, nicht die Änderung"
-    private static let agentConcealed = "zeigt hier nur die Kurzbeschreibung, nicht den Auftrag"
+    private static let partlyShown = L("lässt sich hier nicht vollständig anzeigen", "can’t be shown here in full")
+    private static let editConcealed = L("zeigt hier nur den Pfad, nicht die Änderung", "shows only the path here, not the change")
+    private static let agentConcealed = L("zeigt hier nur die Kurzbeschreibung, nicht den Auftrag", "shows only the short description here, not the task")
     static func isConcealed(_ reason: String) -> Bool { [partlyShown, editConcealed, agentConcealed].contains(reason) }
 
     /// Parameters that are either visible in the island or cannot change what gets approved. Anything else counts as concealed,
@@ -68,14 +68,14 @@ enum Risk {
     static func assess(tool: String, input: [String: Any], cwd: String, detail: String) -> String {
         // Was nicht ganz zu sehen ist, geht nie blind per Kürzel: leere Anzeige, verschwiegene Angaben, Steuerzeichen, die Text verstecken oder umdrehen.
         if detail.isEmpty || input["more"] as? Bool == true { return partlyShown }
-        if detail.range(of: hiding, options: .regularExpression) != nil { return "enthält unsichtbare Zeichen" }
+        if detail.range(of: hiding, options: .regularExpression) != nil { return L("enthält unsichtbare Zeichen", "contains invisible characters") }
         var reason = rule(tool: tool, input: input, cwd: cwd, detail: detail)
         // Leaving the sandbox is named even if the command itself is already risky. Anything but an explicit `false` counts.
         if tool == "Bash", let off = input["dangerouslyDisableSandbox"], off as? Bool != false {
-            reason = "läuft ohne Sandbox" + (reason.isEmpty ? "" : " und \(reason)")
+            reason = reason.isEmpty ? L("läuft ohne Sandbox", "runs without the sandbox") : L("läuft ohne Sandbox und \(reason)", "runs without the sandbox and \(reason)")
         }
         if reason.isEmpty, concealsParameters(tool, input) { return partlyShown }
-        return reason.isEmpty && detail.count > longText ? "ist sehr lang, bitte erst ganz lesen" : reason
+        return reason.isEmpty && detail.count > longText ? L("ist sehr lang, bitte erst ganz lesen", "is very long, please read all of it first") : reason
     }
 
     private static func rule(tool: String, input: [String: Any], cwd: String, detail: String) -> String {
@@ -101,7 +101,7 @@ enum Risk {
                 let dotInHome = path.hasPrefix(home + "/.") && !path.dropFirst(home.count + 1).contains("/")
                 if dotInHome || sensitive.contains(where: { path.range(of: $0, options: .caseInsensitive) != nil }) { return L("ändert eine Einstellungsdatei", "changes a settings file") }
             }
-            if !cwd.isEmpty, !paths.allSatisfy({ $0.hasPrefix(project + "/") }) { return "ändert eine Datei außerhalb des Projekts" }
+            if !cwd.isEmpty, !paths.allSatisfy({ $0.hasPrefix(project + "/") }) { return L("ändert eine Datei außerhalb des Projekts", "changes a file outside the project") }
             // The hook drops file contents on purpose, so nobody can judge the change from here.
             return editConcealed
         }
@@ -130,8 +130,8 @@ enum Risk {
         }
         // Every edit warns now, so the specific cases must be told apart from the general "change not shown".
         if edit("/Users/x/p/a.swift\n/Users/x/p/b.swift") != editConcealed { out.append("FALSCH ERKANNT: zwei Dateien im Projekt") }
-        if edit("/Users/x/p/a.swift\n/Users/x/q/b.swift") != "ändert eine Datei außerhalb des Projekts" { out.append("NICHT ERKANNT: zweite Datei außerhalb des Projekts") }
-        if edit("/Users/x/p/../q/b.swift") != "ändert eine Datei außerhalb des Projekts" { out.append("NICHT ERKANNT: Pfad mit ..") }
+        if edit("/Users/x/p/a.swift\n/Users/x/q/b.swift") != L("ändert eine Datei außerhalb des Projekts", "changes a file outside the project") { out.append("NICHT ERKANNT: zweite Datei außerhalb des Projekts") }
+        if edit("/Users/x/p/../q/b.swift") != L("ändert eine Datei außerhalb des Projekts", "changes a file outside the project") { out.append("NICHT ERKANNT: Pfad mit ..") }
         if edit("/Users/x/p/a.swift", deletes: true) != "löscht Dateien" { out.append("NICHT ERKANNT: Patch löscht eine Datei") }
         for path in ["/Users/x/p/.codex/hooks.json", "/Users/x/p/.Claude/settings.json", "/Users/x/p/.git/hooks/pre-commit"] where edit(path) != "ändert eine Einstellungsdatei" {
             out.append("NICHT ERKANNT: \(path)")

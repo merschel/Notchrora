@@ -11,7 +11,7 @@ enum DockPlace: String, CaseIterable {
     /// Glass pills beside the Dock, moving with it.
     case dock
 
-    var title: String { self == .corners ? "In den Ecken des Bildschirms" : "Neben dem Dock" }
+    var title: String { self == .corners ? L("In den Ecken des Bildschirms", "In the corners of the screen") : L("Neben dem Dock", "Next to the Dock") }
     static func stored(_ d: UserDefaults = .standard) -> DockPlace { d.string(forKey: "dockPlace").flatMap(DockPlace.init) ?? .corners }
 }
 
@@ -23,17 +23,18 @@ enum Corner {
     /// Usage: three rings close together with a line between them.
     static let ring: CGFloat = 26, line: CGFloat = 3, gap: CGFloat = 7, outer: CGFloat = 10, inner: CGFloat = 12
     static let usageWidth = outer + 3 * ring + 2 * (2 * gap + 1) + inner
-    static let loginText = "Neu anmelden", loginWidth: CGFloat = 122
+    static let loginText = L("Neu anmelden", "Sign in again"), loginWidth: CGFloat = 122
     /// Event: never wider than this, longer titles are cut.
     static let most: CGFloat = 240, least: CGFloat = 84, dot: CGFloat = 7, space: CGFloat = 7, button: CGFloat = 24
 
     /// Only what is not clear anyway: no date and, shortly before, no time of day.
     static func time(_ e: CalEvent, now: Date) -> String {
         if e.spansDays { return DockEvent.until(e) }
-        if e.start <= now { return "bis \(Fmt.time.string(from: e.end))" }
+        if e.start <= now { return L("bis \(Fmt.time.string(from: e.end))", "until \(Fmt.time.string(from: e.end))") }
         let mins = Int(ceil(e.start.timeIntervalSince(now) / 60))
-        if mins < 60 { return "\(mins) Min" }
-        return (Calendar.current.isDate(e.start, inSameDayAs: now) ? "" : "morgen ") + Fmt.time.string(from: e.start)
+        if mins < 60 { return L("\(mins) Min", "\(mins) min") }
+        let start = Fmt.time.string(from: e.start)
+        return Calendar.current.isDate(e.start, inSameDayAs: now) ? start : L("morgen \(start)", "tomorrow \(start)")
     }
 
     /// What can be done right now, as a small button at the end.
@@ -142,10 +143,10 @@ struct CornerView: View {
                     }
                     .frame(maxHeight: .infinity).contentShape(Rectangle())
                 }
-                .buttonStyle(.press).help("\(e.label(discreet: model.discreet)), \(DockEvent.line(e, now: model.now).text). Klick zeigt die Woche.")
+                .buttonStyle(.press).help(L("\(e.label(discreet: model.discreet)), \(DockEvent.line(e, now: model.now).text). Klick zeigt die Woche.", "\(e.label(discreet: model.discreet)), \(DockEvent.line(e, now: model.now).text). Click to show the week."))
                 switch Corner.action(model, e) {
-                case .leave(let url, let symbol): button(symbol, "Route in Google Maps öffnen", url)
-                case .join(let url): button("video.fill", "Dem Termin beitreten", url)
+                case .leave(let url, let symbol): button(symbol, L("Route in Google Maps öffnen", "Open route in Google Maps"), url)
+                case .join(let url): button("video.fill", L("Dem Termin beitreten", "Join the meeting"), url)
                 case nil: EmptyView()
                 }
             }
@@ -186,7 +187,7 @@ struct CornerView: View {
 
     /// Only how much is used up; name and the rest say pointer and VoiceOver.
     private func ring(_ s: UsagePlan.Slot) -> some View {
-        let said = s.missing ? "\(s.label): kein Wert" : "\(s.label): \(Int(s.percent.rounded())) % verbraucht" + (s.reset.map { ", \($0)" } ?? "")
+        let said = s.missing ? L("\(s.label): kein Wert", "\(s.label): no value") : L("\(s.label): \(Int(s.percent.rounded())) % verbraucht", "\(s.label): \(Int(s.percent.rounded()))% used") + (s.reset.map { ", \($0)" } ?? "")
         return ZStack {
             UsageRing(size: Corner.ring, percent: s.missing ? nil : s.percent, reach: 4, line: Corner.line)
             Text(s.missing ? "–" : "\(Int(s.percent.rounded()))").font(Theme.font(TypeScale.caption, .semibold)).monospacedDigit().tracking(-0.4).foregroundStyle(Theme.text).fixedSize()

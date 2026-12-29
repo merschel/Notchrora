@@ -151,7 +151,7 @@ struct AwayView: View {
             let names = Self.unique(g.notices.map(\.title))
             let detail = hide ? g.name : names.count == 1 && !isMail
                 ? "\(names[0]): \(g.notices.first?.body ?? "")"
-                : names.prefix(2).joined(separator: " · ") + (names.count > 2 ? L(" · \(names.count - 2) weitere", " · \(names.count - 2) more") : "")
+                : names.prefix(2).joined(separator: " · ") + (names.count > 2 ? " · " + L("\(names.count - 2) weitere", "\(names.count - 2) more") : "")
             let sample = g.notices.first
             out.append(AnyView(row(icon: AnyView(AppIcon(id: g.appID, size: 26)), title: isMail ? title : "\(title) · \(g.name)", detail: detail,
                                    meta: Fmt.time.string(from: g.last)) {
@@ -160,8 +160,9 @@ struct AwayView: View {
         }
         if !summary.done.isEmpty || !summary.waiting.isEmpty {
             var parts: [String] = []
-            if !summary.done.isEmpty { parts.append(summary.done.map(\.project).prefix(2).joined(separator: ", ") + (summary.done.count == 1 ? L(" ist fertig", " is done") : L(" sind fertig", " are done"))) }
-            if !summary.waiting.isEmpty { parts.append(summary.waiting.map(\.project).prefix(2).joined(separator: ", ") + L(" wartet auf dich", " waiting for you")) }
+            let done = summary.done.map(\.project).prefix(2).joined(separator: ", "), waiting = summary.waiting.map(\.project).prefix(2).joined(separator: ", ")
+            if !summary.done.isEmpty { parts.append(summary.done.count == 1 ? L("\(done) ist fertig", "\(done) is done") : L("\(done) sind fertig", "\(done) are done")) }
+            if !summary.waiting.isEmpty { parts.append(L("\(waiting) wartet auf dich", "\(waiting) waiting for you")) }
             let target = summary.waiting.first ?? summary.done.first
             out.append(AnyView(row(icon: AnyView(Mascot(size: 26, state: summary.waiting.isEmpty ? .idle : .waiting)),
                                    title: Agent.allCases.filter((summary.done + summary.waiting).map(\.agent).contains).map(\.name).joined(separator: " · "), detail: hide ? L("\(summary.done.count + summary.waiting.count) Sessions", "\(summary.done.count + summary.waiting.count) sessions") : parts.joined(separator: " · "),
@@ -202,11 +203,11 @@ struct AwayView: View {
 
     static func kicker(_ since: Date, now: Date) -> String {
         let cal = Calendar.current
-        let day = cal.isDate(since, inSameDayAs: now) ? "" : cal.isDateInYesterday(since) ? L("GESTERN ", "YESTERDAY ") : {
-            let f = DateFormatter(); f.locale = Lang.locale; f.dateFormat = "EE "; return f.string(from: since).uppercased().replacingOccurrences(of: ".", with: "")
+        let day = cal.isDate(since, inSameDayAs: now) ? "" : cal.isDateInYesterday(since) ? L("GESTERN", "YESTERDAY") + " " : {
+            let f = DateFormatter(); f.locale = Lang.locale; f.dateFormat = "EE "; return f.string(from: since).uppercased(with: Lang.locale).replacingOccurrences(of: ".", with: "")
         }()
         let mins = max(0, Int(now.timeIntervalSince(since) / 60))
-        let span = mins >= 60 ? L("\(mins / 60) STD \(mins % 60) MIN", "\(mins / 60) HR \(mins % 60) MIN") : "\(mins) MIN"
+        let span = mins >= 60 ? L("\(mins / 60) STD \(mins % 60) MIN", "\(mins / 60) HR \(mins % 60) MIN") : L("\(mins) MIN", "\(mins) MIN")
         return L("WEG SEIT \(day)\(Fmt.time.string(from: since)) · \(span)", "AWAY SINCE \(day)\(Fmt.time.string(from: since)) · \(span)")
     }
 }

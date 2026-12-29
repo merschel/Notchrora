@@ -165,27 +165,27 @@ private struct GeneralPane: View {
                         }
                     }
                 }
-                Picker("Termin und Nutzung stehen", selection: $model.dockPlace) {
+                Picker(L("Termin und Nutzung stehen", "Event and usage are shown"), selection: $model.dockPlace) {
                     ForEach(DockPlace.allCases, id: \.self) { Text($0.title).tag($0) }
                 }
                 Toggle(L("Claude-Nutzung", "Claude usage"), isOn: $model.dockUsageOn)
                 Text(model.dockPlace == .corners
-                     ? "Drei Ringe unten rechts zeigen, wie viel Prozent verbraucht sind: 5 Stunden, Woche, Woche eines Modells. Mit der Maus darauf steht, wann es wieder frei wird."
+                     ? L("Drei Ringe unten rechts zeigen, wie viel Prozent verbraucht sind: 5 Stunden, Woche, Woche eines Modells. Mit der Maus darauf steht, wann es wieder frei wird.", "Three rings at the bottom right show how much is used up in percent: 5 hours, week, week of one model. Point at them to see when they reset.")
                      : L("Zeigt rechts neben dem Dock, wie viel vom 5-Stunden- und vom Wochenlimit verbraucht ist und wann es wieder frei wird.", "Shows to the right of the Dock how much of the 5-hour and weekly limits is used and when they reset."))
                     .font(.caption).foregroundStyle(.secondary)
                 Toggle(L("Musik-Lippe am rechten Bildschirmrand", "Music lip at the right edge of the screen"), isOn: $model.dockMusicOn)
-                Text("In der Mitte des rechten Bildschirmrands sitzt eine schmale Lippe mit ▶. Läuft Musik, ist sie farbig. Fahr mit der Maus darauf, dann kommt die Musik heraus.")
+                Text(L("In der Mitte des rechten Bildschirmrands sitzt eine schmale Lippe mit ▶. Läuft Musik, ist sie farbig. Fahr mit der Maus darauf, dann kommt die Musik heraus.", "A slim lip with ▶ sits in the middle of the right edge of the screen. It is coloured while music is playing. Point at it and the music comes out."))
                     .font(.caption).foregroundStyle(.secondary)
-                Picker("Musik kommt von", selection: $model.musicFrom) {
+                Picker(L("Musik kommt von", "Music comes from"), selection: $model.musicFrom) {
                     ForEach(MusicFrom.allCases, id: \.self) { Text($0.title).tag($0) }
                 }
                 Text(model.musicFrom == .spotify
-                     ? "Zeigt und steuert Spotify. Für YouTube Music „\(MusicFrom.system.title)“ wählen."
-                     : "Zeigt und steuert, was auf diesem Mac gerade läuft, zum Beispiel YouTube Music im Browser. Auch Videos erscheinen hier. Statt des Covers zeigt die Lippe das Symbol der App, in der Insel oben steht keins.")
+                     ? L("Zeigt und steuert Spotify. Für YouTube Music „\(MusicFrom.system.title)“ wählen.", "Shows and controls Spotify. For YouTube Music choose “\(MusicFrom.system.title)”.")
+                     : L("Zeigt und steuert, was auf diesem Mac gerade läuft, zum Beispiel YouTube Music im Browser. Auch Videos erscheinen hier. Statt des Covers zeigt die Lippe das Symbol der App, in der Insel oben steht keins.", "Shows and controls whatever is playing on this Mac, for example YouTube Music in the browser. Videos show up here too. Instead of the cover the lip shows the icon of the app; the island at the top shows none."))
                     .font(.caption).foregroundStyle(.secondary)
-                Toggle("Nächster Termin", isOn: $model.dockEventOn)
+                Toggle(L("Nächster Termin", "Next event"), isOn: $model.dockEventOn)
                 Text(model.dockPlace == .corners
-                     ? "Unten links steht der nächste Termin der kommenden acht Stunden, kurz vorher mit Knopf zum Beitreten oder Losgehen. Steht nichts an, bleibt die Ecke leer."
+                     ? L("Unten links steht der nächste Termin der kommenden acht Stunden, kurz vorher mit Knopf zum Beitreten oder Losgehen. Steht nichts an, bleibt die Ecke leer.", "The next event of the coming eight hours is shown at the bottom left, shortly before it with a button to join or leave. If nothing is coming up, the corner stays empty.")
                      : L("Zeigt den nächsten Termin links neben dem Dock, mit Knopf zum Beitreten oder Losgehen. Oben in der Insel steht er dann nicht noch einmal.", "Shows the next event to the left of the Dock, with a button to join or leave. It is then not repeated in the island at the top."))
                     .font(.caption).foregroundStyle(.secondary)
                 Toggle(L("Ablage neben dem Dock", "Shelf next to the Dock"), isOn: $model.dockShelfOn)
@@ -213,20 +213,20 @@ private struct GeneralPane: View {
                     ForEach([GlassStyle.liquid, .frosted, .solid], id: \.self) { Text($0.title).tag($0) }
                 }
                 if model.hasNotch {
-                    Text("Um den Notch leuchtet ein durchsichtiges Nordlicht, seine Farbe zeigt, was Claude gerade tut (Farben unten). Hat Claude einen Plan, wandert es unter dem Notch von links nach rechts: Am hellsten ist es dort, wo Claude gerade arbeitet, links davon ist alles fertig. Bis acht Schritte hat die Linie am Rand ein Stück je Schritt. Braucht Claude dich, leuchtet alles in einer eigenen Farbe (Gold) und viel größer. Arbeiten mehrere Sessions zugleich, steht links am Rand ein weißer Punkt je Session (vier heißt: vier oder mehr). Ein roter Halbkreis oben rechts heißt Mitschnitt. Alles andere siehst du, sobald du mit der Maus auf den Notch gehst.")
+                    Text(L("Um den Notch leuchtet ein durchsichtiges Nordlicht, seine Farbe zeigt, was Claude gerade tut (Farben unten). Hat Claude einen Plan, wandert es unter dem Notch von links nach rechts: Am hellsten ist es dort, wo Claude gerade arbeitet, links davon ist alles fertig. Bis acht Schritte hat die Linie am Rand ein Stück je Schritt. Braucht Claude dich, leuchtet alles in einer eigenen Farbe (Gold) und viel größer. Arbeiten mehrere Sessions zugleich, steht links am Rand ein weißer Punkt je Session (vier heißt: vier oder mehr). Ein roter Halbkreis oben rechts heißt Mitschnitt. Alles andere siehst du, sobald du mit der Maus auf den Notch gehst.", "Translucent northern lights glow around the notch, and their colour shows what Claude is doing right now (colours below). When Claude has a plan, they move from left to right below the notch: they are brightest where Claude is working, and everything to the left of that is done. With up to eight steps, the line at the edge has one piece per step. When Claude needs you, everything glows in a colour of its own (gold) and much larger. When several sessions are working at once, there is a white dot per session at the left edge (four means four or more). A red half circle at the top right means recording. You see everything else as soon as you point at the notch."))
                         .font(.caption).foregroundStyle(.secondary)
-                    Toggle("Nordlicht, wenn Claude arbeitet oder fertig ist", isOn: Binding(get: { model.workLight }, set: { on in
+                    Toggle(L("Nordlicht, wenn Claude arbeitet oder fertig ist", "Northern lights while Claude is working or done"), isOn: Binding(get: { model.workLight }, set: { on in
                         model.workLight = on
                         if on { model.previewLight() }
                     }))
                     NotchLight.Colors(model: model)
-                    LabeledContent("Stärke des Nordlichts") {
+                    LabeledContent(L("Stärke des Nordlichts", "Strength of the northern lights")) {
                         Slider(value: Binding(get: { model.auroraStrength }, set: { model.auroraStrength = ($0 * 10).rounded() / 10; model.previewLight() }), in: IslandModel.auroraRange)
                             .frame(width: 190)
-                        Text("\(Int((model.auroraStrength * 100).rounded())) %").monospacedDigit().foregroundStyle(.secondary).frame(width: 48, alignment: .trailing)
+                        Text(L("\(Int((model.auroraStrength * 100).rounded())) %", "\(Int((model.auroraStrength * 100).rounded()))%")).monospacedDigit().foregroundStyle(.secondary).frame(width: 48, alignment: .trailing)
                     }
-                    Toggle("Bei Claude von selbst aufklappen", isOn: $model.claudeOpens)
-                    Text("Aus: Das Licht leuchtet einmal groß auf. Ist Claude fertig, leuchten danach alle Farben weiter, bis du mit der Maus auf den Notch gehst, höchstens eine Minute. Braucht Claude dich, wächst der Notch zur Seite und nennt den Grund. Erlauben und beantworten kannst du, sobald du mit der Maus darauf gehst.")
+                    Toggle(L("Bei Claude von selbst aufklappen", "Expand by itself for Claude"), isOn: $model.claudeOpens)
+                    Text(L("Aus: Das Licht leuchtet einmal groß auf. Ist Claude fertig, leuchten danach alle Farben weiter, bis du mit der Maus auf den Notch gehst, höchstens eine Minute. Braucht Claude dich, wächst der Notch zur Seite und nennt den Grund. Erlauben und beantworten kannst du, sobald du mit der Maus darauf gehst.", "Off: the light flares up once. When Claude is done, all colours keep glowing until you point at the notch, for a minute at most. When Claude needs you, the notch grows sideways and tells you why. You can allow and answer as soon as you point at it."))
                         .font(.caption).foregroundStyle(.secondary)
                 }
             }
@@ -411,7 +411,7 @@ private struct HelpPane: View {
     private static let keys: [(String, String)] = [
         ("⌃⌥I", L("Insel öffnen und offen halten", "Open the island and keep it open")), ("Esc", L("Insel wieder schließen", "Close the island again")),
         ("⌃⌥J", L("Zur Claude-Session springen, die dich braucht", "Jump to the Claude session that needs you")),
-        ("⌃⌥Y", "Sichtbare Claude-Freigabe erlauben (nicht, wenn sie riskant oder nicht ganz zu sehen ist)"),
+        ("⌃⌥Y", L("Sichtbare Claude-Freigabe erlauben (nicht, wenn sie riskant oder nicht ganz zu sehen ist)", "Allow the visible Claude request (not if it is risky or not fully visible)")),
         ("⌃⌥N", L("Sichtbare Claude-Freigabe ablehnen", "Deny the visible Claude request")),
     ]
     private static let tricks: [(String, String)] = [

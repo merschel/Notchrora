@@ -326,7 +326,7 @@ struct PaymentView: View {
                     HStack(spacing: 8) {
                         Button(L("Später", "Later")) { model.payLater() }.buttonStyle(CapsuleStyle(compact: true))
                             .help(L("Karte schließen, die Zahlung bleibt im Menü von Notchbeacon", "Close the card, the payment stays in Notchbeacon’s menu"))
-                        Button(L("Erledigt", "Done")) { model.payDone(p) }.buttonStyle(CapsuleStyle(primary: true, compact: true))
+                        Button(L("Erledigt", "Done##payment")) { model.payDone(p) }.buttonStyle(CapsuleStyle(primary: true, compact: true))
                             .help(L("Karte wegräumen. Gezahlt wird nur in deiner Banking-App.", "Clear the card. You only ever pay in your banking app."))
                     }
                 }
@@ -344,8 +344,8 @@ struct PaymentView: View {
 
     /// „PRIVAT · BIS 15.01.2027 · NOCH 3“. Nicht „FÄLLIG“: Die Punkte auf dem Ä ragen 3 pt in den oberen Rand (`LayoutCheck.probeTest`).
     static func kicker(_ p: Payment, count: Int) -> String {
-        [p.sphere.isEmpty ? L("Zahlung", "Payment") : p.sphere, p.due.map { L("bis ", "due ") + Payment.shortDay.string(from: $0) }, count > 1 ? L("noch \(count)", "\(count) left") : nil]
-            .compactMap { $0 }.joined(separator: " · ").uppercased()
+        [p.sphere.isEmpty ? L("Zahlung", "Payment") : p.sphere, p.due.map { L("bis \(Payment.shortDay.string(from: $0))", "due \(Payment.shortDay.string(from: $0))") }, count > 1 ? L("noch \(count)", "\(count) left") : nil]
+            .compactMap { $0 }.joined(separator: " · ").uppercased(with: Lang.locale)
     }
 }
 

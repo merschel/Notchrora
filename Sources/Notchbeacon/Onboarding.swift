@@ -90,7 +90,7 @@ struct SetupStatus: Equatable {
                  ? L("erteilt, aber kein Konto gefunden: Systemeinstellungen → Internetaccounts → Konto hinzufügen, „Kalender“ einschalten", "granted, but no account found: System Settings → Internet Accounts → add account, turn on “Calendars”")
                  : L("im Assistenten erlauben oder Systemeinstellungen → Datenschutz & Sicherheit → Kalender → Notchbeacon: Vollzugriff", "allow it in the setup assistant or in System Settings → Privacy & Security → Calendars → Notchbeacon: Full Access")),
             line(notices, L("Mitteilungen anderer Apps lesbar", "Notifications from other apps readable"), L("Systemeinstellungen → Datenschutz & Sicherheit → Festplattenvollzugriff → Notchbeacon einschalten, dann Notchbeacon neu starten", "System Settings → Privacy & Security → Full Disk Access → turn on Notchbeacon, then restart Notchbeacon")),
-            line(accessibility, "Bedienungshilfen (optional, für Anzeigen am Dock)", L("Systemeinstellungen → Datenschutz & Sicherheit → Bedienungshilfen → Notchbeacon einschalten", "System Settings → Privacy & Security → Accessibility → turn on Notchbeacon")),
+            line(accessibility, L("Bedienungshilfen (optional, für Anzeigen am Dock)", "Accessibility (optional, for displays next to the Dock)"), L("Systemeinstellungen → Datenschutz & Sicherheit → Bedienungshilfen → Notchbeacon einschalten", "System Settings → Privacy & Security → Accessibility → turn on Notchbeacon")),
         ]).joined(separator: "\n")
     }
 }
@@ -106,7 +106,7 @@ private struct OnboardingView: View {
     @State private var copied = ""
     private let tick = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
 
-    private static let steps = [L("Willkommen", "Welcome"), "Claude", L("Weitere KIs", "Other AIs"), L("Kalender", "Calendar"), L("Mitteilungen", "Notifications"), "Extras", L("Fertig", "Done")]
+    private static let steps = [L("Willkommen", "Welcome"), "Claude", L("Weitere KIs", "Other AIs"), L("Kalender", "Calendar"), L("Mitteilungen", "Notifications"), L("Extras", "Extras"), L("Fertig", "Done")]
 
     private func ok(_ i: Int) -> Bool? {
         switch i {
@@ -238,7 +238,7 @@ private struct OnboardingView: View {
     @ViewBuilder private var welcome: some View {
         title(L("Willkommen an Bord", "Welcome aboard"), L("Notchbeacon ist die kleine Insel oben in der Mitte deines Bildschirms. Sie zeigt, woran Claude arbeitet, deinen nächsten Termin, Musik und Mitteilungen – und klappt auf, wenn du mit dem Zeiger darauf ruhst.", "Notchbeacon is the small island at the top centre of your screen. It shows what Claude is working on, your next event, music and notifications, and it expands when you rest the pointer on it."))
         point("1", L("**Zeiger auf die Insel** – sie klappt auf. Zeiger weg – sie klappt wieder zu.", "**Pointer on the island:** it expands. Pointer away: it closes again."))
-        point("2", "Das **Zahnrad** oben rechts in der offenen Insel oder der Ring in der Menüleiste öffnet die Einstellungen.")
+        point("2", L("Das **Zahnrad** oben rechts in der offenen Insel oder der Ring in der Menüleiste öffnet die Einstellungen.", "The **gear** at the top right of the open island, or the ring in the menu bar, opens the settings."))
         point("3", L("**Dateien auf die Insel ziehen** legt sie für kurze Zeit in der Ablage ab.", "**Drag files onto the island** to park them on the shelf for a while."))
         Spacer().frame(height: 6)
         note(L("Die nächsten Schritte verbinden Notchbeacon mit Claude, deinem Kalender und den Mitteilungen deiner Apps. Einige Freigaben kann nur du selbst in den Systemeinstellungen erteilen – der Assistent öffnet jeweils die richtige Stelle und zeigt, sobald es geklappt hat. Du kannst jeden Schritt überspringen und später über Einstellungen → Hilfe zurückkommen.", "The next steps connect Notchbeacon to Claude, your calendar and your apps’ notifications. Only you can grant some of the permissions, in System Settings. The assistant opens the right place each time and shows when it has worked. You can skip any step and come back later via Settings → Help."))
@@ -387,10 +387,10 @@ private struct OnboardingView: View {
     }
 
     @ViewBuilder private var extras: some View {
-        title("Extras", L("Alles hier ist freiwillig und lässt sich später in den Einstellungen ändern.", "Everything here is optional and can be changed later in the settings."))
+        title(L("Extras", "Extras"), L("Alles hier ist freiwillig und lässt sich später in den Einstellungen ändern.", "Everything here is optional and can be changed later in the settings."))
         HStack {
             Text(L("Wetter-Ort", "Weather location")).font(.system(size: 13))
-            TextField(L("Ort", "Place"), text: $city, prompt: Text(L("z. B. Berlin", "e.g. London"))).frame(width: 200)
+            TextField(L("Ort", "Place"), text: $city, prompt: Text(L("z. B. Hamburg", "e.g. London"))).frame(width: 200)
                 .onSubmit { model.setWeatherCity?(city) }
             Button(L("Sichern", "Save")) { model.setWeatherCity?(city) }.disabled(city == model.weatherCity)
         }

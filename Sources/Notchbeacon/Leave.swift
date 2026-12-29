@@ -87,8 +87,7 @@ enum Leave {
     static func distance(_ meters: Double) -> String {
         if meters < 1000 { return "\(Int((meters / 10).rounded()) * 10) m" }
         let km = (meters / 100).rounded() / 10
-        let text = String(format: "%.1f km", km)
-        return L(text.replacingOccurrences(of: ".", with: ","), text)
+        return String(format: "%.1f km", locale: Lang.locale, km)
     }
 
     static func duration(_ t: TimeInterval) -> String {

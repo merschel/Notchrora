@@ -868,7 +868,7 @@ struct TopRow: View {
            !busy || e.start.timeIntervalSince(model.now) > -60 {
             // Läuft der Termin schon, sagt die Pille, welcher es ist und bis wann – „läuft" allein erklärt nichts.
             if e.start <= model.now {
-                let end = L("bis ", "until ") + Fmt.time.string(from: e.end)
+                let end = L("bis \(Fmt.time.string(from: e.end))", "until \(Fmt.time.string(from: e.end))")
                 return Status(text: (hide ? L("Termin", "Event") : e.title) + " · " + end, short: L("Termin", "Event"), color: Theme.accent)
             }
             let t = Fmt.until(e.start, now: model.now)
@@ -989,7 +989,8 @@ struct TopRow: View {
 
     /// VoiceOver erfährt den Zustand der KI schon aus dem Statustext oder rechts aus Schrittzahl und Laufzeit: Dann schweigt das Leuchtfeuer.
     private var agentSaid: Bool {
-        if status.text.hasPrefix(speaker.name) || status.text.contains(L("Sessions arbeiten", "sessions working")) { return true }
+        let working = model.sessions.filter { $0.status == .working }.count
+        if status.text.hasPrefix(speaker.name) || status.text.hasPrefix(L("\(working) Sessions arbeiten", "\(working) sessions working")) { return true }
         if case .recording = model.recState { return false }
         guard mood == .working, !model.discreet, model.unread == 0, !model.focusRunning, let s = workingForTrail else { return false }
         return s.planTotal > 0 || s.startedAt != nil
@@ -1061,16 +1062,11 @@ struct TopRow: View {
     @ViewBuilder private var trail: some View {
         if model.mode == .expanded {
             if !note.isEmpty {
-                // Passt der Projektname nicht hinein, bleibt nur „fertig in …" – die Session steht darunter.
-                ViewThatFits(in: .horizontal) {
-                    Text(note).fixedSize()
-                    Text(note.range(of: L("fertig in ", "done in ")).map { String(note[$0.lowerBound...]) } ?? note).fixedSize()
-                    Text(note)
-                }
+                Text(note)
                 .font(Theme.system(TypeScale.small)).foregroundStyle(Theme.faint).lineLimit(1).padding(.trailing, 8)
             }
             tool("folder", L("Schnellzugriff auf deine Ordner", "Quick access to your folders")) { model.showFolders?() }
-            tool("gearshape", "Einstellungen von Notchbeacon") { model.openSettings?() }
+            tool("gearshape", L("Einstellungen von Notchbeacon", "Notchbeacon settings")) { model.openSettings?() }
         } else if case .recording(let since) = model.recState, model.mode == .compact {
             // Ein laufender Mitschnitt hat Vorrang vor allem anderen – er darf nie unbemerkt weiterlaufen.
             TimelineView(.periodic(from: .now, by: 1)) { ctx in
@@ -1294,7 +1290,7 @@ struct CalendarPeek: View {
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 8) {
                 Circle().fill(event.color).frame(width: 7, height: 7)
-                Text((started ? L("BEGINNT JETZT", "STARTING NOW") : "IN \(minutes) MIN") + " · " + span)
+                Text((started ? L("BEGINNT JETZT", "STARTING NOW") : L("IN \(minutes) MIN", "IN \(minutes) MIN")) + " · " + span)
                     .font(Theme.font(TypeScale.caption, .semibold)).tracking(0.7).monospacedDigit().foregroundStyle(Theme.accent)
             }
             Text(title).font(Theme.font(TypeScale.display, .semibold)).foregroundStyle(Theme.text)
@@ -1524,7 +1520,8 @@ struct AskScene: View {
                 if risky {
                     HStack(spacing: 8) {
                         Image(systemName: "exclamationmark.triangle.fill").font(.system(size: 11))
-                        Text("Vorsicht: \(ask.tool == "Bash" ? "Dieser Befehl" : "Diese Aktion") \(ask.risk). \(Risk.isConcealed(ask.risk) ? "Bitte erst in \(ask.agent.name) ansehen." : "Bitte erst lesen.")")
+                        Text((ask.tool == "Bash" ? L("Vorsicht: Dieser Befehl \(ask.risk).", "Careful: this command \(ask.risk).") : L("Vorsicht: Diese Aktion \(ask.risk).", "Careful: this action \(ask.risk).")) + " "
+                             + (Risk.isConcealed(ask.risk) ? L("Bitte erst in \(ask.agent.name) ansehen.", "Please look at it in \(ask.agent.name) first.") : L("Bitte erst lesen.", "Please read it first.")))
                             .font(Theme.font(TypeScale.small)).fixedSize(horizontal: false, vertical: true)
                     }
                     .foregroundStyle(Theme.warn)
@@ -1649,7 +1646,7 @@ struct AskScene: View {
         if ask.isQuestion { return ask.questions.count == 1 ? ask.agent.asks : L("\(who) hat \(ask.questions.count) Fragen", "\(who) has \(ask.questions.count) questions") }
         switch ask.tool {
         case "Bash": return L("\(who) möchte einen Befehl ausführen", "\(who) wants to run a command")
-        case "Edit", "Write", "MultiEdit", "NotebookEdit": return L("\(who) möchte \(ask.detail.contains("\n") ? "Dateien" : "eine Datei") ändern", "\(who) wants to change \(ask.detail.contains("\n") ? "files" : "a file")")
+        case "Edit", "Write", "MultiEdit", "NotebookEdit": return ask.detail.contains("\n") ? L("\(who) möchte Dateien ändern", "\(who) wants to change files") : L("\(who) möchte eine Datei ändern", "\(who) wants to change a file")
         case "WebFetch", "WebSearch": return L("\(who) möchte ins Web", "\(who) wants to access the web")
         default:
             return ask.tool.hasPrefix("mcp__")
@@ -1711,7 +1708,7 @@ struct DropTargets: View {
 
     private func row(_ s: ClaudeSession) -> some View {
         let on = model.dropTarget == s.id
-        let state = s.status == .working ? L("arbeitet", "working") : s.status == .waiting ? L("wartet auf dich", "waiting for you") : L("fertig · ", "done · ") + Fmt.ago(s.doneAt ?? s.updated, now: model.now)
+        let state = s.status == .working ? L("arbeitet", "working") : s.status == .waiting ? L("wartet auf dich", "waiting for you") : L("fertig", "done") + " · " + Fmt.ago(s.doneAt ?? s.updated, now: model.now)
         return HStack(spacing: 8) {
             Mascot(size: 26, state: s.status == .waiting ? .waiting : s.status == .working ? .working : .idle)
             VStack(alignment: .leading, spacing: 4) {
@@ -1812,7 +1809,7 @@ struct StripMusic: View {
                         Text(t.title).font(Theme.font(TypeScale.body, .semibold)).foregroundStyle(Theme.text).lineLimit(1)
                         Text(t.artist).font(Theme.font(TypeScale.small)).foregroundStyle(Theme.muted).lineLimit(1)
                         HStack(spacing: 4) {
-                            control(t.isPlaying ? "pause.fill" : "play.fill", "playpause", t.isPlaying ? "Pause" : L("Wiedergabe", "Play"))
+                            control(t.isPlaying ? "pause.fill" : "play.fill", "playpause", t.isPlaying ? L("Pause", "Pause") : L("Wiedergabe", "Play##island"))
                             control("forward.fill", "next track", L("Nächster Titel", "Next track"))
                         }
                         .padding(.leading, -7).padding(.top, 1)
@@ -1883,7 +1880,7 @@ struct ForecastRow: View {
         HStack(spacing: 0) {
             ForEach(Array(model.forecast.prefix(8).enumerated()), id: \.element.id) { i, h in
                 VStack(spacing: 4) {
-                    Text(i == 0 ? L("jetzt", "now") : String(Fmt.time.string(from: h.time).prefix(2)) + L(" Uhr", ":00"))
+                    Text(i == 0 ? L("jetzt", "now") : L("\(String(Fmt.time.string(from: h.time).prefix(2))) Uhr", "\(String(Fmt.time.string(from: h.time).prefix(2))):00"))
                         .font(Theme.font(TypeScale.small)).foregroundStyle(i == 0 ? Theme.text : Theme.muted)
                     WeatherIcon(symbol: h.symbol, size: 15).frame(height: 18)
                     Text("\(h.temperature)°").font(Theme.font(TypeScale.body, .medium)).monospacedDigit().foregroundStyle(Theme.text)
@@ -1974,7 +1971,7 @@ struct WeekRow: View {
         let list = today ? all.filter { $0.allDay || $0.end > model.now } : all
         let gone = all.count - list.count
         return VStack(alignment: .leading, spacing: 8) {
-            Text(Self.head.string(from: day).replacingOccurrences(of: ".", with: "", options: [], range: nil).uppercased() + L(".", ""))
+            Text(Self.head.string(from: day).replacingOccurrences(of: ".", with: "", options: [], range: nil).uppercased(with: Lang.locale) + (Lang.code == "de" ? "." : ""))
                 .font(Theme.font(TypeScale.caption, .semibold)).foregroundStyle(today ? Theme.accent : Theme.muted)
             Rectangle().fill(today ? Theme.accent.opacity(0.6) : Theme.line).frame(height: 1)
             if list.isEmpty {
@@ -1987,7 +1984,7 @@ struct WeekRow: View {
                 VStack(alignment: .leading, spacing: 0) {
                     // Das Rollen-Symbol steht in der Zeitzeile, damit es bei langen Titeln nicht allein umbricht.
                     HStack(spacing: 4) {
-                        Text(e.allDay ? L("ganztägig", "all day") : e.spansDays ? DockEvent.until(e) : running ? L("jetzt · bis \(Fmt.time.string(from: e.end))", "now · until \(Fmt.time.string(from: e.end))") : Fmt.time.string(from: e.start))
+                        Text(e.allDay ? L("ganztägig", "all day") : e.spansDays ? DockEvent.until(e) : running ? L("jetzt · bis \(Fmt.time.string(from: e.end))", "now · until \(Fmt.time.string(from: e.end))##week") : Fmt.time.string(from: e.start))
                             .font(Theme.font(TypeScale.caption, running ? .semibold : .regular)).monospacedDigit()
                         if !running, let sym = e.role.symbol { Image(systemName: sym).font(.system(size: 8.5, weight: .semibold)) }
                     }
@@ -2026,7 +2023,7 @@ struct StripDate: View {
         StripTile {
             HStack(alignment: .top, spacing: 12) {
                 VStack(alignment: .leading, spacing: -2) {
-                    Text(Self.weekday.string(from: model.now).uppercased().replacingOccurrences(of: ".", with: ""))
+                    Text(Self.weekday.string(from: model.now).uppercased(with: Lang.locale).replacingOccurrences(of: ".", with: ""))
                         .font(Theme.font(TypeScale.small, .medium)).foregroundStyle(Theme.muted)
                     Text("\(Calendar.current.component(.day, from: model.now))")
                         .font(Theme.font(TypeScale.figure, .light)).monospacedDigit().foregroundStyle(Theme.text)
@@ -2225,8 +2222,8 @@ struct ClaudeTile: View {
     /// „Heute: 4,3 Mio. Tokens · 6 Sessions · 812 Werkzeug-Aufrufe · am meisten in Notchbeacon"
     static func day(_ d: ClaudeDay) -> String {
         let n = Double(d.tokens)
-        let millions = String(format: "%.1f", n / 1_000_000)
-        let tokens = n >= 1_000_000 ? L(millions.replacingOccurrences(of: ".", with: ",", options: [], range: nil) + " Mio.", millions + "M")
+        let millions = String(format: "%.1f", locale: Lang.locale, n / 1_000_000)
+        let tokens = n >= 1_000_000 ? L("\(millions) Mio.", "\(millions)M")
             : n >= 1_000 ? L("\(Int(n / 1_000)) Tsd.", "\(Int(n / 1_000))K") : "\(d.tokens)"
         var parts = [L("Heute: \(tokens) Tokens", "Today: \(tokens) tokens"), d.sessions == 1 ? L("1 Session", "1 session") : L("\(d.sessions) Sessions", "\(d.sessions) sessions")]
         if d.tools > 0 { parts.append(L("\(d.tools) Werkzeug-Aufrufe", "\(d.tools) tool calls")) }
@@ -2359,8 +2356,7 @@ struct Meter: View {
         .frame(maxWidth: .infinity)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(pending ? L("\(limit.title): wird geladen", "\(limit.title): loading")
-            : L("\(limit.title): \(Int(limit.percent.rounded())) Prozent verbraucht\(high ? ", fast aufgebraucht" : "")",
-                "\(limit.title): \(Int(limit.percent.rounded())) percent used\(high ? ", almost used up" : "")"))
+            : L("\(limit.title): \(Int(limit.percent.rounded())) Prozent verbraucht", "\(limit.title): \(Int(limit.percent.rounded())) percent used") + (high ? L(", fast aufgebraucht", ", almost used up") : ""))
     }
 
     private func reset(_ d: Date) -> String {
@@ -2525,7 +2521,7 @@ struct MusicTile: View {
                 Spacer(minLength: 8)
                 HStack(spacing: 8) {
                     control("backward.fill", "previous track", L("Vorheriger Titel", "Previous track"))
-                    control(t.isPlaying ? "pause.fill" : "play.fill", "playpause", t.isPlaying ? "Pause" : L("Wiedergabe", "Play"), size: 30)
+                    control(t.isPlaying ? "pause.fill" : "play.fill", "playpause", t.isPlaying ? L("Pause", "Pause") : L("Wiedergabe", "Play##island"), size: 30)
                     control("forward.fill", "next track", L("Nächster Titel", "Next track"))
                 }
             }
@@ -2839,7 +2835,7 @@ struct RecordTile: View {
 
     private var info: String {
         switch model.recState {
-        case .recording: return L("läuft", "now")
+        case .recording: return L("läuft", "now##running")
         case .starting: return L("startet", "starting")
         case .saving: return L("speichert", "saving")
         default: return ""
@@ -2861,7 +2857,7 @@ struct RecordTile: View {
                 }
                 .frame(maxHeight: .infinity)
             case .starting, .saving:
-                Text(model.recState == .saving ? L("Wird gespeichert …", "Saving …") : L("Startet …", "Starting …"))
+                Text(model.recState == .saving ? L("Wird gespeichert …", "Saving …") : L("Startet …", "Starting …##recording"))
                     .font(Theme.font(TypeScale.small)).foregroundStyle(Theme.muted).frame(maxHeight: .infinity)
             case .done(let url):
                 VStack(alignment: .leading, spacing: 8) {
@@ -2912,7 +2908,7 @@ struct FocusTile: View {
     @ObservedObject var model: IslandModel
 
     var body: some View {
-        Tile(icon: "timer", title: L("Fokus", "Focus"), info: model.focusRunning ? L("läuft", "now") : model.focusPaused != nil ? L("pausiert", "paused") : L("bereit", "ready")) {
+        Tile(icon: "timer", title: L("Fokus", "Focus"), info: model.focusRunning ? L("läuft", "now##running") : model.focusPaused != nil ? L("pausiert", "paused") : L("bereit", "ready")) {
             TimelineView(.periodic(from: .now, by: 1)) { ctx in
                 let left = model.focusRemaining(at: ctx.date)
                 let total = TimeInterval(model.focusMinutes * 60)
@@ -2937,7 +2933,7 @@ struct FocusTile: View {
                     Button { model.focusAdjust(-5) } label: { Image(systemName: "minus") }.buttonStyle(RoundStyle(size: 26))
                         .help(L("5 Minuten weniger", "5 minutes less")).accessibilityLabel(L("5 Minuten weniger", "5 minutes less"))
                 }
-                Button(model.focusRunning ? "Pause" : model.focusPaused != nil ? L("Weiter", "Resume") : "Start") { model.focusToggle() }
+                Button(model.focusRunning ? L("Pause", "Pause") : model.focusPaused != nil ? L("Weiter", "Resume") : L("Start", "Start##timer")) { model.focusToggle() }
                     .buttonStyle(CapsuleStyle(primary: true, compact: true))
                 if !(model.focusRunning || model.focusPaused != nil) {
                     Button { model.focusAdjust(5) } label: { Image(systemName: "plus") }.buttonStyle(RoundStyle(size: 26))

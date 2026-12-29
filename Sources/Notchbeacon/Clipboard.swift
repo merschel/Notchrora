@@ -49,7 +49,7 @@ final class ClipboardSource {
         var clip: Clip?
         if let urls = pb.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL], !urls.isEmpty {
             let names = urls.map(\.lastPathComponent)
-            clip = Clip(text: names.count == 1 ? names[0] : L("\(names.count) Dateien: ", "\(names.count) files: ") + names.joined(separator: ", "),
+            clip = Clip(text: names.count == 1 ? names[0] : L("\(names.count) Dateien: \(names.joined(separator: ", "))", "\(names.count) files: \(names.joined(separator: ", "))"),
                         date: Date(), app: app, kind: .files(urls))
         } else if var text = pb.string(forType: .string), !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             if text.count > 20_000 { text = String(text.prefix(20_000)) }

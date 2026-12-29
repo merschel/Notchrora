@@ -53,8 +53,8 @@ enum DockEvent {
     /// Schmale Fassung: bei Einträgen über Tage nur das Ende, kurz vorher nur „in 13 Min“ (die Uhrzeit passt nicht mehr).
     static func narrowLine(_ e: CalEvent, _ text: String) -> String {
         if e.spansDays { return until(e) }
-        if text.hasPrefix("in "), let r = text.range(of: " · ") { return String(text[..<r.lowerBound]) }
-        return text
+        let parts = text.components(separatedBy: " · ")
+        return parts.count == 2 && parts[1] == Fmt.time.string(from: e.start) ? parts[0] : text
     }
 
     static func selfTest() -> [String] {
@@ -146,7 +146,7 @@ struct DockEventView: View {
 
     private var dayBlock: some View {
         VStack(spacing: -3) {
-            Text(Self.weekday.string(from: model.now).uppercased().replacingOccurrences(of: ".", with: ""))
+            Text(Self.weekday.string(from: model.now).uppercased(with: Lang.locale).replacingOccurrences(of: ".", with: ""))
                 .font(Theme.font(TypeScale.caption, .medium)).foregroundStyle(DockInk.second)
             Text("\(Calendar.current.component(.day, from: model.now))")
                 .font(Theme.font(TypeScale.display, .light)).monospacedDigit().foregroundStyle(DockInk.primary)
@@ -162,7 +162,7 @@ struct DockEventView: View {
         let soon = e.start.timeIntervalSince(model.now)
         if let c = model.leave, c.event.id == e.id, soon > -60 {
             let late = c.plan.leaveAt <= model.now
-            chip(c.plan.mode.symbol, narrow ? "" : late ? L("Los!", "Go!") : L("Los ", "Go ") + Fmt.time.string(from: c.plan.leaveAt), key: "leave", strong: late,
+            chip(c.plan.mode.symbol, narrow ? "" : late ? L("Los!", "Go!") : L("Los \(Fmt.time.string(from: c.plan.leaveAt))", "Go \(Fmt.time.string(from: c.plan.leaveAt))"), key: "leave", strong: late,
                  help: L("Route in Google Maps öffnen", "Open route in Google Maps")) {
                 if let u = Leave.mapsURL(address: c.place.address, mode: c.plan.mode) { NSWorkspace.shared.open(u) }
             }

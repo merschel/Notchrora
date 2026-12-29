@@ -1155,7 +1155,7 @@ struct MusicLipMenu: View {
                     }
                     .contentShape(Rectangle())
                 }
-                .buttonStyle(.press).help("\(model.musicFrom == .spotify ? "Spotify" : Apps.name(model.musicApp)) öffnen")
+                .buttonStyle(.press).help(L("\(model.musicFrom == .spotify ? "Spotify" : Apps.name(model.musicApp)) öffnen", "Open \(model.musicFrom == .spotify ? "Spotify" : Apps.name(model.musicApp))"))
                 if model.musicFrom == .spotify { rooms.padding(.trailing, -LipSpot.roomsOptical) }
             }
             .frame(height: LipSpot.coverSize)
@@ -1165,7 +1165,7 @@ struct MusicLipMenu: View {
             Spacer().frame(height: LipSpot.timesToKeys)
             HStack(spacing: LipSpot.keySpacing) {
                 key("backward.fill", L("Zurück", "Previous"), 13) { model.musicCommand("previous track") }
-                key(t.isPlaying ? "pause.fill" : "play.fill", t.isPlaying ? "Pause" : L("Abspielen", "Play"), 18) { model.musicCommand("playpause") }
+                key(t.isPlaying ? "pause.fill" : "play.fill", t.isPlaying ? L("Pause", "Pause") : L("Abspielen", "Play"), 18) { model.musicCommand("playpause") }
                 key("forward.fill", L("Weiter", "Next"), 13) { model.musicCommand("next track") }
             }
             .frame(maxWidth: .infinity).frame(height: LipSpot.keySize)
@@ -1187,7 +1187,7 @@ struct MusicLipMenu: View {
                 Cover(image: nil, size: LipSpot.coverSize, radius: LipSpot.itemRadius).opacity(0.5)
                 VStack(alignment: .leading, spacing: 4) {
                     Text(L("Nichts läuft", "Nothing playing")).font(Theme.font(TypeScale.body, .medium)).foregroundStyle(LipInk.title)
-                    Text(model.musicFrom == .spotify ? L("Spotify ist gerade still", "Spotify is quiet right now") : "Starte Musik im Browser").font(Theme.font(TypeScale.small)).foregroundStyle(LipInk.second)
+                    Text(model.musicFrom == .spotify ? L("Spotify ist gerade still", "Spotify is quiet right now") : L("Starte Musik im Browser", "Start music in your browser")).font(Theme.font(TypeScale.small)).foregroundStyle(LipInk.second)
                     if let h = model.musicHint {
                         let line = Text(h).font(Theme.font(TypeScale.caption)).foregroundStyle(LipInk.accent(or: LipInk.title)).lineLimit(2).fixedSize(horizontal: false, vertical: true)
                         if h == IslandModel.spotifyLocked {
@@ -1203,7 +1203,7 @@ struct MusicLipMenu: View {
                 HStack(spacing: 8) {
                     // Sofort quittieren: Nach dem Klick steht schon „Spielt gleich …“, bis Spotify spielt oder aufgibt.
                     Image(systemName: model.musicFrom == .system ? "arrow.up.right" : model.musicStarting ? "pause.fill" : "play.fill").font(.system(size: 11, weight: .bold))
-                    Text(model.musicFrom == .system ? "YouTube Music öffnen" : model.musicStarting ? L("Spielt gleich …", "Starting …") : L("Spotify fortsetzen", "Resume Spotify")).font(Theme.font(TypeScale.body, .medium))
+                    Text(model.musicFrom == .system ? L("YouTube Music öffnen", "Open YouTube Music") : model.musicStarting ? L("Spielt gleich …", "Starting …") : L("Spotify fortsetzen", "Resume Spotify")).font(Theme.font(TypeScale.body, .medium))
                 }
                 .foregroundStyle(hovered == "resume" ? Theme.onIce : LipInk.button)
                 .frame(maxWidth: .infinity).frame(height: 32)

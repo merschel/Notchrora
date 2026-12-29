@@ -142,7 +142,7 @@ enum ToClaude {
     static func detail(_ url: URL) -> String {
         let ext = url.pathExtension.uppercased()
         if url.pathExtension.lowercased() == "pdf", let doc = CGPDFDocument(url as CFURL) {
-            return L("PDF · \(doc.numberOfPages) \(doc.numberOfPages == 1 ? "Seite" : "Seiten")", "PDF · \(doc.numberOfPages) \(doc.numberOfPages == 1 ? "page" : "pages")")
+            return doc.numberOfPages == 1 ? L("PDF · 1 Seite", "PDF · 1 page") : L("PDF · \(doc.numberOfPages) Seiten", "PDF · \(doc.numberOfPages) pages")
         }
         let size = (try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize).flatMap { $0 }
         let s = size.map { ByteCountFormatter.string(fromByteCount: Int64($0), countStyle: .file) }

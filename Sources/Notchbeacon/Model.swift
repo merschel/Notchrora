@@ -209,7 +209,9 @@ struct UsageLimit: Identifiable {
 
     static func title(_ label: String) -> String {
         if label == "5 Stunden" { return L("5 Stunden", "5 hours") }
-        return L(label, label.replacingOccurrences(of: "Woche (nur ", with: "Week (").replacingOccurrences(of: "Woche", with: "Week"))
+        if label == "Woche" { return L("Woche", "Week") }
+        let only = label.replacingOccurrences(of: "Woche (nur ", with: "").replacingOccurrences(of: ")", with: "")
+        return L("Woche (nur \(only))", "Week (\(only))")
     }
 }
 
@@ -1158,11 +1160,11 @@ enum Fmt {
     static let shortDay = make(L("EE d.", "EE d"))
 
     static func until(_ date: Date, now: Date) -> String {
-        if date <= now { return L("läuft", "now") }
+        if date <= now { return L("läuft", "now##running") }
         let mins = Int(ceil(date.timeIntervalSince(now) / 60))
         if mins < 60 { return L("in \(mins) Min", "in \(mins) min") }
         if Calendar.current.isDate(date, inSameDayAs: now) { return time.string(from: date) }
-        return L("morgen ", "tomorrow ") + time.string(from: date)
+        return L("morgen \(time.string(from: date))", "tomorrow \(time.string(from: date))")
     }
 
     static func ago(_ date: Date, now: Date) -> String {

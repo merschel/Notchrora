@@ -22,7 +22,7 @@ enum UsageText {
         let time = f.string(from: d)
         if d <= now { return L("gleich frei", "resets soon") }
         if calendar.isDate(d, inSameDayAs: now) { return L("frei \(time)", "resets \(time)") }
-        if let t = calendar.date(byAdding: .day, value: 1, to: now), calendar.isDate(d, inSameDayAs: t) { return L("frei morgen \(time)", "resets \(weekday(d, f)) \(time)") }
+        if let t = calendar.date(byAdding: .day, value: 1, to: now), calendar.isDate(d, inSameDayAs: t) { return L("frei morgen \(time)", "resets \(weekday(d, f)) \(time)##tomorrow") }
         return L("frei \(weekday(d, f)) \(time)", "resets \(weekday(d, f)) \(time)")
     }
 
