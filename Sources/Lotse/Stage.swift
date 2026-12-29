@@ -28,7 +28,7 @@ final class Stage {
             for (i, p) in u.enumerated() where i < m.limits.count { m.limits[i].percent = p }
         }
         m.shelf = []
-        m.glass = real.glass; m.hasNotch = real.hasNotch; m.notchWidth = real.notchWidth; m.topInset = real.topInset
+        m.glass = real.glass; m.hasNotch = real.hasNotch; m.notchWidth = real.notchWidth; m.notchHeight = real.notchHeight; m.topInset = real.topInset
         m.islandSize = real.islandSize
         m.dockEventHint = real.dockEventHint; m.dockMusicHint = real.dockMusicHint; m.islandVisible = real.islandVisible
         target = m.mode

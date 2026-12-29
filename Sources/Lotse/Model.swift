@@ -366,6 +366,8 @@ final class IslandModel: ObservableObject {
     @Published var hasNotch = false
     @Published var notchWidth: CGFloat = 0
     @Published var topInset: CGFloat = 28
+    /// Height of the notch itself. The menu bar may end 1 pt lower (`IslandController.stripHeight`), `topInset` goes down to there.
+    @Published var notchHeight: CGFloat = 0
 
     @Published var notices: [Notice] = []        // gespiegelte System-Mitteilungen
     @Published var peekNotice: Notice?

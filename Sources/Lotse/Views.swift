@@ -304,7 +304,7 @@ struct IslandShape: Shape {
         // Growing out of the notch everything below begins at zero, so no curve is ever larger than its room.
         let below = max(0, r.height - strip), side = max(0, (right - left - neck) / 2) * open
         let nl = left + side, nr = right - side
-        let start = (strip + min(Self.gap, below * 0.4)) * open
+        let start = (min(strip, r.height) + min(Self.gap, below * 0.4)) * open
         let f = min(Self.flare, start, side / 2), t = min(Self.top, max(0, r.height - start) / 2, side - f)
         // Closed there is no body yet: then the lower corners are those of the notch itself.
         let closed = r.height / 2 * max(0, 1 - side / 16)
@@ -667,6 +667,11 @@ struct IslandView: View {
     /// Am Notch liegt die Leuchtlinie um ihre halbe Breite tiefer: So schließt sie genau an die schwarze Unterkante an (`stripHeight`),
     /// die unter der Aussparung liegt. Mit mehr Abstand blieb dazwischen ein Streifen Hintergrund stehen.
     static let chin: CGFloat = 0.7
+    /// Height of the closed island. „Nur Licht“ hides it completely behind the notch: down to the lower edge of the menu bar it stuck out by 1 pt,
+    /// and only in the middle, because its black is narrower than the notch by the ears (29.12.2026).
+    static func strip(_ m: IslandModel) -> CGFloat {
+        m.lightOnly && m.mode == .compact && m.notchHeight > 0 && NotchWings.width(m) == 0 ? min(m.notchHeight, m.topInset) : m.topInset
+    }
     /// Height of the head in the bubble.
     static let bubbleHead: CGFloat = 40
 
@@ -681,7 +686,7 @@ struct IslandView: View {
     @ViewBuilder private var trail: some View {
         if model.lightOnly {
             if model.mode == .compact, !model.morphing {
-                NotchLight(model: model).offset(y: NotchLight.below + IslandView.chin)
+                NotchLight(model: model).offset(y: NotchLight.below)
                     .allowsHitTesting(false).transition(Motion.follow)
             }
         } else if model.mode == .compact, !model.morphing, !model.discreet, model.wave != .off,
@@ -704,7 +709,7 @@ struct IslandView: View {
         VStack(spacing: 0) {
             // As a bubble the head stands in the body below the notch, otherwise beside it in the menu bar.
             if model.bubble, model.mode != .compact { Color.clear.frame(height: model.topInset + IslandShape.gap) }
-            TopRow(model: model).frame(height: model.bubble && model.mode != .compact ? model.mode == .expanded ? Self.bubbleHead : Self.bubbleHead - 6 : model.topInset)
+            TopRow(model: model).frame(height: model.bubble && model.mode != .compact ? model.mode == .expanded ? Self.bubbleHead : Self.bubbleHead - 6 : Self.strip(model))
                 // Während `IslandStage` die Form führt, springt der Aufbau; Reiter und Text der Kopfzeile blenden trotzdem ineinander.
                 .transaction { if model.morphing { $0.animation = Motion.small } }
             switch model.mode {
@@ -733,7 +738,7 @@ struct IslandView: View {
         .frame(width: width)
         .fixedSize(horizontal: false, vertical: true)
         .modifier(IslandSurface(style: model.glass, compact: model.mode == .compact, expanded: model.mode == .expanded, away: model.morphing, bareEdge: model.lightOnly && model.mode == .compact,
-                                notch: model.hasNotch, topInset: model.topInset, radius: radius,
+                                notch: model.hasNotch, topInset: Self.strip(model), radius: radius,
                                 neck: model.bubble ? model.notchWidth : 0, open: model.bubble && NotchWings.width(model) > 0 && model.mode == .compact ? 0 : 1))
         // „Bewegung reduzieren“: Die Insel springt auf ihre Größe und blendet nur ein.
         .modifier(ReducedFade(value: model.mode, strip: model.bubble ? 0 : model.topInset, radius: 11))

@@ -169,16 +169,17 @@ final class IslandController {
             // Die Menüleiste ist am MacBook 1 pt höher als die Aussparung (39 statt 38), Fenster beginnen erst darunter. Nur so hoch wie die
             // Aussparung ließ die Insel dort einen Spalt, durch den das Hintergrundbild schien: Die Unterkante wirkte schief.
             model.topInset = Self.stripHeight(notch: notchH, menu: menuH)
+            model.notchHeight = notchH
             // Die Aussparung sitzt nicht immer genau in der Bildschirmmitte (MacBook Pro 14": 1,5 pt nach rechts).
             notchShift = l.width + model.notchWidth / 2 - s.frame.width / 2
         } else {
-            model.notchWidth = 0
+            model.notchWidth = 0; model.notchHeight = 0
             model.topInset = min(max(menuH, 26), 34)
             notchShift = 0
         }
         if FilmState.active {
             // Im Film sitzt die Insel immer an einem Notch – auch wenn dieser Bildschirm keinen hat.
-            model.hasNotch = true; model.notchWidth = 185; model.topInset = 32
+            model.hasNotch = true; model.notchWidth = 185; model.notchHeight = 32; model.topInset = 32
             let k = FilmState.scale, w = Self.size.width * k, fh = 880 * k
             panel.setFrame(NSRect(x: s.frame.midX - w / 2, y: s.frame.maxY - fh, width: w, height: fh), display: true)
             panel.orderFrontRegardless()
@@ -770,7 +771,7 @@ enum Demo {
         if CommandLine.arguments.contains("--amber") { Theme.palette = .amber }
         if let i = CommandLine.arguments.firstIndex(of: "--palette"), i + 1 < CommandLine.arguments.count,
            let p = Palette(rawValue: CommandLine.arguments[i + 1]) { Theme.palette = p }
-        m.hasNotch = notch; m.notchWidth = notch ? 185 : 0; m.topInset = notch ? 32 : 28
+        m.hasNotch = notch; m.notchWidth = notch ? 185 : 0; m.notchHeight = notch ? 32 : 0; m.topInset = notch ? 32 : 28
         // LOTSE_ISLAND=slim|light, LOTSE_SLIM=1 as before.
         let env = ProcessInfo.processInfo.environment
         m.islandSize = env["LOTSE_ISLAND"].flatMap(IslandSize.init) ?? (env["LOTSE_SLIM"] != nil ? .slim : .wide)
@@ -1101,7 +1102,7 @@ enum Demo {
             // „Nur Licht“ hides behind the real notch; the picture needs one of its own.
             .overlay(alignment: .top) {
                 if m.lightOnly, m.mode == .compact {
-                    UnevenRoundedRectangle(bottomLeadingRadius: 10, bottomTrailingRadius: 10).fill(.black).frame(width: m.notchWidth, height: m.topInset)
+                    UnevenRoundedRectangle(bottomLeadingRadius: 10, bottomTrailingRadius: 10).fill(.black).frame(width: m.notchWidth, height: m.notchHeight)
                 }
             }
             .background(LinearGradient(colors: wall, startPoint: .topLeading, endPoint: .bottomTrailing))

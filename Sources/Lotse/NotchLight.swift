@@ -381,7 +381,7 @@ struct NotchLight: View {
         let recording = if case .recording = model.recState { true } else { false }
         // With wings the island itself is the edge; its black is narrower than its frame by the ears of `NotchShape`.
         let wide = NotchWings.width(model) > 0, width = wide ? IslandView.compactWidth(model) - 2 * NotchShape.earWidth : model.notchWidth
-        let edge = NotchEdge(left: Self.beside, width: width, strip: model.topInset + IslandView.chin, radius: wide ? 11 : 10, spare: recording ? 14 : 0,
+        let edge = NotchEdge(left: Self.beside, width: width, strip: IslandView.strip(model), radius: wide ? 11 : 10, spare: recording ? 14 : 0,
                              strength: state == .waiting ? 1 : model.auroraStrength, paint: model.lightPaint)
         ZStack(alignment: .topLeading) {
             if let look = state.look { Glow(look: look, plan: plan, edge: edge).transition(.opacity.animation(Motion.fade)) }
@@ -1408,6 +1408,16 @@ extension NotchLight {
                 let red = (4..<9).allSatisfy { y in let (r, g, b) = px.rgb(to + 3, y); return r > 235 && (90...140).contains(g) && (85...130).contains(b) }
                 check(red == recording, "\(tag): Mitschnitt \(red ? "zu viel" : "fehlt oben rechts")")
             }
+        }
+
+        // A menu bar 1 pt higher than the notch, as on the MacBook: closed there is no black below the notch, the light begins right at it.
+        for (mode, wide) in [("light-work", false), ("light-plan", false), ("light-done", false), ("light-rest", false), ("light-ask", true)] {
+            let m = Demo.build(mode: mode, notch: true).0
+            m.notchHeight = 32; m.topInset = 33
+            guard let img = LayoutCheck.render(m), let px = LayoutCheck.Pixels(img) else { check(false, "\(mode): kein Bild"); continue }
+            let xs = (px.w / 2 - 72)..<(px.w / 2 + 72), black = xs.filter { px.lum($0, 32) < 40 }.count
+            check(wide ? black == xs.count : black == 0, "\(mode): Schwarz steht unter dem Notch \(wide ? "nicht über die ganze Breite" : "über") (\(black) von \(xs.count))")
+            check(m.lightOnly && xs.allSatisfy { px.lum($0, 30) < 40 }, "\(mode): Insel endet schon über der Unterkante des Notch")
         }
 
         // A new prompt starts without the steps of the last one, but goes on with them if Claude does.
