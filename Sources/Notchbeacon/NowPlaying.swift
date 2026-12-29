@@ -209,7 +209,8 @@ final class NowPlayingSource {
         win.isReleasedWhenClosed = false; win.contentView = v
         defer { win.contentView = nil; win.close() }
         v.setOpen(true)
-        check(v.toneState.moving && v.toneState.rest == 0, "Farbe der Lippe blendet beim Öffnen nicht aus")
+        // With "Reduce motion" the lip does not grow, so its colour has nothing to fade along with. GitHub's Macs run that way.
+        check(v.toneState.moving != Motion.reduced && v.toneState.rest == 0, "Farbe der Lippe blendet beim Öffnen nicht aus")
         v.setOpen(false, animated: false)
         check(!v.toneState.moving && v.toneState.rest == 0, "Farbe der Lippe bleibt am Menü stehen")
         s.show(.broken)
