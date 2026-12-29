@@ -61,6 +61,9 @@ EOF
 cp -R Resources/*.lproj "$APP/Contents/Resources/"
 # Fortlaufende Nummer aus der Git-Historie: Daran lässt sich ein Update erkennen.
 /usr/libexec/PlistBuddy -c "Set :CFBundleVersion $(git rev-list --count HEAD 2>/dev/null || echo 1)" "$APP/Contents/Info.plist"
+# Die Version steht im letzten Tag (v1.2 → 1.2), siehe docs/release.md. Ohne Tag bleibt es bei 1.0.
+VERSION=$(git describe --tags --abbrev=0 --match 'v[0-9]*' 2>/dev/null | sed 's/^v//')
+[ -z "$VERSION" ] || /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString $VERSION" "$APP/Contents/Info.plist"
 xattr -cr "$APP"   # Finder-Attribute würden die Signatur verhindern
 if [ "$CERT" = 1 ]; then
     codesign --force --sign "$IDENTITY" "$APP"
