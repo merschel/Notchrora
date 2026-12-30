@@ -29,6 +29,13 @@ enum DockShelfLayout {
             if tileRadius(h) < 3 { out.append("Ablage am Dock (\(Int(h)) pt): Kachelradius nur \(tileRadius(h)) pt") }
             if width(count: 3, height: h) != 2 * padding(h) + 3 * tile(h) + 2 * spacing { out.append("Ablage am Dock (\(Int(h)) pt): Breite für 3 Kacheln stimmt nicht") }
         }
+        // Only the address of the file may go out. Any content type besides makes a new file with a name of its own out of it.
+        for path in ["/System/Library/Desktop Pictures/Solid Colors/Teal.png", "/etc/hosts", "/Applications"] {
+            let types = ShelfItem(url: URL(fileURLWithPath: path), added: Date()).dragged.registeredTypeIdentifiers
+            if !types.contains("public.file-url") || !Set(types).isSubset(of: ["public.file-url", "public.url"]) {
+                out.append("Ablage: Herausziehen gibt \(types) statt der Datei weiter, sie bekäme einen neuen Namen")
+            }
+        }
         let url = URL(fileURLWithPath: "/System/Library/Desktop Pictures/Solid Colors/Teal.png")
         if FileManager.default.fileExists(atPath: url.path), picture(url) !== picture(url) { out.append("Ablage am Dock: Vorschau wird jedes Mal neu gelesen") }
         return out
@@ -142,7 +149,7 @@ struct DockShelfView: View {
         .contentShape(Rectangle())
         .onHover { h in withAnimation(.easeOut(duration: 0.15)) { hovered = h ? item.id : (hovered == item.id ? nil : hovered) } }
         // Herausziehen in jede App; ein Doppelklick öffnet die Datei.
-        .onDrag { NSItemProvider(contentsOf: item.url) ?? NSItemProvider() }
+        .onDrag { item.dragged }
         .onTapGesture(count: 2) { NSWorkspace.shared.open(item.url) }
         .help(item.url.lastPathComponent)
     }

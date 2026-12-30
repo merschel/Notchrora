@@ -122,6 +122,10 @@ struct ShelfItem: Identifiable, Equatable {
     var url: URL
     var added: Date
 
+    /// What leaves the shelf when it is dragged out: the file itself. With its content (`NSItemProvider(contentsOf:)`) SwiftUI promises a new
+    /// file named after its type, and a picture arrived as „PNG image.png“.
+    var dragged: NSItemProvider { NSItemProvider(object: url as NSURL) }
+
     static func load() -> [ShelfItem] {
         let raw = UserDefaults.standard.array(forKey: "shelf") as? [[String: Any]] ?? []
         return raw.compactMap { d in
