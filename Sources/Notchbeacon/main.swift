@@ -125,7 +125,7 @@ final class IslandController {
         flares = model.$flare.removeDuplicates().sink { [weak self] f in
             guard let self else { return }
             guard let f, self.panel.isOnActiveSpace, let s = self.panel.screen ?? NSScreen.screens.first else { self.flare.clear(); return }
-            self.flare.show(f, on: s.frame, middle: self.panel.frame.midX, late: f.look == .waiting, behind: self.panel)
+            self.flare.show(f, on: s.frame, middle: self.panel.frame.midX, edge: MainActor.assumeIsolated { .of(self.model) }, late: f.look == .waiting, behind: self.panel)
         }
         reposition()
         NotificationCenter.default.addObserver(

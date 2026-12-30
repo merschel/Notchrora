@@ -321,6 +321,13 @@ struct NotchEdge: Equatable {
     var paint = 0
     var stretch: CGFloat { 1 + CGFloat(strength - 1) * 0.6 }
 
+    /// The edge the light of `m` sits on. With wings the island itself is the edge; its black is narrower than its frame by the ears of `NotchShape`.
+    @MainActor static func of(_ m: IslandModel) -> NotchEdge {
+        let wide = NotchWings.width(m) > 0, recording = if case .recording = m.recState { true } else { false }
+        return NotchEdge(left: NotchLight.beside, width: wide ? IslandView.compactWidth(m) - 2 * NotchShape.earWidth : m.notchWidth, strip: IslandView.strip(m),
+                         radius: wide ? 11 : 10, spare: recording ? 14 : 0, strength: NotchState.of(m) == .waiting ? 1 : m.auroraStrength, paint: m.lightPaint)
+    }
+
     /// The whole picture: the notch and the room around it.
     var room: CGSize { CGSize(width: left + width + NotchLight.beside, height: strip + NotchLight.below) }
     var side: CGFloat { max(0, strip - radius) }
@@ -407,10 +414,7 @@ struct NotchLight: View {
     var body: some View {
         let state = NotchState.of(model), plan = state.look?.wanders == true ? PlanSteps.of(model) : nil
         let recording = if case .recording = model.recState { true } else { false }
-        // With wings the island itself is the edge; its black is narrower than its frame by the ears of `NotchShape`.
-        let wide = NotchWings.width(model) > 0, width = wide ? IslandView.compactWidth(model) - 2 * NotchShape.earWidth : model.notchWidth
-        let edge = NotchEdge(left: Self.beside, width: width, strip: IslandView.strip(model), radius: wide ? 11 : 10, spare: recording ? 14 : 0,
-                             strength: state == .waiting ? 1 : model.auroraStrength, paint: model.lightPaint)
+        let edge = NotchEdge.of(model), width = edge.width
         ZStack(alignment: .topLeading) {
             if let look = state.look { Glow(look: look, plan: plan, edge: edge).transition(.opacity.animation(Motion.fade)) }
             if let plan, let look = state.look { PlanLine(plan: plan, look: look, edge: edge).transition(.opacity.animation(Motion.fade)) }
@@ -419,8 +423,8 @@ struct NotchLight: View {
             if recording { RecordTab(edge: edge) }
         }
         .frame(width: width + 2 * Self.beside, height: edge.strip + Self.below, alignment: .topLeading)
-        .background(alignment: .top) { // In the app the curtain has its own window (`FlareWindow`); here only for previews.
-            if !LightRing.live, let f = model.flare { FlareCurtain.picture(f.look).frame(width: 1512, height: 246) } }
+        .background(alignment: .top) { // In the app the big light has its own window (`FlareWindow`); here only for previews.
+            if !LightRing.live, let f = model.flare { FlareLight.picture(f.look, edge, screen: 982).fixedSize() } }
         .onChange(of: Flare.Cue.of(model), initial: true) { _, cue in model.light(cue) }
         // The light takes its new place at once; only its brightness moves. Growing frame by frame it would be drawn anew each time.
         .transaction(value: width) { $0.animation = nil }
@@ -544,7 +548,7 @@ struct NotchLight: View {
             return Double(max(0, 1 - up / (look == .waiting ? 40 : 17))) * (steps ? Self.power : 1)
         }
         /// Light over its own length: bright and pale at the notch, then its colour, at the far end the deep tone.
-        private static func fading(_ c: Color, _ k: Double) -> Gradient {
+        static func fading(_ c: Color, _ k: Double) -> Gradient {
             let deep = LightColor.deep(c)
             func stop(_ c: Color, _ k: Double, _ at: CGFloat) -> Gradient.Stop { .init(color: c.opacity(min(1, k)), location: at) }
             return Gradient(stops: [stop(tone([c, .white], 0.18), k, 0), stop(c, k * 0.8, 0.26), stop(tone([c, deep], 0.7), k * 0.55, 0.55), stop(deep, k * 0.27, 0.8), stop(deep, 0, 1)])
@@ -830,7 +834,7 @@ struct PlanMask: View {
 
 // MARK: - Flare
 
-/// When Claude is done or needs you, the light flares up once, a quarter of the screen high, so that nobody misses it. Then the usual light
+/// When Claude is done or needs you, the light flares up once, down to a quarter of the screen, so that nobody misses it. Then the usual light
 /// remains. Clicks go through as everywhere.
 struct Flare: Equatable {
     let id = UUID()
@@ -861,67 +865,93 @@ struct Flare: Equatable {
         /// The moment moves on with every sign of life; the occasion stays the same.
         static func == (a: Cue, b: Cue) -> Bool { a.key == b.key && a.look == b.look }
     }
-
-    /// The whole width of the screen, a quarter of its height.
-    static func size(_ screen: CGSize) -> CGSize { CGSize(width: screen.width, height: (screen.height / 4).rounded()) }
 }
 
-/// A curtain of northern lights along the upper edge of the screen: upright veils, longest at the notch, shorter and fainter to both sides,
-/// with a wavy lower edge. No slanted rays: they look like the cone of a lamp.
-struct FlareCurtain: View {
+/// The light around the notch, only much larger: it stands upright on the same edge at every place, so it falls straight down below the notch,
+/// opens like a fan around the corners and points sideways at the sides.
+struct FlareLight: View {
     /// −1: the broad glow with its shadow; otherwise every third veil.
     var fold: Int
     var look: NotchLight.Look
+    /// The edge of the small light, moved to the right by the room this one needs.
+    var edge: NotchEdge
+    /// How far it reaches below the notch. At the sides it reaches as far as `edge.left`, in the same proportion as the small light.
+    var down: CGFloat
     static let folds = 3
 
-    /// All of it on top of each other, at its brightest.
-    static func picture(_ look: NotchLight.Look) -> some View {
-        ZStack { ForEach(-1..<folds, id: \.self) { FlareCurtain(fold: $0, look: look) } }
+    init(fold: Int, look: NotchLight.Look, edge e: NotchEdge, screen height: CGFloat) {
+        self.fold = fold; self.look = look; edge = e
+        down = (height / 4).rounded() - e.strip
+        edge.left = (down * look.side / look.full).rounded()
     }
 
-    /// 1 at the notch, 0 at the sides of the screen (`u` −1…1).
-    static func swell(_ u: Double) -> Double { pow(max(0, cos(u * .pi / 2)), 0.8) }
-    /// Lower edge in parts of the height: two slow waves, so that it hangs in folds.
-    static func reach(_ u: Double) -> Double {
-        (0.34 + 0.66 * swell(u)) * (0.82 + 0.11 * sin(u * 8.3 + 0.9) + 0.07 * sin(u * 19 + 2.1))
+    var size: CGSize { CGSize(width: edge.width + 2 * edge.left, height: edge.strip + down) }
+
+    /// All of it on top of each other, at its brightest.
+    static func picture(_ look: NotchLight.Look, _ edge: NotchEdge, screen: CGFloat) -> some View {
+        ZStack { ForEach(-1..<folds, id: \.self) { FlareLight(fold: $0, look: look, edge: edge, screen: screen) } }
+    }
+
+    /// Walking along the edge in even steps would leave the fan at the corners with a handful of broad beams. So the way (0…1) is measured
+    /// further out, where the light has opened.
+    func place(_ way: CGFloat) -> CGFloat {
+        let open = 1 + down * 0.6 / edge.radius
+        let parts = [(edge.side, 1), (edge.arc, open), (edge.flat, 1), (edge.arc, open), (edge.side, 1)]
+        var left = way * parts.reduce(0) { $0 + $1.0 * $1.1 }, s: CGFloat = 0
+        for (long, k) in parts {
+            if left <= long * k { return s + left / k }
+            left -= long * k; s += long
+        }
+        return edge.length
+    }
+    /// How far the light reaches at `s`; two slow waves, so that its end hangs in folds.
+    func reach(_ s: CGFloat, _ way: CGFloat) -> CGFloat {
+        let u = Double(way) * 2 - 1
+        return (edge.left + (down - edge.left) * edge.bottom(s)) * CGFloat(0.88 + 0.07 * sin(u * 8.3 + 0.9) + 0.04 * sin(u * 19 + 2.1))
     }
 
     var body: some View {
-        Canvas { g, size in
+        Canvas { g, _ in
             typealias V = NotchLight.Veils
-            let tones = look.tones, n = max(24, Int(size.width / 9)), step = size.width / CGFloat(n), foot = Double(size.height) * 0.96
-            /// An upright veil: brightest in its upper half, softly running out below.
-            func veil(_ c: GraphicsContext, _ x: CGFloat, _ w: CGFloat, _ h: CGFloat, _ color: Color, _ k: Double) {
-                c.fill(Path(CGRect(x: x - w / 2, y: 0, width: w, height: h)), with: .linearGradient(
-                    Gradient(stops: [.init(color: color.opacity(k * 0.75), location: 0), .init(color: color.opacity(k), location: 0.3),
-                                     .init(color: color.opacity(k * 0.6), location: 0.65), .init(color: color.opacity(0), location: 1)]),
-                    startPoint: .zero, endPoint: CGPoint(x: 0, y: h)))
+            let tones = look.tones, n = 110
+            /// A piece of light between two places of the way, `long` parts of the reach there.
+            func veil(_ c: GraphicsContext, _ a: CGFloat, _ b: CGFloat, _ long: CGFloat, _ light: Gradient) {
+                let way = (a + b) / 2, s = place(way), m = edge.at(s), h = reach(s, way) * long
+                func out(_ w: CGFloat, _ d: CGFloat) -> CGPoint { let e = edge.at(place(min(1, max(0, w)))); return CGPoint(x: e.p.x + e.n.dx * d, y: e.p.y + e.n.dy * d) }
+                var path = Path()
+                path.move(to: out(a, -6)); path.addLine(to: out(a, h)); path.addLine(to: out(b, h)); path.addLine(to: out(b, -6)); path.closeSubpath()
+                c.fill(path, with: .linearGradient(light, startPoint: m.p, endPoint: out(way, h)))
             }
             var dark = g, glow = g, soft = g
-            dark.addFilter(.blur(radius: 12)); glow.addFilter(.blur(radius: 8)); soft.addFilter(.blur(radius: 2.5))
+            dark.addFilter(.blur(radius: 10)); glow.addFilter(.blur(radius: 6)); soft.addFilter(.blur(radius: 2.5))
             for i in 0..<n {
-                let x = (CGFloat(i) + 0.5) * step, at = Double(x / size.width), u = 2 * at - 1, k = Self.swell(u), h = CGFloat(foot * Self.reach(u))
+                let step = 1 / CGFloat(n), way = (CGFloat(i) + 0.5) * step, s = place(way)
+                // As with the small light the sides grow fainter towards the edge of the screen.
+                let k = Double(1 - max(0, edge.side - min(s, edge.length - s)) / 40), color = V.tone(tones, Double(way))
                 if fold < 0 {
-                    veil(dark, x, step + 1, h, .black, 0.28 * k)
-                    veil(glow, x, step + 1, h * 0.94, V.tone(tones, at), 0.8 * k)
+                    let a = way - step * 0.52, b = way + step * 0.52
+                    veil(dark, a, b, 1, Gradient(stops: [(1, 0), (0.6, 0.4), (0, 1)].map { .init(color: .black.opacity(0.28 * k * $0.0), location: $0.1) }))
+                    veil(glow, a, b, 0.96, V.fading(color, 0.8 * k))
                 } else if i % Self.folds == fold {
-                    veil(soft, x + CGFloat(V.noise(i, 21) - 0.5) * step, step * (0.4 + 1.1 * CGFloat(V.noise(i, 23))), h * (0.66 + 0.34 * CGFloat(V.noise(i, 25))),
-                         V.tone([V.tone(tones, at), .white], 0.25), (0.35 + 0.65 * V.noise(i, 27)) * k)
+                    let x = way + CGFloat(V.noise(i, 21) - 0.5) * step, w = step * (0.4 + 1.1 * CGFloat(V.noise(i, 23)))
+                    veil(soft, x - w / 2, x + w / 2, 0.66 + 0.34 * CGFloat(V.noise(i, 25)), V.fading(V.tone([color, .white], 0.25), (0.35 + 0.65 * V.noise(i, 27)) * k))
                 }
             }
         }
+        .frame(width: size.width, height: size.height)
     }
 }
 
 /// Runs once and is empty afterwards; like all light moved by the window server.
 final class FlareLayerView: NotchLayerView {
-    private let look: NotchLight.Look, size: CGSize, wait: Double
+    private let light: FlareLight, wait: Double
+    let size: CGSize
     private var started = false
     override var wanted: CGSize? { size }
 
     /// `wait`: the island first has to grow to the sides, and a new window has to settle.
-    init(look: NotchLight.Look, size: CGSize, wait: Double) {
-        self.look = look; self.size = size; self.wait = wait
+    init(look: NotchLight.Look, edge: NotchEdge, screen: CGFloat, wait: Double) {
+        light = FlareLight(fold: -1, look: look, edge: edge, screen: screen); size = light.size; self.wait = wait
         super.init(frame: CGRect(origin: .zero, size: size))
     }
     required init?(coder: NSCoder) { fatalError() }
@@ -933,14 +963,17 @@ final class FlareLayerView: NotchLayerView {
         defer { CATransaction.commit() }
         root.frame = CGRect(origin: .zero, size: size)
         let now = CACurrentMediaTime()
-        for k in -1..<FlareCurtain.folds {
+        for k in -1..<FlareLight.folds {
             // Large and soft: single resolution is enough.
-            let l = Self.layer(Self.image(FlareCurtain(fold: k, look: look), size, 1), size, 1)
+            var part = light; part.fold = k
+            let l = Self.layer(Self.image(part, size, 1), size, 1)
             l.anchorPoint = CGPoint(x: 0.5, y: 0); l.position = CGPoint(x: size.width / 2, y: 0); l.opacity = 0
-            // It runs out from the notch to both sides while it falls. Afterwards the veils drift on, each picture at its own speed.
+            // It starts as large as the notch, hidden behind it, and grows out of it on all sides; then every picture grows on at its own speed.
+            // Never larger than drawn: a gap would open between the notch and the light.
             let wide = CAKeyframeAnimation(keyPath: "transform.scale.x"), long = CAKeyframeAnimation(keyPath: "transform.scale.y"), shine = CAKeyframeAnimation(keyPath: "opacity")
-            let drift = 0.03 * Double(k + 2)
-            wide.values = [0.14, 1, 1 + drift / 2, 1 + drift]; long.values = [0.2, 1, 1.02, 0.96]; shine.values = [0, 1, 0.9, 0]
+            let grown = 1 - 0.02 * Double(k + 2)
+            wide.values = [Double(light.edge.width / size.width), grown, (1 + grown) / 2, 1]; long.values = [Double(light.edge.strip / size.height), grown, (1 + grown) / 2, 1]
+            shine.values = [0, 1, 0.9, 0]
             for a in [wide, long, shine] {
                 a.keyTimes = [0, 0.26, 0.55, 1]; a.timingFunctions = [.easeOut, .linear, .easeInEaseOut].map { CAMediaTimingFunction(name: $0) }
             }
@@ -952,30 +985,34 @@ final class FlareLayerView: NotchLayerView {
         }
     }
 
-    /// `--ring-compare`: the movement as a strip of pictures on black.
+    /// `--ring-compare`: the movement as pictures on black, around the notch and around the island grown to the sides.
     @MainActor static func film(_ dir: URL) {
-        let size = Flare.size(CGSize(width: 1512, height: 982))
-        for (name, look) in [("gold", NotchLight.Look.waiting), ("fertig", .finished)] {
+        for (name, look, width) in [("gold", NotchLight.Look.waiting, CGFloat(520)), ("fertig", .finished, 185)] {
             for (i, t) in [0.12, 0.35, 0.7, 1.3, 2.0].enumerated() {
-                let v = FlareLayerView(look: look, size: size, wait: 0)
-                v.build(size, 1)
-                guard let image = LayerPicture.take(v.root, size, at: CACurrentMediaTime() + t, scale: 1) else { continue }
-                try? NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:])?.write(to: dir.appendingPathComponent("vorhang-\(name)-\(i).png"))
+                let v = FlareLayerView(look: look, edge: NotchEdge(left: 0, width: width, strip: 33.7), screen: 982, wait: 0)
+                v.build(v.size, 1)
+                // The island in front of it.
+                let island = CALayer(), e = v.light.edge
+                island.frame = CGRect(x: e.left, y: -e.radius, width: e.width, height: e.strip + e.radius); island.cornerRadius = e.radius; island.backgroundColor = .black
+                v.root.addSublayer(island)
+                guard let image = LayerPicture.take(v.root, v.size, at: CACurrentMediaTime() + t, scale: 1) else { continue }
+                try? NSBitmapImageRep(cgImage: image).representation(using: .png, properties: [:])?.write(to: dir.appendingPathComponent("aufleuchten-\(name)-\(i).png"))
             }
         }
     }
 }
 
-/// The curtain has a window of its own, as wide as the screen and right behind the island. It never takes a click. Once there it stays, empty:
+/// The big light has a window of its own right behind the island. It never takes a click. Once there it stays, empty:
 /// macOS takes a new window off the screen again for about 0.13 s right after it has appeared, which made the light flicker (28.12.2026).
 final class FlareWindow {
     private var panel: NSPanel?
     static let settle = 0.2
 
-    func show(_ f: Flare, on screen: NSRect, middle: CGFloat, late: Bool, behind island: NSWindow) {
-        let size = Flare.size(screen.size), new = panel == nil, p = panel ?? IslandPanel()
+    func show(_ f: Flare, on screen: NSRect, middle: CGFloat, edge: NotchEdge, late: Bool, behind island: NSWindow) {
+        let new = panel == nil, p = panel ?? IslandPanel()
+        let light = FlareLayerView(look: f.look, edge: edge, screen: screen.height, wait: (late ? 0.25 : 0) + (new ? Self.settle : 0)), size = light.size
         p.setFrame(NSRect(x: middle - size.width / 2, y: screen.maxY - size.height, width: size.width, height: size.height), display: false)
-        p.contentView = FlareLayerView(look: f.look, size: size, wait: (late ? 0.25 : 0) + (new ? Self.settle : 0))
+        p.contentView = light
         p.order(.below, relativeTo: island.windowNumber)
         panel = p
     }
@@ -1584,11 +1621,24 @@ extension NotchLight {
         f.sessions[0].doneAt = Date(); f.sessions[0].tookSeconds = 40; f.meetingSetting = .on; check(!flashes(), "Aufleuchten in der Besprechung")
         f.meetingSetting = .off; f.setHover(true); f.setHover(false); check(!flashes(), "schon Gesehenes leuchtet auf")
         f.flare = nil
-        let full = Flare.size(CGSize(width: 1512, height: 982))
-        check(full.width == 1512 && abs(full.height - 245.5) < 1, "Aufleuchten ist nicht ein Viertel des Bildschirms: \(full)")
-        check((0...100).allSatisfy { FlareCurtain.reach(Double($0) / 50 - 1) <= 1 } && FlareCurtain.swell(1) < 0.01 && FlareCurtain.swell(0.6) > 0.5, "Vorhang wird abgeschnitten oder reicht nicht zur Seite")
-        let look = FlareLayerView(look: .waiting, size: full, wait: 0.25); look.build(full, 1)
-        check(look.root.sublayers?.count == FlareCurtain.folds + 1 && look.root.sublayers?.allSatisfy { $0.opacity == 0 && $0.animation(forKey: "flare") != nil } == true, "Vorhang bewegt sich nicht oder bleibt stehen")
+        // The big light is the small one, only larger: upright on the same edge, around the notch and around the island grown to the sides.
+        for (look, width) in [(Look.waiting, CGFloat(520)), (.finished, 185)] {
+            let small = NotchEdge(left: beside, width: width, strip: 33), big = FlareLight(fold: -1, look: look, edge: small, screen: 982), size = big.size, e = big.edge
+            check(abs(size.height - 245.5) < 1 && size.width < 1512 && abs(e.left / big.down - look.side / look.full) < 0.01, "Aufleuchten hat nicht die Form des kleinen Lichts: \(size)")
+            let r = ImageRenderer(content: FlareLight.picture(look, small, screen: 982).background(Color.black)); r.scale = 1
+            guard let image = r.cgImage, let px = LayoutCheck.Pixels(image) else { check(false, "kein Bild vom Aufleuchten"); continue }
+            func light(_ x: Int, _ y: Int) -> Int { let (r, g, b) = px.rgb(min(px.w - 1, max(0, x)), min(px.h - 1, max(0, y))); return max(r, g, b) }
+            for s in [e.side * 0.8, e.side + e.arc / 2, e.length / 2, e.length - e.side - e.arc / 2, e.length - e.side * 0.8] {
+                let q = e.at(s), far = (e.left + (big.down - e.left) * e.bottom(s)) * 0.35
+                check(light(Int(q.p.x + q.n.dx * far), Int(q.p.y + q.n.dy * far)) > 70, "Aufleuchten strahlt bei \(Int(s)) von \(Int(e.length)) nicht vom Rand weg")
+            }
+            check((0..<px.w).allSatisfy { light($0, px.h - 1) < 8 } && (0..<px.h).allSatisfy { light(0, $0) < 8 && light(px.w - 1, $0) < 8 }, "Aufleuchten ist am Rand abgeschnitten")
+            let v = FlareLayerView(look: look, edge: small, screen: 982, wait: 0.25); v.build(v.size, 1)
+            let parts = v.root.sublayers ?? [], moves = parts.compactMap { ($0.animation(forKey: "flare") as? CAAnimationGroup)?.animations as? [CAKeyframeAnimation] }
+            check(parts.count == FlareLight.folds + 1 && moves.count == parts.count && parts.allSatisfy { $0.opacity == 0 }, "Aufleuchten bewegt sich nicht oder bleibt stehen")
+            let sizes = moves.joined().filter { $0.keyPath != "opacity" }.map { ($0.values ?? []).compactMap { ($0 as? NSNumber)?.doubleValue } }
+            check(sizes.count == 2 * parts.count && sizes.allSatisfy { $0.count == 4 && $0.allSatisfy { $0 <= 1 } }, "zwischen Notch und Aufleuchten öffnet sich eine Lücke")
+        }
 
         // Claude's notices stay closed, but nothing is ever answered unseen.
         let m = Demo.build(mode: "compact", notch: true).0
