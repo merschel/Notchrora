@@ -2702,7 +2702,7 @@ struct ShelfView: View {
         .contentShape(Rectangle())
         .onHover { inside in hovered = inside ? item.id : (hovered == item.id ? nil : hovered) }
         // Herausziehen in jede andere App; ein Doppelklick öffnet die Datei.
-        .onDrag { item.dragged }
+        .dragsOut(item)
         .onTapGesture(count: 2) { NSWorkspace.shared.open(item.url) }
         .help(L("\(item.url.lastPathComponent): drag it out, or double-click to open"))
     }

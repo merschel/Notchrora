@@ -991,6 +991,10 @@ final class IslandModel: ObservableObject {
     }
 
     func setDragging(_ dragging: Bool) {
+        // Dropped into another folder, a file from the shelf has moved. The Finder needs a moment for it.
+        if filesDragging, !dragging, !shelf.isEmpty {
+            for wait in [0.3, 1.5] { DispatchQueue.main.asyncAfter(deadline: .now() + wait) { [weak self] in self?.pruneShelf() } }
+        }
         if filesDragging != dragging { filesDragging = dragging }
         if !dragging { dropFrames = [:] }
         if dragging, mode == .compact || mode == .peek {

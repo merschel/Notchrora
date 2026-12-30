@@ -445,7 +445,7 @@
 "after 1 hour" = "1 saat sonra";
 "after 4 hours" = "4 saat sonra";
 "never" = "hiçbir zaman";
-"The shelf only remembers where a file is. Nothing is copied, and nothing is deleted when a file leaves the shelf." = "Raf yalnızca dosyanın nerede olduğunu anımsar. Hiçbir şey kopyalanmaz, dosya raftan kalkınca da hiçbir şey silinmez.";
+"The shelf only remembers where a file is. Drag it into a folder and it moves there, as in the Finder; hold ⌥ to copy it. Nothing is deleted when a file leaves the shelf." = "Raf yalnızca dosyanın nerede olduğunu anımsar. Bir klasöre sürüklerseniz Finder’daki gibi oraya taşınır; ⌥ tuşuyla kopyalanır. Dosya raftan kalkınca hiçbir şey silinmez.";
 "Add" = "Ekle";
 "Choose folders for quick access in Notchbeacon." = "Notchbeacon’da hızlı erişim için klasör seçin.";
 "Open the island and keep it open" = "Adayı aç ve açık tut";

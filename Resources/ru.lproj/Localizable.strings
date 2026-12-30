@@ -445,7 +445,7 @@
 "after 1 hour" = "через 1 час";
 "after 4 hours" = "через 4 часа";
 "never" = "никогда";
-"The shelf only remembers where a file is. Nothing is copied, and nothing is deleted when a file leaves the shelf." = "Полка помнит только, где лежит файл. Ничего не копируется и не удаляется, когда файл исчезает с полки.";
+"The shelf only remembers where a file is. Drag it into a folder and it moves there, as in the Finder; hold ⌥ to copy it. Nothing is deleted when a file leaves the shelf." = "Полка помнит только, где лежит файл. Если перетащить его в папку, он переместится туда, как в Finder; с клавишей ⌥ он скопируется. Когда файл исчезает с полки, ничего не удаляется.";
 "Add" = "Добавить";
 "Choose folders for quick access in Notchbeacon." = "Выберите папки для быстрого доступа в Notchbeacon.";
 "Open the island and keep it open" = "Открыть остров и держать открытым";

@@ -375,7 +375,7 @@ private struct QuickPane: View {
                     Text(L("after 4 hours")).tag(240)
                     Text(L("never")).tag(0)
                 }
-                Text(L("The shelf only remembers where a file is. Nothing is copied, and nothing is deleted when a file leaves the shelf."))
+                Text(L("The shelf only remembers where a file is. Drag it into a folder and it moves there, as in the Finder; hold ⌥ to copy it. Nothing is deleted when a file leaves the shelf."))
                     .font(.caption).foregroundStyle(.secondary)
             }
         }
