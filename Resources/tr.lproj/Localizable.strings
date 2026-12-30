@@ -231,7 +231,7 @@
 "Welcome aboard" = "Aramıza hoş geldiniz";
 "Notchbeacon is the small island at the top centre of your screen. It shows what Claude is working on, your next event, music and notifications, and it expands when you rest the pointer on it." = "Notchbeacon, ekranınızın üst ortasındaki küçük adadır. Claude’un ne üzerinde çalıştığını, sonraki etkinliğinizi, müziği ve bildirimleri gösterir; işaretçiyi üzerinde beklettiğinizde açılır.";
 "**Pointer on the island:** it expands. Pointer away: it closes again." = "**İşaretçi adanın üzerinde:** ada açılır. İşaretçiyi çekin: yeniden kapanır.";
-"The **gear** at the top right of the open island, or the ring in the menu bar, opens the settings." = "Açık adanın sağ üstündeki **dişli** veya menü çubuğundaki halka ayarları açar.";
+"The **gear** at the top right of the open island, or the lighthouse in the menu bar, opens the settings." = "Açık adanın sağ üstündeki **dişli** veya menü çubuğundaki deniz feneri ayarları açar.";
 "**Drag files onto the island** to park them on the shelf for a while." = "**Dosyaları adaya sürükleyin**, bir süre rafta beklesinler.";
 "The next steps connect Notchbeacon to Claude, your calendar and your apps’ notifications. Only you can grant some of the permissions, in System Settings. The assistant opens the right place each time and shows when it has worked. You can skip any step and come back later via Settings → Help." = "Sonraki adımlar Notchbeacon’u Claude’a, takviminize ve uygulamalarınızın bildirimlerine bağlar. Bazı izinleri Sistem Ayarları’nda yalnızca siz verebilirsiniz. Yardımcı her seferinde doğru yeri açar ve işlem tamamlandığında bunu gösterir. Her adımı atlayabilir, daha sonra Ayarlar → Yardım üzerinden geri dönebilirsiniz.";
 "Connect Claude" = "Claude’u bağlama";
