@@ -122,6 +122,10 @@ struct ShelfItem: Identifiable, Equatable {
     var url: URL
     var added: Date
 
+    /// What leaves the shelf when it is dragged out: the file itself. With its content (`NSItemProvider(contentsOf:)`) SwiftUI promises a new
+    /// file named after its type, and a picture arrived as „PNG image.png“.
+    var dragged: NSItemProvider { NSItemProvider(object: url as NSURL) }
+
     static func load() -> [ShelfItem] {
         let raw = UserDefaults.standard.array(forKey: "shelf") as? [[String: Any]] ?? []
         return raw.compactMap { d in
@@ -987,6 +991,10 @@ final class IslandModel: ObservableObject {
     }
 
     func setDragging(_ dragging: Bool) {
+        // Dropped into another folder, a file from the shelf has moved. The Finder needs a moment for it.
+        if filesDragging, !dragging, !shelf.isEmpty {
+            for wait in [0.3, 1.5] { DispatchQueue.main.asyncAfter(deadline: .now() + wait) { [weak self] in self?.pruneShelf() } }
+        }
         if filesDragging != dragging { filesDragging = dragging }
         if !dragging { dropFrames = [:] }
         if dragging, mode == .compact || mode == .peek {

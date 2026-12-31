@@ -29,6 +29,26 @@ enum DockShelfLayout {
             if tileRadius(h) < 3 { out.append("Ablage am Dock (\(Int(h)) pt): Kachelradius nur \(tileRadius(h)) pt") }
             if width(count: 3, height: h) != 2 * padding(h) + 3 * tile(h) + 2 * spacing { out.append("Ablage am Dock (\(Int(h)) pt): Breite für 3 Kacheln stimmt nicht") }
         }
+        // Only the address of the file may go out. Any content type besides makes a new file with a name of its own out of it.
+        for path in ["/System/Library/Desktop Pictures/Solid Colors/Teal.png", "/etc/hosts", "/Applications"] {
+            let types = ShelfItem(url: URL(fileURLWithPath: path), added: Date()).dragged.registeredTypeIdentifiers
+            if !types.contains("public.file-url") || !Set(types).isSubset(of: ["public.file-url", "public.url"]) {
+                out.append("Ablage: Herausziehen gibt \(types) statt der Datei weiter, sie bekäme einen neuen Namen")
+            }
+        }
+        // After a drag a file that has moved is gone from the shelf, one that was copied or stayed in its folder remains.
+        let fm = FileManager.default, home = fm.temporaryDirectory.appendingPathComponent("notchbeacon-shelf-\(UUID().uuidString)")
+        defer { try? fm.removeItem(at: home) }
+        let files = ["goes.txt", "stays.txt"].map { home.appendingPathComponent($0) }
+        try? fm.createDirectory(at: home.appendingPathComponent("folder"), withIntermediateDirectories: true)
+        for f in files { try? Data("x".utf8).write(to: f) }
+        let m = IslandModel(persist: false)
+        m.shelfMinutes = 0; m.mode = .expanded; m.shelf = files.map { ShelfItem(url: $0, added: Date()) }
+        m.setDragging(true)
+        try? fm.moveItem(at: files[0], to: home.appendingPathComponent("folder/goes.txt"))
+        m.setDragging(false)
+        RunLoop.main.run(until: Date().addingTimeInterval(0.5))
+        if m.shelf.map(\.url) != [files[1]] { out.append("Ablage: nach dem Verschieben stehen dort \(m.shelf.map(\.url.lastPathComponent)) statt nur stays.txt") }
         let url = URL(fileURLWithPath: "/System/Library/Desktop Pictures/Solid Colors/Teal.png")
         if FileManager.default.fileExists(atPath: url.path), picture(url) !== picture(url) { out.append("Ablage am Dock: Vorschau wird jedes Mal neu gelesen") }
         return out
@@ -70,6 +90,16 @@ enum DockShelfLayout {
         let n = CGFloat(min(count, shown))
         let more: CGFloat = count > shown ? spacing + moreWidth(count) : 0
         return padding(h) * 2 + n * tile(h) + (n - 1) * spacing + more
+    }
+}
+
+extension View {
+    /// Out of the shelf as out of a Finder window: into a folder on the same disk the file moves, back into its own folder nothing happens, ⌥ copies.
+    /// Left to itself SwiftUI only allows copies; back in its own folder the file then lay there twice.
+    @ViewBuilder func dragsOut(_ item: ShelfItem) -> some View {
+        if #available(macOS 26.0, *) {
+            onDrag { item.dragged }.dragConfiguration(DragConfiguration(operationsOutsideApp: .init(allowMove: true)))
+        } else { onDrag { item.dragged } }
     }
 }
 
@@ -142,7 +172,7 @@ struct DockShelfView: View {
         .contentShape(Rectangle())
         .onHover { h in withAnimation(.easeOut(duration: 0.15)) { hovered = h ? item.id : (hovered == item.id ? nil : hovered) } }
         // Herausziehen in jede App; ein Doppelklick öffnet die Datei.
-        .onDrag { NSItemProvider(contentsOf: item.url) ?? NSItemProvider() }
+        .dragsOut(item)
         .onTapGesture(count: 2) { NSWorkspace.shared.open(item.url) }
         .help(item.url.lastPathComponent)
     }

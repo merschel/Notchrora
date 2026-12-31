@@ -440,7 +440,7 @@
 "after 1 hour" = "nach 1 Stunde";
 "after 4 hours" = "nach 4 Stunden";
 "never" = "nie";
-"The shelf only remembers where a file is. Nothing is copied, and nothing is deleted when a file leaves the shelf." = "Die Ablage merkt sich nur, wo eine Datei liegt. Es wird nichts kopiert, und beim Verschwinden wird nichts gelöscht.";
+"The shelf only remembers where a file is. Drag it into a folder and it moves there, as in the Finder; hold ⌥ to copy it. Nothing is deleted when a file leaves the shelf." = "Die Ablage merkt sich nur, wo eine Datei liegt. Ziehst du sie in einen Ordner, wird sie dorthin verschoben, wie im Finder; mit ⌥ wird sie kopiert. Verschwindet eine Datei aus der Ablage, wird nichts gelöscht.";
 "Add" = "Hinzufügen";
 "Choose folders for quick access in Notchbeacon." = "Wähle Ordner für den Schnellzugriff in Notchbeacon.";
 "Open the island and keep it open" = "Insel öffnen und offen halten";
