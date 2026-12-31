@@ -176,9 +176,10 @@ final class AuroraView: NSView {
             revealMask.colors = Self.shown(r.printing); revealMask.locations = Self.stops.map { NSNumber(value: $0) }
         } else if reveal.mask != nil { reveal.mask = nil }
 
-        run(k.speed)
         // The small one stands still while nothing is going on: it is on the screen all day.
+        // The clock stops with it, otherwise the light would jump to another place as soon as it moves again.
         let move = on && (!k.small || r.work > 0.001 || r.wait > 0.001 || k.fan > 0.001)
+        run(move ? k.speed : 0)
         let curtains = [nordic, gold, rainbow]
         if move, !moving || first { curtains.forEach { $0.fit(2 * k.radius, px: px, needed: true); $0.drift() }; for (c, a) in zip(curtains, [k.nordic, k.gold, k.fan]) { c.layer.isHidden = a <= 0.004 } }
         if !move, moving || first {
@@ -389,6 +390,16 @@ extension AuroraView {
             guard let a = v.picture(at: now + 1, scale: 2).flatMap(LayoutCheck.Pixels.init), let b = v.picture(at: now + 1 + 2 * Aurora.pulse, scale: 2).flatMap(LayoutCheck.Pixels.init) else { continue }
             let share = Double(apart(a, b, by: 12)) / Double(a.w * a.h)
             if moves ? share < 0.05 : share > 0.001 { bad.append("Nordlicht: „\(name)“ \(moves ? "wandert nicht" : "steht nicht still") (\(Int(share * 100)) % der Pixel ändern sich)") }
+        }
+        // After a rest the light goes on from where it stood, however long that was.
+        do {
+            let v = AuroraView(frame: .zero)
+            v.sky = Aurora(size: 25); v.rescale(2)
+            let now = CACurrentMediaTime(), stood = v.phase(now), later = v.phase(now + 600)
+            v.show(Aurora(size: 25, work: 1), running: true)
+            let resumed = v.phase(v.began)
+            if abs(later - stood) > 0.001 || abs(resumed - stood) > 0.001 { bad.append("Nordlicht: springt nach der Ruhe (steht bei \(stood), später \(later), läuft weiter bei \(resumed))") }
+            if v.speed <= 0 { bad.append("Nordlicht: läuft nach der Ruhe nicht weiter") }
         }
         // The strips repeat without a seam: across it they change no more than elsewhere.
         for i in AuroraBand.all.indices {
