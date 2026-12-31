@@ -1,8 +1,8 @@
 import SwiftUI
 
-/// Das Licht des großen Leuchtturms auf der Fläche, in der er sitzt. Nur er wirft Licht: Wo er steht und ob er leuchtet, meldet
-/// `LensTower` nach oben; die Karte (`GlassPiece`) oder die Insel (`IslandSurface`) malt daraus Lichthof und Kante. Das Licht steht still
-/// und wird nicht mit jedem Bild des Leuchtturms neu gezeichnet.
+/// Das Licht des großen Nordlichts auf der Fläche, in der es sitzt. Nur es wirft Licht: Wo es steht und ob es leuchtet, meldet
+/// `LensAurora` nach oben; die Karte (`GlassPiece`) oder die Insel (`IslandSurface`) malt daraus Lichthof und Kante. Das Licht steht still
+/// und wird nicht mit jedem Bild des Nordlichts neu gezeichnet.
 struct RingLight {
     var center: Anchor<CGPoint>
     var gold: Bool          // braucht dich
@@ -14,11 +14,11 @@ struct RingLight {
     }
 }
 
-/// Der große Leuchtturm in seiner Linse. Platz nimmt nur die Linse ein, der Schein ragt darüber hinaus: So steht das Glas bündig am Rand.
-struct LensTower: View {
+/// Das große Nordlicht in seiner Linse. Platz nimmt nur die Linse ein, der Schein ragt darüber hinaus: So steht das Glas bündig am Rand.
+struct LensAurora: View {
     var state: Mascot.State
     var plan: Mascot.Plan? = nil
-    /// Im Kurz-Hinweis wächst der Turm erst; das Licht kommt mit ihm.
+    /// Im Kurz-Hinweis steigt es erst auf; das Licht auf der Fläche kommt mit ihm.
     var staged = false
     @State private var begun = false
 
@@ -74,7 +74,7 @@ struct RingGlow<S: InsettableShape>: View {
 
     /// Ohne Ring keine Lagen: Leere rechneten bei jedem Bild der Größenänderung mit und kosteten die kleine Insel sichtbare Bilder.
     @ViewBuilder private func lit(_ v: some View, _ on: Bool) -> some View {
-        if light != nil, Lighthouse.live && !Theme.calm { FadeLayer(on: on, content: v) } else { v.opacity(on ? 1 : 0) }
+        if light != nil, Aurora.live && !Theme.calm { FadeLayer(on: on, content: v) } else { v.opacity(on ? 1 : 0) }
     }
 
     @ViewBuilder private func layer(_ color: Color, _ p: CGPoint, _ size: CGSize) -> some View {

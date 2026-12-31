@@ -469,7 +469,7 @@ enum IslandFlow {
             guard let rep = host.bitmapImageRepForCachingDisplay(in: host.bounds) else { return 0 }
             host.cacheDisplay(in: host.bounds, to: rep)
             let k = CGFloat(rep.pixelsWide) / host.bounds.width
-            var n = 0       // helle Punkte rechts vom Leuchtfeuer: Text, Befehl, Knöpfe
+            var n = 0       // helle Punkte rechts vom Nordlicht: Text, Befehl, Knöpfe
             for y in stride(from: 40, to: 130, by: 2) { for x in stride(from: 285, to: 700, by: 2) {
                 if (rep.colorAt(x: Int(CGFloat(x) * k), y: Int(CGFloat(y) * k))?.usingColorSpace(.sRGB)?.greenComponent ?? 0) > 0.55 { n += 1 }
             } }

@@ -318,7 +318,7 @@ struct DockUsageView: View {
     }
 }
 
-/// Ein Nutzungs-Ring in der Lichtsprache des Leuchtfeuers (`Lighthouse`): Am Ende des Bogens sitzt derselbe Lichtpunkt wie am
+/// Ein Nutzungs-Ring in der Lichtsprache des Nordlichts (`Aurora`): Am Ende des Bogens sitzt derselbe Lichtpunkt wie am
 /// Plan-Ring. Wird es knapp (ab 80 %), leuchtet der Ring ruhig nach außen, innen bleibt es frei für die Zahl. Nichts läuft dauernd.
 /// Punkt und Schein ragen über `size` hinaus, ohne Platz zu beanspruchen.
 struct UsageRing: View {

@@ -30,7 +30,7 @@ final class IslandPanel: NSPanel {
     /// Das ist eine interne AppKit-Abfrage: Fällt sie in einem späteren macOS weg, wird das Glas wieder matt.
     @objc(_hasActiveAppearance) func beaconHasActiveAppearance() -> Bool { true }
     override func constrainFrameRect(_ frameRect: NSRect, to screen: NSScreen?) -> NSRect { frameRect }
-    /// Film-Aufnahme: Das Fenster gibt sich als Retina aus. So zeichnet SwiftUI Schrift und Leuchtfeuer in doppelter Auflösung,
+    /// Film-Aufnahme: Das Fenster gibt sich als Retina aus. So zeichnet SwiftUI Schrift und Nordlicht in doppelter Auflösung,
     /// und zusammen mit der doppelten Größe landet jedes dieser Pixel genau auf einem Bildschirmpixel.
     override var backingScaleFactor: CGFloat { FilmState.active ? 2 : super.backingScaleFactor }
 }
@@ -114,7 +114,7 @@ final class IslandController {
         panel.contentView = stage
         }
         model.releaseKeyboard = { [weak self] in self?.releaseKeyboard() }
-        Lighthouse.live = true
+        Aurora.live = true
         RingSight.shared.watch(panel)
         let real = model
         Stage.windows.append { [weak self] m in
@@ -216,7 +216,7 @@ final class IslandController {
         return draggingFiles
     }
 
-    /// Einmal beim Start gelesen: Die Umgebung bei jeder Mausbewegung abzufragen kostete mehr als der ganze Leuchtturm.
+    /// Einmal beim Start gelesen: Die Umgebung bei jeder Mausbewegung abzufragen kostete mehr als das ganze Nordlicht.
     private static let debug = ProcessInfo.processInfo.environment["BEACON_DEBUG"] != nil
 
     private func checkMouse() {
@@ -376,10 +376,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         if let i = args.firstIndex(of: "--peek-film"), args.count > i + 1 { IslandFlow.peekFilm(URL(fileURLWithPath: args[i + 1])); exit(0) }
         if let i = args.firstIndex(of: "--ring-compare"), args.count > i + 1 {
             let dir = URL(fileURLWithPath: args[i + 1], isDirectory: true)
-            LighthouseView.compare(dir); GlowLayerView.compare(dir); FlareLayerView.film(dir); exit(0)
+            AuroraView.compare(dir); GlowLayerView.compare(dir); FlareLayerView.film(dir); exit(0)
         }
         if args.contains("--selftest") {
-            let problems = Lang.selfTest() + TestDefaults.selfTest() + IslandFlow.selfTest() + BubbleReach.selfTest() + Risk.selfTest() + ClaudeHooks.selfTest() + Agent.selfTest() + Leave.selfTest() + Corner.selfTest() + DockSpot.selfTest() + LipSpot.selfTest() + LipContrast.selfTest() + ResumePlan.selfTest() + UsageText.selfTest() + DockShelfLayout.selfTest() + DockEvent.selfTest() + SpotifyConnect.selfTest() + NowPlayingSource.selfTest() + Sonos.selfTest() + RoomVolume.selfTest() + KnobTrack.selfTest() + LayoutCheck.selfTest() + IslandStage.selfTest() + DockCheck.selfTest() + LighthouseView.selfTest() + HookScripts.selfTest() + LogFile.selfTest() + Guard.selfTest() + SetupGap.selfTest() + Payment.selfTest()
+            let problems = Lang.selfTest() + TestDefaults.selfTest() + IslandFlow.selfTest() + BubbleReach.selfTest() + Risk.selfTest() + ClaudeHooks.selfTest() + Agent.selfTest() + Leave.selfTest() + Corner.selfTest() + DockSpot.selfTest() + LipSpot.selfTest() + LipContrast.selfTest() + ResumePlan.selfTest() + UsageText.selfTest() + DockShelfLayout.selfTest() + DockEvent.selfTest() + SpotifyConnect.selfTest() + NowPlayingSource.selfTest() + Sonos.selfTest() + RoomVolume.selfTest() + KnobTrack.selfTest() + LayoutCheck.selfTest() + IslandStage.selfTest() + DockCheck.selfTest() + AuroraView.selfTest() + HookScripts.selfTest() + LogFile.selfTest() + Guard.selfTest() + SetupGap.selfTest() + Payment.selfTest()
             print(problems.isEmpty ? "Selbsttest: Insel-Abläufe, Risiko-Regeln, Hooks aller Coding-KIs, Losgehen und Dock-Musik in Ordnung" : problems.joined(separator: "\n"))
             exit(problems.isEmpty ? 0 : 1)
         }
@@ -705,7 +705,7 @@ enum Demo {
             }
             return
         }
-        // Leuchtfeuer: alle Zustände nebeneinander
+        // Nordlicht: alle Zustände nebeneinander
         if base == "ring-sheet" {
             let r = ImageRenderer(content: BeaconSymbol.Sheet().environment(\.colorScheme, .dark))
             r.scale = 2

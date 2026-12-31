@@ -229,7 +229,7 @@ private struct GeneralPane: View {
                         .font(.caption).foregroundStyle(.secondary)
                 }
             }
-            Section(L("The beacon")) {
+            Section(L("Northern lights in the island")) {
                 LabeledContent(L("Working, plan, needs you, limit warning, done")) {
                     Button(L("Show the states")) { model.runTour() }
                 }

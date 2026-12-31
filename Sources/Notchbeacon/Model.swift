@@ -459,7 +459,7 @@ final class IslandModel: ObservableObject {
     @Published var flare: Flare?
     private var lastCue: Flare.Cue?
     /// Once per occasion, and only if it is still news: not after the pointer was on the island.
-    func light(_ cue: Flare.Cue?, moving: Bool = Lighthouse.live && !Theme.calm) {
+    func light(_ cue: Flare.Cue?, moving: Bool = Aurora.live && !Theme.calm) {
         let last = lastCue
         lastCue = cue
         guard moving, let cue, cue.key != last?.key, !(cue.goesOn && last != nil), cue.at > lastSeen, Date().timeIntervalSince(cue.at) < 30 else { return }

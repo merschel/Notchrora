@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Vorführung aller Zustände des Leuchtfeuers mit einer Probe-Session (Einstellungen → „Zustände vorführen").
+/// Vorführung aller Zustände des Nordlichts mit einer Probe-Session (Einstellungen → „Zustände vorführen").
 /// Die echten Sessions und Nutzungsstände bleiben unberührt und stehen danach wieder da.
 extension IslandModel {
     func runTour() {
@@ -32,33 +32,33 @@ extension IslandModel {
             at += pause
         }
 
-        // 1 · Arbeiten ohne Plan: die Strahlen kreisen um den Turm
-        step(4) { limit(12); change { $0.detail = L("1 of 6 · Claude is working, the beams circle around the tower") } }
+        // 1 · Arbeiten ohne Plan: das Nordlicht wandert
+        step(4) { limit(12); change { $0.detail = L("1 of 6 · Claude is working, the northern lights travel") } }
         // Light only: one colour after the other, first of all thinking (above).
         if closed { for a in Activity.allCases { step(2.6) { change { $0.activity = a } } } }
-        // 2 · Plan: fünf Schritte, die Stockwerke leuchten auf
+        // 2 · Plan: fünf Schritte, das Licht reicht jedes Mal weiter nach rechts
         for done in 0...5 {
             step(done == 5 ? 3 : 1.8) {
                 change {
                     $0.planTotal = 5; $0.planDone = done; $0.activity = Activity.allCases[done % 4]
                     $0.planStep = done < 5 ? L("Step \(done + 1) of 5") : L("all steps done")
-                    $0.detail = L("2 of 6 · With a plan, the tower lights up floor by floor")
+                    $0.detail = L("2 of 6 · With a plan, they light up from left to right, step by step")
                 }
             }
         }
-        // 3 · Warten: der Turm wird golden, Wellen laufen nach außen
+        // 3 · Warten: das Licht wird golden und pulsiert
         step(5) { change { $0.planTotal = 0; $0.planDone = 0; $0.planStep = ""; $0.status = .waiting
-                           $0.message = L("3 of 6 · Claude needs you, the beacon sends out waves") } }
+                           $0.message = L("3 of 6 · Claude needs you, the light swells in gold") } }
         if !closed {
         // 4 · Limit ab 80 %: der Balken wird gelb
         step(5) { limit(86); change { $0.status = .working; $0.message = ""; $0.detail = L("4 of 6 · Limit at 86%, the bar turns yellow") } }
         // 5 · Limit ab 95 %: roter Schein
         step(6) { limit(97); change { $0.detail = L("5 of 6 · Limit at 97%, it’s getting tight") } }
         }
-        // 6 · Fertig: das Licht fächert sich auf
+        // 6 · Fertig: das Licht flammt in allen Farben auf
         step(5) {
             self.limits = realLimits
-            change { $0.status = .done; $0.detail = ""; $0.summary = L("6 of 6 · Claude is done, the light fans out once in all colours.")
+            change { $0.status = .done; $0.detail = ""; $0.summary = L("6 of 6 · Claude is done, the light flares up once in all colours.")
                      $0.tookSeconds = 42; $0.doneAt = Date(); $0.startedAt = nil }
         }
         step(0) {
@@ -106,7 +106,7 @@ extension IslandModel {
         step(2.5) { if !self.pinnedOpen { self.togglePinned() } }
         step(2) { change(1) { $0.planDone = 1; $0.planStep = L("Step 2 of 5") }; change(2) { $0.planDone = 1; $0.planStep = L("Step 2 of 4") } }
         step(2) { change(1) { $0.planDone = 2; $0.planStep = L("Step 3 of 5") }; change(3) { $0.detail = L("Comparing with last week") } }
-        // Eine braucht dich: sie rückt nach oben, das Leuchtfeuer sendet Wellen.
+        // Eine braucht dich: sie rückt nach oben, das Nordlicht pulsiert golden.
         step(5) { change(2) { $0.status = .waiting; $0.message = L("Needs you, the others keep working") } }
         step(2.5) { change(2) { $0.status = .working; $0.message = ""; $0.planDone = 2; $0.planStep = L("Step 3 of 4") }
                     change(1) { $0.planDone = 3; $0.planStep = L("Step 4 of 5") } }

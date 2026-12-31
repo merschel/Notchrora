@@ -233,7 +233,7 @@
 "Welcome aboard" = "Добро пожаловать на борт";
 "Notchbeacon is the small island at the top centre of your screen. It shows what Claude is working on, your next event, music and notifications, and it expands when you rest the pointer on it." = "Notchbeacon – это маленький остров вверху экрана, посередине. Он показывает, над чем работает Claude, ваше следующее событие, музыку и уведомления и раскрывается, когда вы задерживаете на нём указатель.";
 "**Pointer on the island:** it expands. Pointer away: it closes again." = "**Указатель на острове:** он раскрывается. Уберите указатель, и он закроется.";
-"The **gear** at the top right of the open island, or the lighthouse in the menu bar, opens the settings." = "**Шестерёнка** справа вверху в открытом острове или маяк в строке меню открывает настройки.";
+"The **gear** at the top right of the open island, or the mountains in the menu bar, open the settings." = "**Шестерёнка** справа вверху в открытом острове или горы в строке меню открывают настройки.";
 "**Drag files onto the island** to park them on the shelf for a while." = "**Перетащите файлы на остров**, и они немного полежат на полке.";
 "The next steps connect Notchbeacon to Claude, your calendar and your apps’ notifications. Only you can grant some of the permissions, in System Settings. The assistant opens the right place each time and shows when it has worked. You can skip any step and come back later via Settings → Help." = "Следующие шаги подключат Notchbeacon к Claude, вашему календарю и уведомлениям приложений. Некоторые разрешения можете дать только вы в Системных настройках. Помощник каждый раз открывает нужное место и показывает, когда всё получилось. Любой шаг можно пропустить и вернуться к нему позже: Настройки → Справка.";
 "Connect Claude" = "Подключение Claude";
@@ -415,7 +415,7 @@
 "Strength of the northern lights" = "Яркость северного сияния";
 "Expand by itself for Claude" = "Раскрываться самому для Claude";
 "Off: the light flares up once. When Claude is done, all colours keep glowing until you point at the notch, for a minute at most. When Claude needs you, the notch grows sideways and tells you why. You can allow and answer as soon as you point at it." = "Выключено: сияние один раз ярко вспыхивает. Когда Claude закончил, все цвета светятся, пока вы не наведёте указатель на вырез, но не дольше минуты. Когда Claude ждёт вас, вырез расширяется в стороны и называет причину. Разрешить или ответить можно, наведя на него указатель.";
-"The beacon" = "Маяк";
+"Northern lights in the island" = "Северное сияние в острове";
 "Working, plan, needs you, limit warning, done" = "Работа, план, ждёт вас, предупреждение о лимите, готово";
 "Show the states" = "Показать состояния";
 "Red glow: 95% of the 5-hour limit is used." = "Красное свечение: использовано 95% 5-часового лимита.";
@@ -598,13 +598,13 @@
 
 /* Tour */
 "Sample" = "Пример";
-"1 of 6 · Claude is working, the beams circle around the tower" = "1 из 6 · Claude работает, луч кружит вокруг маяка";
+"1 of 6 · Claude is working, the northern lights travel" = "1 из 6 · Claude работает, северное сияние движется";
 "Step %@ of 5" = "Шаг %@ из 5";
-"2 of 6 · With a plan, the tower lights up floor by floor" = "2 из 6 · С планом башня загорается этаж за этажом";
-"3 of 6 · Claude needs you, the beacon sends out waves" = "3 из 6 · Claude ждёт вас, маяк посылает волны";
+"2 of 6 · With a plan, they light up from left to right, step by step" = "2 из 6 · С планом оно загорается шаг за шагом слева направо";
+"3 of 6 · Claude needs you, the light swells in gold" = "3 из 6 · Claude ждёт вас, свет пульсирует золотом";
 "4 of 6 · Limit at 86%, the bar turns yellow" = "4 из 6 · Лимит 86%, полоса желтеет";
 "5 of 6 · Limit at 97%, it’s getting tight" = "5 из 6 · Лимит 97%, почти всё";
-"6 of 6 · Claude is done, the light fans out once in all colours." = "6 из 6 · Claude закончил, свет один раз расходится веером всех цветов.";
+"6 of 6 · Claude is done, the light flares up once in all colours." = "6 из 6 · Claude закончил, свет один раз вспыхивает всеми цветами.";
 "Step 1 of %@" = "Шаг 1 из %@";
 "Sample · Website" = "Пример · Сайт";
 "Rebuilding the home page" = "Перестраивает главную страницу";
