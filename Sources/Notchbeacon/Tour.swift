@@ -32,33 +32,33 @@ extension IslandModel {
             at += pause
         }
 
-        // 1 · Arbeiten ohne Plan: ein Lichtpunkt läuft um den Ring
-        step(4) { limit(12); change { $0.detail = L("1 of 6 · Claude is working, the point of light circles") } }
+        // 1 · Arbeiten ohne Plan: die Strahlen kreisen um den Turm
+        step(4) { limit(12); change { $0.detail = L("1 of 6 · Claude is working, the beams circle around the tower") } }
         // Light only: one colour after the other, first of all thinking (above).
         if closed { for a in Activity.allCases { step(2.6) { change { $0.activity = a } } } }
-        // 2 · Plan: fünf Schritte, der Ring schließt sich
+        // 2 · Plan: fünf Schritte, die Stockwerke leuchten auf
         for done in 0...5 {
             step(done == 5 ? 3 : 1.8) {
                 change {
                     $0.planTotal = 5; $0.planDone = done; $0.activity = Activity.allCases[done % 4]
                     $0.planStep = done < 5 ? L("Step \(done + 1) of 5") : L("all steps done")
-                    $0.detail = L("2 of 6 · With a plan, the ring closes step by step")
+                    $0.detail = L("2 of 6 · With a plan, the tower lights up floor by floor")
                 }
             }
         }
-        // 3 · Warten: der Ring wird golden, Wellen laufen nach außen
+        // 3 · Warten: der Turm wird golden, Wellen laufen nach außen
         step(5) { change { $0.planTotal = 0; $0.planDone = 0; $0.planStep = ""; $0.status = .waiting
                            $0.message = L("3 of 6 · Claude needs you, the beacon sends out waves") } }
         if !closed {
-        // 4 · Limit ab 80 %: gelbe Korona
-        step(5) { limit(86); change { $0.status = .working; $0.message = ""; $0.detail = L("4 of 6 · Limit at 86%, the light gets a yellow glow") } }
-        // 5 · Limit ab 95 %: rote Korona
+        // 4 · Limit ab 80 %: der Balken wird gelb
+        step(5) { limit(86); change { $0.status = .working; $0.message = ""; $0.detail = L("4 of 6 · Limit at 86%, the bar turns yellow") } }
+        // 5 · Limit ab 95 %: roter Schein
         step(6) { limit(97); change { $0.detail = L("5 of 6 · Limit at 97%, it’s getting tight") } }
         }
-        // 6 · Fertig: ein Funke am Ring
+        // 6 · Fertig: das Licht fächert sich auf
         step(5) {
             self.limits = realLimits
-            change { $0.status = .done; $0.detail = ""; $0.summary = L("6 of 6 · Claude is done, one flash of light.")
+            change { $0.status = .done; $0.detail = ""; $0.summary = L("6 of 6 · Claude is done, the light fans out once in all colours.")
                      $0.tookSeconds = 42; $0.doneAt = Date(); $0.startedAt = nil }
         }
         step(0) {

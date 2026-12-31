@@ -187,7 +187,7 @@ import SwiftUI
                 return (CGPoint(x: sx / sum, y: sy / sum), CGPoint(x: Double(x0 + x1 + 1) / 2 / k - mid, y: Double(y0 + y1 + 1) / 2 / k - mid), far)
             }
             guard let fine = measure(8) else { out.append("\(name): kein Zeichen"); continue }
-            let room = mid * (1 - 0.075 / 0.74) - fine.far        // bis zur inneren Glaskante, siehe `LightRing.glass`
+            let room = mid * (1 - 0.075 / 0.74) - fine.far        // bis zur inneren Glaskante, siehe `Lighthouse.glass`
             var text = String(format: "8x: %.2f pt nach rechts, %.2f pt nach unten, %.1f pt Luft", fine.box.x, fine.box.y, room)
             var bad = abs(fine.box.x) > 0.07 || abs(fine.box.y) > 0.07 || room < 2       // gemessen wird in Schritten von 1/16 pt
             for k in [1.0, 2] {
@@ -202,7 +202,7 @@ import SwiftUI
         return out
     }
 
-    /// Karte und Sprechblase der Einrichtung: keine Zeile gekürzt, und das Claude-Limit färbt den Ring der Karte nicht.
+    /// Karte und Sprechblase der Einrichtung: keine Zeile gekürzt, und das Claude-Limit färbt den Leuchtturm der Karte nicht.
     static func setupTest() -> [String] {
         var out: [String] = [], lines = 0, seen = Set<String>()
         func fits(_ name: String, _ draw: () -> Void) -> Bool {
@@ -246,7 +246,7 @@ import SwiftUI
         }
         if lines < 200 { out.append("Text Einrichtung: nur \(lines) Zeilen gemessen") }
 
-        // Unter der Kopfzeile (dort darf der kleine Ring warnen) sieht die Karte bei 10 und bei 97 % gleich aus.
+        // Unter der Kopfzeile (dort darf der kleine Turm warnen) sieht die Karte bei 10 und bei 97 % gleich aus.
         let cards = [10.0, 97.0].map { p -> Pixels? in
             let (m, _) = Demo.build(mode: "setup", notch: false)
             for i in m.limits.indices where m.limits[i].label == "5 Stunden" { m.limits[i].percent = p }
@@ -254,7 +254,7 @@ import SwiftUI
         }
         if let a = cards[0], let b = cards[1], a.w == b.w {
             let from = 60 * a.w * 4
-            if a.data[from...] != b.data[from...] { out.append("Karte der Einrichtung: Das Claude-Limit färbt den Ring") }
+            if a.data[from...] != b.data[from...] { out.append("Karte der Einrichtung: Das Claude-Limit färbt den Leuchtturm") }
         } else { out.append("Karte der Einrichtung: kein Bild") }
         return out
     }
@@ -270,7 +270,7 @@ import SwiftUI
             w.contentView = NSHostingView(rootView: HomeView(model: m).frame(width: 720, height: 600, alignment: .top))
             return (m, w)
         }
-        /// Nur die Reihe der Sprechblase unter der 92 pt hohen Kachelleiste: Weiter unten bewegt sich der Ring.
+        /// Nur die Reihe der Sprechblase unter der 92 pt hohen Kachelleiste: Weiter unten bewegt sich der Leuchtturm.
         func hint(_ w: NSWindow) -> [UInt8] {
             RunLoop.main.run(until: Date().addingTimeInterval(1))
             guard let v = w.contentView else { return [] }
@@ -463,7 +463,7 @@ import SwiftUI
         let before = LayoutProbe.active
         LayoutProbe.active = true
         defer { LayoutProbe.active = before }
-        for mode in Set(probeModes.map(\.0) + modes + ["home-idle", "shelf", "to-claude-multi"]).sorted() {
+        for mode in Set(probeModes.map(\.0) + modes + ["home-idle", "home-rest", "shelf", "to-claude-multi"]).sorted() {
             let (m, _) = Demo.build(mode: mode, notch: false)
             guard let img = render(m), let p = Pixels(img) else { out.append("Kanten \(mode): kein Bild"); continue }
             func back(_ x: Int, _ y: Int) -> Bool { let (r, g, b) = p.rgb(x, y); return r > 200 && g < 60 && b > 200 }

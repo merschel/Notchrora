@@ -114,7 +114,7 @@ final class IslandController {
         panel.contentView = stage
         }
         model.releaseKeyboard = { [weak self] in self?.releaseKeyboard() }
-        LightRing.live = true
+        Lighthouse.live = true
         RingSight.shared.watch(panel)
         let real = model
         Stage.windows.append { [weak self] m in
@@ -216,7 +216,7 @@ final class IslandController {
         return draggingFiles
     }
 
-    /// Einmal beim Start gelesen: Die Umgebung bei jeder Mausbewegung abzufragen kostete mehr als der ganze Ring.
+    /// Einmal beim Start gelesen: Die Umgebung bei jeder Mausbewegung abzufragen kostete mehr als der ganze Leuchtturm.
     private static let debug = ProcessInfo.processInfo.environment["BEACON_DEBUG"] != nil
 
     private func checkMouse() {
@@ -376,10 +376,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         if let i = args.firstIndex(of: "--peek-film"), args.count > i + 1 { IslandFlow.peekFilm(URL(fileURLWithPath: args[i + 1])); exit(0) }
         if let i = args.firstIndex(of: "--ring-compare"), args.count > i + 1 {
             let dir = URL(fileURLWithPath: args[i + 1], isDirectory: true)
-            RingLayerView.compare(dir); GlowLayerView.compare(dir); FlareLayerView.film(dir); exit(0)
+            LighthouseView.compare(dir); GlowLayerView.compare(dir); FlareLayerView.film(dir); exit(0)
         }
         if args.contains("--selftest") {
-            let problems = Lang.selfTest() + TestDefaults.selfTest() + IslandFlow.selfTest() + BubbleReach.selfTest() + Risk.selfTest() + ClaudeHooks.selfTest() + Agent.selfTest() + Leave.selfTest() + Corner.selfTest() + DockSpot.selfTest() + LipSpot.selfTest() + LipContrast.selfTest() + ResumePlan.selfTest() + UsageText.selfTest() + DockShelfLayout.selfTest() + DockEvent.selfTest() + SpotifyConnect.selfTest() + NowPlayingSource.selfTest() + Sonos.selfTest() + RoomVolume.selfTest() + KnobTrack.selfTest() + LayoutCheck.selfTest() + IslandStage.selfTest() + DockCheck.selfTest() + RingLayerView.selfTest() + HookScripts.selfTest() + LogFile.selfTest() + Guard.selfTest() + SetupGap.selfTest() + Payment.selfTest()
+            let problems = Lang.selfTest() + TestDefaults.selfTest() + IslandFlow.selfTest() + BubbleReach.selfTest() + Risk.selfTest() + ClaudeHooks.selfTest() + Agent.selfTest() + Leave.selfTest() + Corner.selfTest() + DockSpot.selfTest() + LipSpot.selfTest() + LipContrast.selfTest() + ResumePlan.selfTest() + UsageText.selfTest() + DockShelfLayout.selfTest() + DockEvent.selfTest() + SpotifyConnect.selfTest() + NowPlayingSource.selfTest() + Sonos.selfTest() + RoomVolume.selfTest() + KnobTrack.selfTest() + LayoutCheck.selfTest() + IslandStage.selfTest() + DockCheck.selfTest() + LighthouseView.selfTest() + HookScripts.selfTest() + LogFile.selfTest() + Guard.selfTest() + SetupGap.selfTest() + Payment.selfTest()
             print(problems.isEmpty ? "Selbsttest: Insel-Abläufe, Risiko-Regeln, Hooks aller Coding-KIs, Losgehen und Dock-Musik in Ordnung" : problems.joined(separator: "\n"))
             exit(problems.isEmpty ? 0 : 1)
         }
@@ -1050,6 +1050,7 @@ enum Demo {
             m.peekNotice = Notice(kind: .system, appID: Apps.claude, appName: "Claude", title: "Claude", body: Lang.sample("Claude hat die Antwort abgeschlossen", "Claude has finished its reply"))
             m.mode = .peek
         case "home-done": m.sessions = [m.sessions[1]]; m.mode = .expanded; tall = true
+        case "home-rest": m.sessions = []; m.mode = .expanded; tall = true      // no session at all
         case "home-idle": m.sessions = [m.sessions[1]]; m.sessions[0].summary = ""; m.mode = .expanded; tall = true
         case "home-wait", "need":     // Claude wartet auf eine Eingabe, ohne Freigabe zum Beantworten
             m.sessions = [m.sessions[0]]; m.sessions[0].status = .waiting; m.sessions[0].message = Lang.sample("Wartet auf deine Eingabe.", "Waiting for your input.")

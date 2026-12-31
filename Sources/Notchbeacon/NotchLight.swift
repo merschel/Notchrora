@@ -424,7 +424,7 @@ struct NotchLight: View {
         }
         .frame(width: width + 2 * Self.beside, height: edge.strip + Self.below, alignment: .topLeading)
         .background(alignment: .top) { // In the app the big light has its own window (`FlareWindow`); here only for previews.
-            if !LightRing.live, let f = model.flare { FlareLight.picture(f.look, edge, screen: 982).fixedSize() } }
+            if !Lighthouse.live, let f = model.flare { FlareLight.picture(f.look, edge, screen: 982).fixedSize() } }
         .onChange(of: Flare.Cue.of(model), initial: true) { _, cue in model.light(cue) }
         // The light takes its new place at once; only its brightness moves. Growing frame by frame it would be drawn anew each time.
         .transaction(value: width) { $0.animation = nil }
@@ -661,12 +661,12 @@ struct NotchLight: View {
         static let pulse = 2.1
 
         var body: some View {
-            if LightRing.live && !Theme.calm {
+            if Lighthouse.live && !Theme.calm {
                 GlowLayers(look: look, plan: plan, edge: edge, running: sight.visible)
             } else {
                 Self.picture(look, plan: plan, edge: edge, t: 0).opacity(over ? 0 : 1).id(look).transition(.opacity.animation(Motion.fade))
                     .onAppear {
-                        guard look == .done, LightRing.live else { return }
+                        guard look == .done, Lighthouse.live else { return }
                         DispatchQueue.main.asyncAfter(deadline: .now() + NotchState.flash) { over = true }
                     }
             }
@@ -701,7 +701,7 @@ struct NotchLight: View {
         var edge: NotchEdge
         @ObservedObject private var sight = RingSight.shared
         var body: some View {
-            if LightRing.live && !Theme.calm {
+            if Lighthouse.live && !Theme.calm {
                 PlanLineLayers(plan: plan, look: look, edge: edge, running: sight.visible)
             } else {
                 Self.picture(plan, look: look, edge: edge, t: Self.elapsed(plan))
@@ -1550,9 +1550,9 @@ extension NotchLight {
         let pill = island(3); pill.hasNotch = false; check(NotchState.parallel(pill) == 0, "Punkte ohne Notch")
         // In a living window: one more session brings a dot and leaves the light as it is.
         do {
-            let live = LightRing.live
-            LightRing.live = true
-            defer { LightRing.live = live }
+            let live = Lighthouse.live
+            Lighthouse.live = true
+            defer { Lighthouse.live = live }
             let m = island(2), host = NSHostingView(rootView: NotchLight(model: m)), win = NSWindow(contentRect: CGRect(x: -4000, y: -4000, width: 300, height: 100), styleMask: .borderless, backing: .buffered, defer: false)
             win.isReleasedWhenClosed = false; win.contentView = host
             func light(_ v: NSView) -> GlowLayerView? { v as? GlowLayerView ?? v.subviews.lazy.compactMap(light).first }

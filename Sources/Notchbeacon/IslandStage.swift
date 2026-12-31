@@ -82,7 +82,7 @@ final class IslandStage: NSView {
         // Niedriger als die Ohren hat die Form andere Stücke, Core Animation zöge die Punkte dann quer durch die Fläche.
         guard let last, last.size.height > 2 * NotchShape.earWidth else { return false }
         // At the notch (`IslandShape`) SwiftUI leads: this view only knows the outline of `NotchShape`.
-        return !m.hasNotch && m.glass == .liquid && !Motion.reduced && LightRing.live && window != nil && !LayoutProbe.active
+        return !m.hasNotch && m.glass == .liquid && !Motion.reduced && Lighthouse.live && window != nil && !LayoutProbe.active
     }
 
     /// Letzter gemeldeter Stand in Ruhe oder das Ziel der laufenden Bewegung.
@@ -191,9 +191,9 @@ final class IslandStage: NSView {
         for (w, h, r) in [(80, 26, 11), (425, 39, 11), (344, 66, 33), (560, 172, 29), (774, 512, 33)] as [(CGFloat, CGFloat, CGFloat)] {
             check(parts(w, h, r) == parts(120, 34, 11), "Form \(w) × \(h) hat andere Stücke")
         }
-        let live = LightRing.live
-        LightRing.live = true
-        defer { LightRing.live = live }
+        let live = Lighthouse.live
+        Lighthouse.live = true
+        defer { Lighthouse.live = live }
         let m = Demo.build(mode: "expanded", notch: false).0
         m.mode = .compact; m.glass = .liquid
         let stage = IslandStage(model: m)
