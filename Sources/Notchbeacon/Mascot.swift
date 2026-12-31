@@ -504,16 +504,27 @@ private struct PlanBar: View, Animatable {
 // MARK: - Symbole
 
 enum BeaconSymbol {
-    /// Der ruhende Ring für die Menüleiste, einfarbig: macOS färbt ihn je nach heller oder dunkler Leiste.
+    /// The lighthouse of the app icon for the menu bar, in one colour: macOS tints it for a light or dark bar. The lamp shines in short rays,
+    /// without them the tower looks like a chess piece. Every straight edge lies on a whole point, so it is sharp without Retina too.
     static func menuBar() -> NSImage {
-        let img = NSImage(size: NSSize(width: 18, height: 18), flipped: false) { box in
-            let r: CGFloat = 7, c = NSPoint(x: box.midX, y: box.midY)
-            let inner = r * CGFloat(LightRing.restInner), off = r * CGFloat(LightRing.restOffset)
-            let path = NSBezierPath(ovalIn: NSRect(x: c.x - r, y: c.y - r, width: 2 * r, height: 2 * r))
-            path.appendOval(in: NSRect(x: c.x + 0.74 * off - inner, y: c.y + 0.67 * off - inner, width: 2 * inner, height: 2 * inner))
-            path.windingRule = .evenOdd
-            NSColor.black.setFill()
-            path.fill()
+        let img = NSImage(size: NSSize(width: 18, height: 18), flipped: true) { _ in
+            NSColor.black.set()
+            let roof = NSBezierPath()
+            roof.move(to: NSPoint(x: 6, y: 3))
+            roof.curve(to: NSPoint(x: 12, y: 3), controlPoint1: NSPoint(x: 6.6, y: 0.1), controlPoint2: NSPoint(x: 11.4, y: 0.1))
+            roof.close(); roof.fill()
+            NSRect(x: 7, y: 4, width: 4, height: 3).fill()      // lamp
+            NSRect(x: 5, y: 7, width: 8, height: 1).fill()      // gallery
+            let tower = NSBezierPath()
+            tower.move(to: NSPoint(x: 7, y: 9)); tower.line(to: NSPoint(x: 11, y: 9)); tower.line(to: NSPoint(x: 12, y: 17)); tower.line(to: NSPoint(x: 6, y: 17))
+            tower.close(); tower.fill()
+            let rays = NSBezierPath()
+            for side: CGFloat in [-1, 1] {
+                for (from, to) in [((5.6, 5.5), (7.9, 5.5)), ((5.2, 2.9), (7.2, 1.7)), ((5.2, 8.1), (7.2, 9.3))] as [((CGFloat, CGFloat), (CGFloat, CGFloat))] {
+                    rays.move(to: NSPoint(x: 9 + side * from.0, y: from.1)); rays.line(to: NSPoint(x: 9 + side * to.0, y: to.1))
+                }
+            }
+            rays.lineWidth = 1.2; rays.lineCapStyle = .round; rays.stroke()
             return true
         }
         img.isTemplate = true
