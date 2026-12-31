@@ -144,7 +144,11 @@ final class RoomVolume: ObservableObject {
     static func selfTest() -> [String] {
         var bad: [String] = []
         func check(_ ok: Bool, _ what: String) { if !ok { bad.append("Raumlautstärke: \(what)") } }
-        func spin(_ s: Double = 0.1) { RunLoop.main.run(until: Date().addingTimeInterval(s)) }
+        // Wait for the event, not for a fixed time: on a busy Mac a request takes longer than any guess.
+        func wait(_ done: () -> Bool) {
+            let end = Date().addingTimeInterval(10)
+            while !done(), Date() < end { RunLoop.main.run(until: Date().addingTimeInterval(0.01)) }
+        }
 
         // Ziel: Sonos vor Spotify-Gerät vor Mac.
         let wz = SonosRoom(id: "A", name: "Kino + Wohnzimmer", host: "10.0.0.2")
@@ -172,34 +176,39 @@ final class RoomVolume: ObservableObject {
             if accept { real = x; muted = false }
             return accept
         }
+        func refresh() { var done = false; Task { @MainActor in await v.refresh(); done = true }; wait { done } }
+        /// All values have gone out; the knob may still be held.
+        func delivered() { wait { !v.sending && v.pending == nil } }
+        /// Let go, and the source has answered.
+        func settled() { wait { !v.sending && v.pending == nil && v.grip == nil && v.wish == nil } }
         v.set(0.5)
         check(v.wish == nil && !v.held, "ohne gelesenen Wert lässt sich ziehen")
-        Task { await v.refresh() }; spin()
+        refresh()
         check(v.level == 0.3, "Wert der Quelle nicht übernommen")
         for x in [0.31, 0.35, 0.4, 0.5, 0.62] { v.set(x) }
         check(v.level == 0.62 && v.held, "Regler folgt der Hand nicht sofort")
-        spin(0.2)
+        delivered()
         check(sent.count == 2 && sent.last?.0 == 0.62, "Zwischenwerte nicht zusammengefasst: \(sent.map(\.0))")
         check(sent.first?.1 == true && sent.last?.1 == false, "erster Wert des Griffs nicht markiert")
         check(v.held, "Griff löst sich ohne Loslassen")
-        real = 0.1; Task { await v.refresh() }; spin()
+        real = 0.1; refresh()
         check(v.level == 0.62, "Nachlesen verschiebt den Regler unter der Hand")
-        real = 0.6; v.release(); spin()
+        real = 0.6; v.release(); settled()
         check(!v.held && v.wish == nil && v.level == 0.6, "nach dem Loslassen gilt nicht der Wert der Quelle")
         accept = false; v.set(0.9); v.release()
         check(v.level == 0.9, "letzter Wert springt vor der Antwort zurück")
-        spin(0.2)
+        settled()
         check(v.level == 0.6, "Quelle folgt nicht, Regler bleibt trotzdem stehen")
         accept = true; v.set(1.7); check(v.level == 1, "über 100 %")
         v.set(-1); check(v.level == 0, "unter 0 %")
-        v.release(); spin(0.2)
-        real = 0.4; muted = true; Task { await v.refresh() }; spin()
+        v.release(); settled()
+        real = 0.4; muted = true; refresh()
         check(v.muted && v.level == 0, "stumm nicht gezeigt")
-        v.step(0.05); spin(0.2)
+        v.step(0.05); settled()
         check(!v.muted && v.level == 0.05 && !v.held, "Schritt über die Bedienungshilfen")
         // Zieht die Musik um, zählt der alte Wert nicht mehr.
         where_ = .mac; v.read = { _ in nil }
-        Task { await v.refresh() }; spin()
+        refresh()
         check(v.level == nil, "alter Raumwert steht noch beim neuen Ziel")
         return bad
     }
