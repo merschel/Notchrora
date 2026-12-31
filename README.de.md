@@ -22,7 +22,7 @@ Notchbeacon sitzt oben in der Mitte des Bildschirms, am Notch des MacBooks oder 
 - **Arbeitsplatz:** Fokus-Timer, Verlauf der Zwischenablage, Mitschnitt von Calls (nur Ton) mit Transkript auf dem Gerät.
 - **Kleinigkeiten:** Wetter, Besprechungsmodus.
 
-<p align="center"><img src="docs/bilder/freigabe.webp" width="840" alt="Claude bittet um eine Freigabe: Der Ring leuchtet golden, darunter stehen der Befehl npm test und die Knöpfe Ablehnen und Erlauben"></p>
+<p align="center"><img src="docs/bilder/freigabe.webp" width="840" alt="Claude bittet um eine Freigabe: Der Leuchtturm leuchtet golden, darunter stehen der Befehl npm test und die Knöpfe Ablehnen und Erlauben"></p>
 
 ## Voraussetzungen
 

@@ -316,8 +316,8 @@ struct SetupCardView: View {
     var body: some View {
         let list = Array(model.cardGaps.prefix(Self.limit)), more = model.cardGaps.count - list.count
         HStack(alignment: .top, spacing: 23) {
-            // Ohne Korona: Gelb am Ring hieße hier „Claude braucht dich“, und die Karte hat mit dem Limit nichts zu tun.
-            LensRing(state: .idle).environment(\.sea, 0).padding(.top, 3.5)
+            // Ohne Warnung: Farbe am Leuchtturm hieße hier „Claude braucht dich“, und die Karte hat mit dem Limit nichts zu tun.
+            LensTower(state: .idle).environment(\.sea, 0).padding(.top, 3.5)
             VStack(alignment: .leading, spacing: 8) {
                 ZStack(alignment: .leading) {
                     FitLine(heading).font(Theme.font(TypeScale.body, .semibold)).foregroundStyle(Theme.text).id(heading).transition(Motion.swap)

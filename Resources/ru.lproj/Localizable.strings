@@ -416,7 +416,7 @@
 "The beacon" = "Маяк";
 "Working, plan, needs you, limit warning, done" = "Работа, план, ждёт вас, предупреждение о лимите, готово";
 "Show the states" = "Показать состояния";
-"Yellow glow: 80% of the 5-hour limit is used. Red flames: 95%." = "Жёлтое свечение: использовано 80% 5-часового лимита. Красное пламя: 95%.";
+"Red glow: 95% of the 5-hour limit is used." = "Красное свечение: использовано 95% 5-часового лимита.";
 "Meeting mode" = "Режим встречи";
 "Mode" = "Режим";
 "Automatic" = "Автоматически";
@@ -596,13 +596,13 @@
 
 /* Tour */
 "Sample" = "Пример";
-"1 of 6 · Claude is working, the point of light circles" = "1 из 6 · Claude работает, точка света бежит по кругу";
+"1 of 6 · Claude is working, the beams circle around the tower" = "1 из 6 · Claude работает, луч кружит вокруг маяка";
 "Step %@ of 5" = "Шаг %@ из 5";
-"2 of 6 · With a plan, the ring closes step by step" = "2 из 6 · С планом кольцо замыкается шаг за шагом";
+"2 of 6 · With a plan, the tower lights up floor by floor" = "2 из 6 · С планом башня загорается этаж за этажом";
 "3 of 6 · Claude needs you, the beacon sends out waves" = "3 из 6 · Claude ждёт вас, маяк посылает волны";
-"4 of 6 · Limit at 86%, the light gets a yellow glow" = "4 из 6 · Лимит 86%, свет становится жёлтым";
+"4 of 6 · Limit at 86%, the bar turns yellow" = "4 из 6 · Лимит 86%, полоса желтеет";
 "5 of 6 · Limit at 97%, it’s getting tight" = "5 из 6 · Лимит 97%, почти всё";
-"6 of 6 · Claude is done, one flash of light." = "6 из 6 · Claude закончил, одна вспышка света.";
+"6 of 6 · Claude is done, the light fans out once in all colours." = "6 из 6 · Claude закончил, свет один раз расходится веером всех цветов.";
 "Step 1 of %@" = "Шаг 1 из %@";
 "Sample · Website" = "Пример · Сайт";
 "Rebuilding the home page" = "Перестраивает главную страницу";

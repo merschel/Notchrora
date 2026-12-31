@@ -411,7 +411,7 @@
 "The beacon" = "Das Leuchtfeuer";
 "Working, plan, needs you, limit warning, done" = "Arbeitet, Plan, braucht dich, Limit-Warnung, fertig";
 "Show the states" = "Zustände vorführen";
-"Yellow glow: 80% of the 5-hour limit is used. Red flames: 95%." = "Gelber Schein: Vom 5-Stunden-Limit sind 80 % verbraucht. Rote Flammen: 95 %.";
+"Red glow: 95% of the 5-hour limit is used." = "Roter Schein: Vom 5-Stunden-Limit sind 95 % verbraucht.";
 "Meeting mode" = "Besprechungsmodus";
 "Mode" = "Modus";
 "Automatic" = "Automatisch";
@@ -591,13 +591,13 @@
 
 /* Tour */
 "Sample" = "Probe";
-"1 of 6 · Claude is working, the point of light circles" = "1 von 6 · Claude arbeitet, der Lichtpunkt läuft um";
+"1 of 6 · Claude is working, the beams circle around the tower" = "1 von 6 · Claude arbeitet, der Strahl kreist um den Turm";
 "Step %@ of 5" = "Schritt %@ von 5";
-"2 of 6 · With a plan, the ring closes step by step" = "2 von 6 · Mit Plan schließt sich der Ring Schritt für Schritt";
+"2 of 6 · With a plan, the tower lights up floor by floor" = "2 von 6 · Mit Plan leuchtet der Turm Stockwerk für Stockwerk auf";
 "3 of 6 · Claude needs you, the beacon sends out waves" = "3 von 6 · Claude braucht dich, das Leuchtfeuer sendet Wellen";
-"4 of 6 · Limit at 86%, the light gets a yellow glow" = "4 von 6 · Limit bei 86 %, das Licht bekommt einen gelben Schein";
+"4 of 6 · Limit at 86%, the bar turns yellow" = "4 von 6 · Limit bei 86 %, der Balken wird gelb";
 "5 of 6 · Limit at 97%, it’s getting tight" = "5 von 6 · Limit bei 97 %, es wird knapp";
-"6 of 6 · Claude is done, one flash of light." = "6 von 6 · Claude ist fertig, einmal blitzt es auf.";
+"6 of 6 · Claude is done, the light fans out once in all colours." = "6 von 6 · Claude ist fertig, das Licht fächert einmal in allen Farben auf.";
 "Step 1 of %@" = "Schritt 1 von %@";
 "Sample · Website" = "Probe · Website";
 "Rebuilding the home page" = "Baut die Startseite um";

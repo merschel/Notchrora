@@ -18,7 +18,7 @@ struct LensOrbit: NSViewRepresentable {
     static let longest = 1.9                    // Schweif in rad
     private static let curve = UnitCurve.bezier(startControlPoint: UnitPoint(x: 0.42, y: 0), endControlPoint: UnitPoint(x: 0.58, y: 1))
 
-    /// Radius der Glaskante, siehe `LightRing.glass`.
+    /// Radius der Glaskante, siehe `Lighthouse.glass`.
     static func radius(_ size: Double) -> Double { size / 2 - 0.5 }
     static func spot(_ size: Double, turn: Double = 1) -> CGPoint {
         let a = rest + 2 * .pi * turn
@@ -54,7 +54,7 @@ final class LensOrbitView: NSView {
         layerContentsRedrawPolicy = .never
         layer?.masksToBounds = false
         spot.type = .radial; spot.startPoint = CGPoint(x: 0.5, y: 0.5); spot.endPoint = CGPoint(x: 1, y: 1)
-        RingLayerView.spark(spot, LensOrbit.spot(s), core: LensOrbit.core, glow: LensOrbit.glow)
+        LighthouseView.spark(spot, LensOrbit.spot(s), core: LensOrbit.core, glow: LensOrbit.glow)
         (tail + [spot]).forEach { layer?.addSublayer($0) }
     }
     required init?(coder: NSCoder) { fatalError() }

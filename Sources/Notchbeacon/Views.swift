@@ -16,7 +16,7 @@ enum Theme {
     static var tones: Tones { palette.tones }
     static var accent: Color { tones.accent }                            // Punkt, Balken, Countdown
     static var ice: Color { tones.light }                                // helle Fläche gewählter Knöpfe
-    static let gold = Color(red: 0.95, green: 0.80, blue: 0.60)          // „braucht dich“, in jedem Farbschema (wie `RGB.gold` im Ring)
+    static let gold = Color(red: 0.95, green: 0.80, blue: 0.60)          // „braucht dich“, in jedem Farbschema (wie `RGB.gold` am Leuchtturm)
     static let cream = Color(red: 1, green: 0.975, blue: 0.93)           // Licht selbst: Lichtpunkt, Sonne
     static var warn: Color { tones.warn }                                // Warnung: fast volles Limit, riskanter Befehl
     /// macOS-Einstellung „Bewegung reduzieren": dann stehen Leuchtfeuer und Punkte still.
@@ -145,7 +145,7 @@ extension EnvironmentValues {
     }
 }
 
-/// Unruhe der Korona: 0 = ruhig, 1 = gelb (5-Stunden-Limit ab 80 %), 2 = rot und höher (ab 95 %) – dieselben Schwellen wie die Farben (`UsageTone`).
+/// Warnung am Leuchtturm: 0 = keine, 1 = gelb (5-Stunden-Limit ab 80 %), 2 = rot (ab 95 %) – dieselben Schwellen wie die Farben (`UsageTone`).
 enum Probe {
     static let frame: Int? = ProcessInfo.processInfo.environment["BEACON_FRAME"].flatMap { Int($0) }
     static let time: Double? = ProcessInfo.processInfo.environment["BEACON_T"].flatMap { Double($0) }
@@ -628,8 +628,8 @@ struct IslandView: View {
         }
     }
 
-    /// Die Korona des Leuchtfeuers warnt nur noch rot, ab 95 % des 5-Stunden-Limits, und nur in der kleinen Insel und im Hinweis. Gelb ab 80 %
-    /// sah am kleinen Ring aus wie das Gold für „braucht dich“; das zeigen die Ringe am Dock und in der großen Insel der Balken.
+    /// Der Schein am Leuchtturm warnt nur rot, ab 95 % des 5-Stunden-Limits, und nur in der kleinen Insel und im Hinweis. Gelb ab 80 %
+    /// sähe am kleinen Turm aus wie das Gold für „braucht dich“; das zeigen die Ringe am Dock und in der großen Insel der Balken.
     private var sea: Int {
         guard model.mode != .expanded, let p = model.limits.first(where: { $0.label == "5 Stunden" })?.percent else { return 0 }
         return p >= UsageTone.redFrom ? 2 : 0
@@ -926,8 +926,8 @@ struct TopRow: View {
             // beim Wechsel an seinen Platz, statt an einer Stelle zu verschwinden und an der anderen aufzutauchen.
             let alone = model.mode == .compact && status.text.isEmpty && !Self.hasTrail(model)
                 if model.mode == .compact {
-                    // Ring, Text und Laufzeit wandern als ein Stück: Neues kommt gleich im richtigen Abstand herein, statt an seinem Ziel zu
-                    // warten, wo der Ring noch darüberliefe.
+                    // Turm, Text und Laufzeit wandern als ein Stück: Neues kommt gleich im richtigen Abstand herein, statt an seinem Ziel zu
+                    // warten, wo der Turm noch darüberliefe.
                     HStack(spacing: 8) {
                         lead
                         // Nur wenn rechts etwas steht: Auch ein leerer Platzhalter hielte 8 pt Abstand, die dem Text fehlen.
@@ -970,7 +970,7 @@ struct TopRow: View {
             let text = model.hasNotch && !(s.short.isEmpty && model.mode == .peek) ? s.short : s.text
             Text(text)
                 .font(Theme.bar).foregroundStyle(Theme.text).lineLimit(1).background { TextFit(text: text) }
-                .transition(model.mode == .compact ? Motion.follow : .opacity)      // erst wandert der Ring vorbei, dann kommt der Text
+                .transition(model.mode == .compact ? Motion.follow : .opacity)      // erst wandert der Turm vorbei, dann kommt der Text
                 .contentTransition(.identity)
                 .id(model.mode == .compact ? s.text : "")       // ein neuer Text kommt, wenn der alte weg ist, nie beide übereinander
                 .layoutPriority(1)
@@ -1336,7 +1336,7 @@ struct SlideIn: ViewModifier {
 }
 
 /// Rundes Zeichen in derselben Glaslinse wie das Leuchtfeuer, für Mail. Ein SF-Symbol im cremefarbenen Licht, im Kurz-Hinweis am
-/// Rand der Lichtpunkt für „neu“. Wirft kein Licht auf die Fläche, das bleibt dem Ring vorbehalten.
+/// Rand der Lichtpunkt für „neu“. Wirft kein Licht auf die Fläche, das bleibt dem Leuchtturm vorbehalten.
 struct LensIcon: View {
     var symbol: String
     var size: CGFloat = LensIcon.large
@@ -1349,10 +1349,10 @@ struct LensIcon: View {
     var body: some View {
         let still = Theme.calm || StagedMascot.instant      // Probebilder und „Bewegung reduzieren“: gleich alles da
         ZStack {
-            Canvas { g, sz in LightRing.glass(g, CGPoint(x: sz.width / 2, y: sz.height / 2), Double(sz.width) / 2 / 0.74, .accent, 0) }
+            Canvas { g, sz in Lighthouse.glass(g, CGPoint(x: sz.width / 2, y: sz.height / 2), Double(sz.width) / 2 / 0.74, .accent, 0) }
             LensGlyph(symbol: symbol, size: size)
             // Oben rechts auf der Glaskante; in Ruhe bleibt der Hof im Rahmen der Linse, sonst stünde er näher am Rand der Insel.
-            if staged { if still || !LightRing.live { LensSpot() } else { LensOrbit(size: size) } }
+            if staged { if still || !Lighthouse.live { LensSpot() } else { LensOrbit(size: size) } }
         }
         .frame(width: size, height: size)
         .opacity(LayoutProbe.active || (staged && !here && !still) ? 0 : 1)
@@ -1416,7 +1416,7 @@ struct DeviceCard: View {
     }
 }
 
-/// „Claude ist fertig": ein Funke am Ring, daneben steht in einem Satz, was erreicht wurde.
+/// „Claude ist fertig": das Licht fächert sich einmal auf, daneben steht in einem Satz, was erreicht wurde.
 /// Text eines Fertig-Hinweises – überall gleich: Titel 13 halbfett, Statuszeile 11, Ergebnissatz 13.
 /// Gilt für Claudes Fertig-Karte (mit und ohne Ergebnissatz) und die Fertig-Mitteilung der Claude-App.
 struct FinishedText: View {
@@ -1463,7 +1463,7 @@ struct DoneScene: View {
         HStack(alignment: .center, spacing: FinishedText.symbolGap) {
             Group {
                 if staged {
-                    // Erst zeichnet sich der Ring, dann blitzt einmal der Funke auf.
+                    // Erst wächst der Turm, dann fächert sich einmal das Licht auf.
                     StagedMascot(size: 46) { ready in .done(since: ready) }
                 } else {
                     Mascot(size: 46, state: .done(since: session.doneAt ?? .distantPast))
@@ -1490,7 +1490,7 @@ struct AskScene: View {
 
     var body: some View {
         HStack(alignment: .top, spacing: 23) {
-            LensRing(state: .waiting, staged: staged).padding(.top, 3.5).environment(\.agent, ask.agent)
+            LensTower(state: .waiting, staged: staged).padding(.top, 3.5).environment(\.agent, ask.agent)
             VStack(alignment: .leading, spacing: 8) {
                 HStack(spacing: 8) {
                     Text(ask.project).font(Theme.font(TypeScale.body, .semibold)).foregroundStyle(Theme.text).lineLimit(1)
@@ -2245,8 +2245,8 @@ struct ClaudeTile: View {
         }
     }
 
-    /// Große Szene: links der Ring in seiner Linse, bündig am Innenrand der Karte; rechts drei Zeilen, mittig zum Ring:
-    /// Projekt und Satz, was gerade läuft, Schritt und Rahmendaten. Die Planschritte zeigt der Ring selbst.
+    /// Große Szene: links der Leuchtturm in seiner Linse, bündig am Innenrand der Karte; rechts drei Zeilen, mittig dazu:
+    /// Projekt und Satz, was gerade läuft, Schritt und Rahmendaten. Die Planschritte zeigen seine Stockwerke.
     private func scene(_ s: ClaudeSession) -> some View {
         let now = s.status == .waiting ? s.message : s.status == .working ? s.detail : ""
         let step = s.status == .working && s.planTotal > 0 ? L("Step \(min(s.planDone + 1, s.planTotal)) of \(s.planTotal)") : ""
@@ -2258,7 +2258,7 @@ struct ClaudeTile: View {
         if !now.isEmpty { lines.append(AnyView(Text(now).font(Theme.font(TypeScale.body)).foregroundStyle(Color.white.opacity(0.92)))) }
         lines.append(AnyView(Text("\(Text(step).font(Theme.font(TypeScale.small, .medium)).foregroundStyle(Theme.soft))\(rest)").monospacedDigit()))
         return HStack(alignment: .center, spacing: 22) {
-            LensRing(state: s.status == .working ? .working : s.status == .waiting ? .waiting : .idle, plan: Mascot.plan(s)).environment(\.agent, s.agent)
+            LensTower(state: s.status == .working ? .working : s.status == .waiting ? .waiting : .idle, plan: Mascot.plan(s)).environment(\.agent, s.agent)
             // Grundlinien im festen Abstand, auch bei verschieden großer Schrift.
             ZStack(alignment: Alignment(horizontal: .leading, vertical: .firstTextBaseline)) {
                 ForEach(lines.indices, id: \.self) { i in

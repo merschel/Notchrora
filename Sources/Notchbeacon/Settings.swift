@@ -233,7 +233,7 @@ private struct GeneralPane: View {
                 LabeledContent(L("Working, plan, needs you, limit warning, done")) {
                     Button(L("Show the states")) { model.runTour() }
                 }
-                Text(L("Yellow glow: 80% of the 5-hour limit is used. Red flames: 95%."))
+                Text(L("Red glow: 95% of the 5-hour limit is used."))
                     .font(.caption).foregroundStyle(.secondary)
             }
         }

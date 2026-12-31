@@ -416,7 +416,7 @@
 "The beacon" = "İşaret ışığı";
 "Working, plan, needs you, limit warning, done" = "Çalışma, plan, sizi bekliyor, sınır uyarısı, bitti";
 "Show the states" = "Durumları göster";
-"Yellow glow: 80% of the 5-hour limit is used. Red flames: 95%." = "Sarı parıltı: 5 saatlik sınırın %80’i kullanıldı. Kırmızı alevler: %95.";
+"Red glow: 95% of the 5-hour limit is used." = "Kırmızı parıltı: 5 saatlik sınırın %95’i kullanıldı.";
 "Meeting mode" = "Toplantı modu";
 "Mode" = "Mod";
 "Automatic" = "Otomatik";
@@ -596,13 +596,13 @@
 
 /* Tour */
 "Sample" = "Örnek";
-"1 of 6 · Claude is working, the point of light circles" = "1/6 · Claude çalışıyor, ışık noktası dönüyor";
+"1 of 6 · Claude is working, the beams circle around the tower" = "1/6 · Claude çalışıyor, ışık fenerin çevresinde dönüyor";
 "Step %@ of 5" = "Adım %@ / 5";
-"2 of 6 · With a plan, the ring closes step by step" = "2/6 · Plan varsa halka adım adım kapanır";
+"2 of 6 · With a plan, the tower lights up floor by floor" = "2/6 · Plan varsa kule kat kat aydınlanır";
 "3 of 6 · Claude needs you, the beacon sends out waves" = "3/6 · Claude sizi bekliyor, işaret ışığı dalga yayar";
-"4 of 6 · Limit at 86%, the light gets a yellow glow" = "4/6 · Sınır %86, ışık sararır";
+"4 of 6 · Limit at 86%, the bar turns yellow" = "4/6 · Sınır %86’da, çubuk sararır";
 "5 of 6 · Limit at 97%, it’s getting tight" = "5/6 · Sınır %97, az kaldı";
-"6 of 6 · Claude is done, one flash of light." = "6/6 · Claude bitirdi, tek bir ışık parlaması.";
+"6 of 6 · Claude is done, the light fans out once in all colours." = "6/6 · Claude bitirdi, ışık bir kez tüm renklerde açılır.";
 "Step 1 of %@" = "Adım 1 / %@";
 "Sample · Website" = "Örnek · Web sitesi";
 "Rebuilding the home page" = "Ana sayfayı yeniden kuruyor";
