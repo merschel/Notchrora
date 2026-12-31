@@ -144,6 +144,8 @@
 ", more than 80 percent of the 5-hour limit used" = ", использовано больше 80 процентов 5-часового лимита";
 ", more than 95 percent of the 5-hour limit used" = ", использовано больше 95 процентов 5-часового лимита";
 "%@ is working" = "%@ работает";
+"Claude is resting" = "Claude отдыхает";
+"No session is active right now." = "Сейчас нет активных сессий.";
 "%@ is working, step %@ of %@" = "%@ работает, шаг %@ из %@";
 "%@ is ready" = "%@ на связи";
 "Step %@ of %@" = "Шаг %@ из %@";

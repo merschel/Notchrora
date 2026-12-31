@@ -138,6 +138,8 @@
 ", more than 80 percent of the 5-hour limit used" = ", über 80 Prozent des 5-Stunden-Limits verbraucht";
 ", more than 95 percent of the 5-hour limit used" = ", über 95 Prozent des 5-Stunden-Limits verbraucht";
 "%@ is working" = "%@ arbeitet";
+"Claude is resting" = "Claude ruht";
+"No session is active right now." = "Gerade ist keine Session aktiv.";
 "%@ is working, step %@ of %@" = "%@ arbeitet, Schritt %@ von %@";
 "%@ is ready" = "%@ ist bereit";
 "Step %@ of %@" = "Schritt %@ von %@";

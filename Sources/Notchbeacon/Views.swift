@@ -2123,15 +2123,19 @@ struct ClaudeTile: View {
                         Text(lanes.count == 6 ? L("and 1 more session") : L("and \(count: lanes.count - 5) more sessions"))
                             .font(Theme.font(TypeScale.small)).foregroundStyle(Theme.faint)
                     }
-                } else if let s = lead {
-                    Button { model.openSession?(s) } label: {
-                        if s.status == .done, !s.summary.isEmpty, !model.silent {
+                } else {
+                    // One button with and without a session: the tower stays the same view, so its lamp fades on and off instead of the scene being swapped.
+                    let s = lead
+                    Button { if let s { model.openSession?(s) } } label: {
+                        if let s, s.status == .done, !s.summary.isEmpty, !model.silent {
                             DoneScene(model: model, session: s).contentShape(Rectangle())
                         } else {
                             scene(s)
                         }
                     }
                     .buttonStyle(.plain)
+                    .allowsHitTesting(s != nil)
+                    .accessibilityRemoveTraits(s == nil ? .isButton : [])
                 }
                 let shown = model.asks.first?.sessionID ?? lead?.id
                 // Solange eine Freigabe zu sehen ist, bleibt die Kachel kompakt.
@@ -2149,7 +2153,7 @@ struct ClaudeTile: View {
                 }
                 // Lädt die Nutzung noch, stehen die Leisten schon als Platzhalter da (die Karte wächst später nicht um diese Zeile).
                 if !model.limits.isEmpty || model.usageHint.isEmpty {
-                    if !model.sessions.isEmpty { Rectangle().fill(Theme.line).frame(height: 1) }
+                    if !model.sessions.isEmpty || model.asks.isEmpty { Rectangle().fill(Theme.line).frame(height: 1) }
                     HStack(spacing: 16) {
                         ForEach(model.limits.isEmpty ? UsageLimit.pending : model.limits) { l in
                             Meter(limit: l, now: model.now, pending: model.limits.isEmpty)
@@ -2247,18 +2251,20 @@ struct ClaudeTile: View {
 
     /// Große Szene: links der Leuchtturm in seiner Linse, bündig am Innenrand der Karte; rechts drei Zeilen, mittig dazu:
     /// Projekt und Satz, was gerade läuft, Schritt und Rahmendaten. Die Planschritte zeigen seine Stockwerke.
-    private func scene(_ s: ClaudeSession) -> some View {
-        let now = s.status == .waiting ? s.message : s.status == .working ? s.detail : ""
-        let step = s.status == .working && s.planTotal > 0 ? L("Step \(min(s.planDone + 1, s.planTotal)) of \(s.planTotal)") : ""
-        let rest = Text((step.isEmpty ? "" : " · ") + meta(s)).font(Theme.font(TypeScale.small)).foregroundStyle(Theme.faint)
+    /// Without a session (a finished one leaves after 15 minutes) the tower rests here with its lamp off, so it never disappears from the card.
+    private func scene(_ s: ClaudeSession?) -> some View {
+        let working = s?.status == .working, waiting = s?.status == .waiting
+        let now = (waiting ? s?.message : working ? s?.detail : nil) ?? ""
+        let step = s.map { working && $0.planTotal > 0 ? L("Step \(min($0.planDone + 1, $0.planTotal)) of \($0.planTotal)") : "" } ?? ""
+        let rest = Text((step.isEmpty ? "" : " · ") + (s.map(meta) ?? L("No session is active right now."))).font(Theme.font(TypeScale.small)).foregroundStyle(Theme.faint)
         var lines = [AnyView(HStack(alignment: .firstTextBaseline, spacing: 8) {
-            Text(s.project).font(Theme.font(TypeScale.body, .semibold)).foregroundStyle(Theme.text)
-            Text(sentence(s)).font(Theme.font(TypeScale.small)).foregroundStyle(Theme.muted)
+            Text(s?.project ?? L("Claude is resting")).font(Theme.font(TypeScale.body, .semibold)).foregroundStyle(Theme.text)
+            if let s { Text(sentence(s)).font(Theme.font(TypeScale.small)).foregroundStyle(Theme.muted) }
         })]
         if !now.isEmpty { lines.append(AnyView(Text(now).font(Theme.font(TypeScale.body)).foregroundStyle(Color.white.opacity(0.92)))) }
         lines.append(AnyView(Text("\(Text(step).font(Theme.font(TypeScale.small, .medium)).foregroundStyle(Theme.soft))\(rest)").monospacedDigit()))
         return HStack(alignment: .center, spacing: 22) {
-            LensTower(state: s.status == .working ? .working : s.status == .waiting ? .waiting : .idle, plan: Mascot.plan(s)).environment(\.agent, s.agent)
+            LensTower(state: working ? .working : waiting ? .waiting : .idle, plan: s.flatMap(Mascot.plan)).environment(\.agent, s?.agent ?? .claude)
             // Grundlinien im festen Abstand, auch bei verschieden großer Schrift.
             ZStack(alignment: Alignment(horizontal: .leading, vertical: .firstTextBaseline)) {
                 ForEach(lines.indices, id: \.self) { i in
@@ -2268,7 +2274,7 @@ struct ClaudeTile: View {
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         // So hoch wie die Szene mit Feld und Planleiste war: Die Karte ist mit und ohne den neuen Aufbau gleich hoch.
-        .frame(minHeight: now.isEmpty ? nil : s.status == .working && s.planTotal > 1 ? 89 : 77)
+        .frame(minHeight: now.isEmpty ? nil : working && (s?.planTotal ?? 0) > 1 ? 89 : 77)
         .contentShape(Rectangle())
     }
     /// Abstand der Grundlinien in der großen Szene.

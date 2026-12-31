@@ -144,6 +144,8 @@
 ", more than 80 percent of the 5-hour limit used" = ", 5 saatlik sınırın yüzde 80’inden fazlası kullanıldı";
 ", more than 95 percent of the 5-hour limit used" = ", 5 saatlik sınırın yüzde 95’inden fazlası kullanıldı";
 "%@ is working" = "%@ çalışıyor";
+"Claude is resting" = "Claude dinleniyor";
+"No session is active right now." = "Şu anda etkin oturum yok.";
 "%@ is working, step %@ of %@" = "%@ çalışıyor, adım %@ / %@";
 "%@ is ready" = "%@ hazır";
 "Step %@ of %@" = "Adım %@ / %@";

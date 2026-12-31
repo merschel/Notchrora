@@ -463,7 +463,7 @@ import SwiftUI
         let before = LayoutProbe.active
         LayoutProbe.active = true
         defer { LayoutProbe.active = before }
-        for mode in Set(probeModes.map(\.0) + modes + ["home-idle", "shelf", "to-claude-multi"]).sorted() {
+        for mode in Set(probeModes.map(\.0) + modes + ["home-idle", "home-rest", "shelf", "to-claude-multi"]).sorted() {
             let (m, _) = Demo.build(mode: mode, notch: false)
             guard let img = render(m), let p = Pixels(img) else { out.append("Kanten \(mode): kein Bild"); continue }
             func back(_ x: Int, _ y: Int) -> Bool { let (r, g, b) = p.rgb(x, y); return r > 200 && g < 60 && b > 200 }

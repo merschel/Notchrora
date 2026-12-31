@@ -1050,6 +1050,7 @@ enum Demo {
             m.peekNotice = Notice(kind: .system, appID: Apps.claude, appName: "Claude", title: "Claude", body: Lang.sample("Claude hat die Antwort abgeschlossen", "Claude has finished its reply"))
             m.mode = .peek
         case "home-done": m.sessions = [m.sessions[1]]; m.mode = .expanded; tall = true
+        case "home-rest": m.sessions = []; m.mode = .expanded; tall = true      // no session at all
         case "home-idle": m.sessions = [m.sessions[1]]; m.sessions[0].summary = ""; m.mode = .expanded; tall = true
         case "home-wait", "need":     // Claude wartet auf eine Eingabe, ohne Freigabe zum Beantworten
             m.sessions = [m.sessions[0]]; m.sessions[0].status = .waiting; m.sessions[0].message = Lang.sample("Wartet auf deine Eingabe.", "Waiting for your input.")
