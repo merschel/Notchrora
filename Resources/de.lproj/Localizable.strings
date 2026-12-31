@@ -228,7 +228,7 @@
 "Welcome aboard" = "Willkommen an Bord";
 "Notchbeacon is the small island at the top centre of your screen. It shows what Claude is working on, your next event, music and notifications, and it expands when you rest the pointer on it." = "Notchbeacon ist die kleine Insel oben in der Mitte deines Bildschirms. Sie zeigt, woran Claude arbeitet, deinen nächsten Termin, Musik und Mitteilungen – und klappt auf, wenn du mit dem Zeiger darauf ruhst.";
 "**Pointer on the island:** it expands. Pointer away: it closes again." = "**Zeiger auf die Insel** – sie klappt auf. Zeiger weg – sie klappt wieder zu.";
-"The **gear** at the top right of the open island, or the lighthouse in the menu bar, opens the settings." = "Das **Zahnrad** oben rechts in der offenen Insel oder der Leuchtturm in der Menüleiste öffnet die Einstellungen.";
+"The **gear** at the top right of the open island, or the mountains in the menu bar, open the settings." = "Das **Zahnrad** oben rechts in der offenen Insel oder die Berge in der Menüleiste öffnen die Einstellungen.";
 "**Drag files onto the island** to park them on the shelf for a while." = "**Dateien auf die Insel ziehen** legt sie für kurze Zeit in der Ablage ab.";
 "The next steps connect Notchbeacon to Claude, your calendar and your apps’ notifications. Only you can grant some of the permissions, in System Settings. The assistant opens the right place each time and shows when it has worked. You can skip any step and come back later via Settings → Help." = "Die nächsten Schritte verbinden Notchbeacon mit Claude, deinem Kalender und den Mitteilungen deiner Apps. Einige Freigaben kann nur du selbst in den Systemeinstellungen erteilen – der Assistent öffnet jeweils die richtige Stelle und zeigt, sobald es geklappt hat. Du kannst jeden Schritt überspringen und später über Einstellungen → Hilfe zurückkommen.";
 "Connect Claude" = "Claude verbinden";
@@ -410,7 +410,7 @@
 "Strength of the northern lights" = "Stärke des Nordlichts";
 "Expand by itself for Claude" = "Bei Claude von selbst aufklappen";
 "Off: the light flares up once. When Claude is done, all colours keep glowing until you point at the notch, for a minute at most. When Claude needs you, the notch grows sideways and tells you why. You can allow and answer as soon as you point at it." = "Aus: Das Licht leuchtet einmal groß auf. Ist Claude fertig, leuchten danach alle Farben weiter, bis du mit der Maus auf den Notch gehst, höchstens eine Minute. Braucht Claude dich, wächst der Notch zur Seite und nennt den Grund. Erlauben und beantworten kannst du, sobald du mit der Maus darauf gehst.";
-"The beacon" = "Das Leuchtfeuer";
+"Northern lights in the island" = "Nordlicht in der Insel";
 "Working, plan, needs you, limit warning, done" = "Arbeitet, Plan, braucht dich, Limit-Warnung, fertig";
 "Show the states" = "Zustände vorführen";
 "Red glow: 95% of the 5-hour limit is used." = "Roter Schein: Vom 5-Stunden-Limit sind 95 % verbraucht.";
@@ -593,13 +593,13 @@
 
 /* Tour */
 "Sample" = "Probe";
-"1 of 6 · Claude is working, the beams circle around the tower" = "1 von 6 · Claude arbeitet, der Strahl kreist um den Turm";
+"1 of 6 · Claude is working, the northern lights travel" = "1 von 6 · Claude arbeitet, das Nordlicht wandert";
 "Step %@ of 5" = "Schritt %@ von 5";
-"2 of 6 · With a plan, the tower lights up floor by floor" = "2 von 6 · Mit Plan leuchtet der Turm Stockwerk für Stockwerk auf";
-"3 of 6 · Claude needs you, the beacon sends out waves" = "3 von 6 · Claude braucht dich, das Leuchtfeuer sendet Wellen";
+"2 of 6 · With a plan, they light up from left to right, step by step" = "2 von 6 · Mit Plan leuchtet es Schritt für Schritt von links nach rechts auf";
+"3 of 6 · Claude needs you, the light swells in gold" = "3 von 6 · Claude braucht dich, das Licht pulsiert golden";
 "4 of 6 · Limit at 86%, the bar turns yellow" = "4 von 6 · Limit bei 86 %, der Balken wird gelb";
 "5 of 6 · Limit at 97%, it’s getting tight" = "5 von 6 · Limit bei 97 %, es wird knapp";
-"6 of 6 · Claude is done, the light fans out once in all colours." = "6 von 6 · Claude ist fertig, das Licht fächert einmal in allen Farben auf.";
+"6 of 6 · Claude is done, the light flares up once in all colours." = "6 von 6 · Claude ist fertig, das Licht flammt einmal in allen Farben auf.";
 "Step 1 of %@" = "Schritt 1 von %@";
 "Sample · Website" = "Probe · Website";
 "Rebuilding the home page" = "Baut die Startseite um";

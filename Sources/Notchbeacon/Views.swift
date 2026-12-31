@@ -16,10 +16,10 @@ enum Theme {
     static var tones: Tones { palette.tones }
     static var accent: Color { tones.accent }                            // Punkt, Balken, Countdown
     static var ice: Color { tones.light }                                // helle Fläche gewählter Knöpfe
-    static let gold = Color(red: 0.95, green: 0.80, blue: 0.60)          // „braucht dich“, in jedem Farbschema (wie `RGB.gold` am Leuchtturm)
+    static let gold = Color(red: 0.95, green: 0.80, blue: 0.60)          // „braucht dich“, in jedem Farbschema (wie `RGB.gold` am Nordlicht)
     static let cream = Color(red: 1, green: 0.975, blue: 0.93)           // Licht selbst: Lichtpunkt, Sonne
     static var warn: Color { tones.warn }                                // Warnung: fast volles Limit, riskanter Befehl
-    /// macOS-Einstellung „Bewegung reduzieren": dann stehen Leuchtfeuer und Punkte still.
+    /// macOS-Einstellung „Bewegung reduzieren": dann stehen Nordlicht und Punkte still.
     static var calm: Bool { Motion.reduced }
     static let onGold = Color(red: 0.16, green: 0.11, blue: 0.04)        // dunkle Schrift auf goldenen Knöpfen
     static var onIce: Color { tones.onLight }                            // dunkle Schrift auf hellen Knöpfen
@@ -145,7 +145,7 @@ extension EnvironmentValues {
     }
 }
 
-/// Warnung am Leuchtturm: 0 = keine, 1 = gelb (5-Stunden-Limit ab 80 %), 2 = rot (ab 95 %) – dieselben Schwellen wie die Farben (`UsageTone`).
+/// Warnung am Nordlicht: 0 = keine, 1 = gelb (5-Stunden-Limit ab 80 %), 2 = rot (ab 95 %) – dieselben Schwellen wie die Farben (`UsageTone`).
 enum Probe {
     static let frame: Int? = ProcessInfo.processInfo.environment["BEACON_FRAME"].flatMap { Int($0) }
     static let time: Double? = ProcessInfo.processInfo.environment["BEACON_T"].flatMap { Double($0) }
@@ -587,10 +587,10 @@ struct IslandView: View {
             let s = TopRow.status(for: model)
             let w = ceil((s.text as NSString).size(withAttributes: [.font: NSFont.menuBarFont(ofSize: 0)]).width)
             let trail = TopRow.hasTrail(model)
-            if s.text.isEmpty, !trail { return 80 }                                     // nur das Leuchtfeuer
-            var chrome: CGFloat = 79                                                    // Ränder 44, Leuchtfeuer 25, Abstand 8, 2 Luft
+            if s.text.isEmpty, !trail { return 80 }                                     // nur das Nordlicht
+            var chrome: CGFloat = 79                                                    // Ränder 44, Nordlicht 25, Abstand 8, 2 Luft
             // Rechts genau so viel Platz, wie Laufzeit, Zähler oder Timer wirklich brauchen (gemessen) – so ist der
-            // Abstand zwischen Text und Laufzeit derselbe wie zwischen Leuchtfeuer und Text.
+            // Abstand zwischen Text und Laufzeit derselbe wie zwischen Nordlicht und Text.
             if trail { chrome += 8 + (TopRow.workWidth(model) ?? (model.trailWidth > 0 ? model.trailWidth : (model.focusRunning && model.unread == 0 && !model.discreet ? 52 : 30))) }
             if s.text.isEmpty { chrome -= 8 }
             return min(max(120, ceil(w + chrome)), 520)
@@ -628,8 +628,8 @@ struct IslandView: View {
         }
     }
 
-    /// Der Schein am Leuchtturm warnt nur rot, ab 95 % des 5-Stunden-Limits, und nur in der kleinen Insel und im Hinweis. Gelb ab 80 %
-    /// sähe am kleinen Turm aus wie das Gold für „braucht dich“; das zeigen die Ringe am Dock und in der großen Insel der Balken.
+    /// Der Schein am Nordlicht warnt nur rot, ab 95 % des 5-Stunden-Limits, und nur in der kleinen Insel und im Hinweis. Gelb ab 80 %
+    /// sähe am kleinen Nordlicht aus wie das Gold für „braucht dich“; das zeigen die Ringe am Dock und in der großen Insel der Balken.
     private var sea: Int {
         guard model.mode != .expanded, let p = model.limits.first(where: { $0.label == "5 Stunden" })?.percent else { return 0 }
         return p >= UsageTone.redFrom ? 2 : 0
@@ -895,7 +895,7 @@ struct TopRow: View {
             let time = Fmt.time.string(from: e.start)
             return Status(text: hide ? L("Event · \(time)") : "\(e.title) · \(time)", short: time)
         }
-        // Nichts los: Datum und Uhr stehen schon in der Menüleiste – die Pille zeigt dann nur das Leuchtfeuer.
+        // Nichts los: Datum und Uhr stehen schon in der Menüleiste – die Pille zeigt dann nur das Nordlicht.
         return Status(text: "")
     }
 
@@ -922,18 +922,18 @@ struct TopRow: View {
 
     private var row: some View {
         HStack(spacing: 8) {
-            // Ohne Notch und ohne etwas zu melden bleibt nur das Leuchtfeuer, mittig. Es ist dieselbe Ansicht wie mit Text und wandert
+            // Ohne Notch und ohne etwas zu melden bleibt nur das Nordlicht, mittig. Es ist dieselbe Ansicht wie mit Text und wandert
             // beim Wechsel an seinen Platz, statt an einer Stelle zu verschwinden und an der anderen aufzutauchen.
             let alone = model.mode == .compact && status.text.isEmpty && !Self.hasTrail(model)
                 if model.mode == .compact {
-                    // Turm, Text und Laufzeit wandern als ein Stück: Neues kommt gleich im richtigen Abstand herein, statt an seinem Ziel zu
-                    // warten, wo der Turm noch darüberliefe.
+                    // Nordlicht, Text und Laufzeit wandern als ein Stück: Neues kommt gleich im richtigen Abstand herein, statt an seinem Ziel zu
+                    // warten, wo das Nordlicht noch darüberliefe.
                     HStack(spacing: 8) {
                         lead
                         // Nur wenn rechts etwas steht: Auch ein leerer Platzhalter hielte 8 pt Abstand, die dem Text fehlen.
                         if !alone, Self.hasTrail(model) {
                             // Zugeklappt ohne Notch: Die Laufzeit rückt bis auf denselben Abstand an den Text heran,
-                            // den auch das Leuchtfeuer zum Text hat. Der Text darf sich zuerst ausbreiten.
+                            // den auch das Nordlicht zum Text hat. Der Text darf sich zuerst ausbreiten.
                             trail.fixedSize()
                                 .background(GeometryReader { g in Color.clear.preference(key: TrailWidthKey.self, value: g.size.width) })
                                 .onPreferenceChange(TrailWidthKey.self) { w in
@@ -959,7 +959,7 @@ struct TopRow: View {
         if model.mode == .compact, !alone, model.islandCover, let t = model.track, t.isPlaying, !s.pulsing {
             Cover(image: t.artwork, size: 16, radius: 4)
         } else if model.mode == .compact {
-            // Das Leuchtfeuer ist die Statusanzeige der Ruhe-Pille: Punkt läuft um = Claude arbeitet, goldene Wellen = braucht dich.
+            // Das Nordlicht ist die Statusanzeige der Ruhe-Pille: es wandert = Claude arbeitet, es pulsiert golden = braucht dich.
             Mascot(size: 25, state: mood, plan: Mascot.plan(mood == .working ? workingForTrail : nil), spoken: alone || !agentSaid)
                 .environment(\.agent, speaker)
                 .geometryGroup()       // sein Platz folgt der Insel, nur Farbe und Form seiner eigenen, langsameren Bewegung
@@ -970,7 +970,7 @@ struct TopRow: View {
             let text = model.hasNotch && !(s.short.isEmpty && model.mode == .peek) ? s.short : s.text
             Text(text)
                 .font(Theme.bar).foregroundStyle(Theme.text).lineLimit(1).background { TextFit(text: text) }
-                .transition(model.mode == .compact ? Motion.follow : .opacity)      // erst wandert der Turm vorbei, dann kommt der Text
+                .transition(model.mode == .compact ? Motion.follow : .opacity)      // erst wandert das Nordlicht vorbei, dann kommt der Text
                 .contentTransition(.identity)
                 .id(model.mode == .compact ? s.text : "")       // ein neuer Text kommt, wenn der alte weg ist, nie beide übereinander
                 .layoutPriority(1)
@@ -983,12 +983,12 @@ struct TopRow: View {
         return .idle
     }
 
-    /// Wen das Leuchtfeuer der Pille meint: dieselbe Session, die auch `mood` bestimmt.
+    /// Wen das Nordlicht der Pille meint: dieselbe Session, die auch `mood` bestimmt.
     private var speaker: Agent {
         model.asks.first?.agent ?? (model.sessions.first { $0.status == .waiting } ?? model.sessions.first { $0.status == .working })?.agent ?? .claude
     }
 
-    /// VoiceOver erfährt den Zustand der KI schon aus dem Statustext oder rechts aus Schrittzahl und Laufzeit: Dann schweigt das Leuchtfeuer.
+    /// VoiceOver erfährt den Zustand der KI schon aus dem Statustext oder rechts aus Schrittzahl und Laufzeit: Dann schweigt das Nordlicht.
     private var agentSaid: Bool {
         let working = model.sessions.filter { $0.status == .working }.count
         if status.text.hasPrefix(speaker.name) || status.text.hasPrefix(L("\(count: working) sessions working")) { return true }
@@ -1231,7 +1231,7 @@ struct PeekView: View {
         HStack(alignment: .top, spacing: FinishedText.symbolGap) {
             Group {
                 if notice.kind == .claude {
-                    // „Claude braucht dich" (oder Codex …) / „hat eine Frage": das Leuchtfeuer mit goldenen Wellen.
+                    // „Claude braucht dich" (oder Codex …) / „hat eine Frage": das Nordlicht in Gold.
                     StagedMascot(size: 42) { _ in notice.needsYou ? .waiting : .idle }.environment(\.agent, notice.agent)
                 } else {
                     // Die Kachel hat keine Zeilenluft wie der Text daneben: um diese tiefer, dann stehen beide auf `edge`.
@@ -1317,7 +1317,7 @@ struct CalendarPeek: View {
     }
 }
 
-/// Text gleitet mit dem Öffnen von links herein; Text und Knöpfe warten nicht auf das Leuchtfeuer daneben.
+/// Text gleitet mit dem Öffnen von links herein; Text und Knöpfe warten nicht auf das Nordlicht daneben.
 struct SlideIn: ViewModifier {
     var step: Int
     var active = true
@@ -1335,24 +1335,24 @@ struct SlideIn: ViewModifier {
     }
 }
 
-/// Rundes Zeichen in derselben Glaslinse wie das Leuchtfeuer, für Mail. Ein SF-Symbol im cremefarbenen Licht, im Kurz-Hinweis am
-/// Rand der Lichtpunkt für „neu“. Wirft kein Licht auf die Fläche, das bleibt dem Leuchtturm vorbehalten.
+/// Rundes Zeichen in derselben Glaslinse wie das Nordlicht, für Mail. Ein SF-Symbol im cremefarbenen Licht, im Kurz-Hinweis am
+/// Rand der Lichtpunkt für „neu“. Wirft kein Licht auf die Fläche, das bleibt dem Nordlicht vorbehalten.
 struct LensIcon: View {
     var symbol: String
     var size: CGFloat = LensIcon.large
     /// Kurz-Hinweis: Die Linse blendet mit der Form ein, danach läuft der Lichtpunkt einmal um die Glaskante (`LensOrbit`). In Listen steht sie einfach da, ohne Punkt.
     var staged = false
-    /// So groß wie die Linse des Leuchtfeuers in einem Hinweis (0,74 × 46) und wie ein App-Symbol dort.
+    /// So groß wie die Linse des Nordlichts in einem Hinweis (0,74 × 46) und wie ein App-Symbol dort.
     static let large: CGFloat = 34
     @State private var here = false
 
     var body: some View {
         let still = Theme.calm || StagedMascot.instant      // Probebilder und „Bewegung reduzieren“: gleich alles da
         ZStack {
-            Canvas { g, sz in Lighthouse.glass(g, CGPoint(x: sz.width / 2, y: sz.height / 2), Double(sz.width) / 2 / 0.74, .accent, 0) }
+            Canvas { g, sz in Aurora.glass(g, CGPoint(x: sz.width / 2, y: sz.height / 2), Double(sz.width) / 2 / 0.74, .accent, 0) }
             LensGlyph(symbol: symbol, size: size)
             // Oben rechts auf der Glaskante; in Ruhe bleibt der Hof im Rahmen der Linse, sonst stünde er näher am Rand der Insel.
-            if staged { if still || !Lighthouse.live { LensSpot() } else { LensOrbit(size: size) } }
+            if staged { if still || !Aurora.live { LensSpot() } else { LensOrbit(size: size) } }
         }
         .frame(width: size, height: size)
         .opacity(LayoutProbe.active || (staged && !here && !still) ? 0 : 1)
@@ -1404,7 +1404,7 @@ struct DeviceCard: View {
                 Text(subtitle).font(Theme.font(TypeScale.small)).foregroundStyle(kind == "mail" ? Theme.soft : Theme.accent)
             }
             .lineLimit(1)
-            // Nur der Text gleitet, die Linse steht wie das Leuchtfeuer an ihrem Platz. Er kommt 30 ms nach ihr: Der wachsende Rand der
+            // Nur der Text gleitet, die Linse steht wie das Nordlicht an ihrem Platz. Er kommt 30 ms nach ihr: Der wachsende Rand der
             // Insel gibt die Linse außen später frei als den Text, mit gleichem Start stünde der Name rund 40 ms allein da.
             .modifier(SlideIn(step: 1))
             Spacer(minLength: 0)
@@ -1416,7 +1416,7 @@ struct DeviceCard: View {
     }
 }
 
-/// „Claude ist fertig": das Licht fächert sich einmal auf, daneben steht in einem Satz, was erreicht wurde.
+/// „Claude ist fertig": das Licht flammt einmal auf, daneben steht in einem Satz, was erreicht wurde.
 /// Text eines Fertig-Hinweises – überall gleich: Titel 13 halbfett, Statuszeile 11, Ergebnissatz 13.
 /// Gilt für Claudes Fertig-Karte (mit und ohne Ergebnissatz) und die Fertig-Mitteilung der Claude-App.
 struct FinishedText: View {
@@ -1442,7 +1442,7 @@ struct FinishedText: View {
         }
     }
 
-    /// Linke Spalte für Leuchtfeuer oder App-Symbol und Abstand zum Text – so beginnt der Text in jedem Hinweis an derselben Stelle.
+    /// Linke Spalte für Nordlicht oder App-Symbol und Abstand zum Text – so beginnt der Text in jedem Hinweis an derselben Stelle.
     static let symbolWidth: CGFloat = 46
     static let symbolGap: CGFloat = 16
     static var textInset: CGFloat { symbolWidth + symbolGap }
@@ -1463,7 +1463,7 @@ struct DoneScene: View {
         HStack(alignment: .center, spacing: FinishedText.symbolGap) {
             Group {
                 if staged {
-                    // Erst wächst der Turm, dann fächert sich einmal das Licht auf.
+                    // Erst steigt das Nordlicht auf, dann flammt es einmal in allen Farben auf.
                     StagedMascot(size: 46) { ready in .done(since: ready) }
                 } else {
                     Mascot(size: 46, state: .done(since: session.doneAt ?? .distantPast))
@@ -1490,7 +1490,7 @@ struct AskScene: View {
 
     var body: some View {
         HStack(alignment: .top, spacing: 23) {
-            LensTower(state: .waiting, staged: staged).padding(.top, 3.5).environment(\.agent, ask.agent)
+            LensAurora(state: .waiting, staged: staged).padding(.top, 3.5).environment(\.agent, ask.agent)
             VStack(alignment: .leading, spacing: 8) {
                 HStack(spacing: 8) {
                     Text(ask.project).font(Theme.font(TypeScale.body, .semibold)).foregroundStyle(Theme.text).lineLimit(1)
@@ -2124,7 +2124,7 @@ struct ClaudeTile: View {
                             .font(Theme.font(TypeScale.small)).foregroundStyle(Theme.faint)
                     }
                 } else {
-                    // One button with and without a session: the tower stays the same view, so its lamp fades on and off instead of the scene being swapped.
+                    // One button with and without a session: the northern lights stay the same view, so they fade between bright and pale instead of the scene being swapped.
                     let s = lead
                     Button { if let s { model.openSession?(s) } } label: {
                         if let s, s.status == .done, !s.summary.isEmpty, !model.silent {
@@ -2185,7 +2185,7 @@ struct ClaudeTile: View {
         return model.sessions.enumerated().sorted { (rank($0.element), $0.offset) < (rank($1.element), $1.offset) }.map(\.element)
     }
 
-    /// Eine Bahn: links das Leuchtfeuer als Status, in der Mitte Projekt und Tätigkeit, rechts Strecke, Schritt und Laufzeit.
+    /// Eine Bahn: links das Nordlicht als Status, in der Mitte Projekt und Tätigkeit, rechts Strecke, Schritt und Laufzeit.
     private func lane(_ s: ClaudeSession) -> some View {
         let waiting = s.status == .waiting
         let second = waiting ? (s.message.isEmpty ? L("Waiting for your input.") : s.message)
@@ -2237,7 +2237,7 @@ struct ClaudeTile: View {
     }
 
     private var info: String {
-        // Den Zustand zeigen Leuchtfeuer und Satz – hier steht nur, wie viele Sessions es gibt.
+        // Den Zustand zeigen Nordlicht und Satz – hier steht nur, wie viele Sessions es gibt.
         return model.sessions.count > 1 ? L("\(count: model.sessions.count) sessions") : ""
     }
 
@@ -2249,9 +2249,9 @@ struct ClaudeTile: View {
         }
     }
 
-    /// Große Szene: links der Leuchtturm in seiner Linse, bündig am Innenrand der Karte; rechts drei Zeilen, mittig dazu:
-    /// Projekt und Satz, was gerade läuft, Schritt und Rahmendaten. Die Planschritte zeigen seine Stockwerke.
-    /// Without a session (a finished one leaves after 15 minutes) the tower rests here with its lamp off, so it never disappears from the card.
+    /// Große Szene: links das Nordlicht in seiner Linse, bündig am Innenrand der Karte; rechts drei Zeilen, mittig dazu:
+    /// Projekt und Satz, was gerade läuft, Schritt und Rahmendaten. Mit Plan leuchtet es bis zum laufenden Schritt.
+    /// Without a session (a finished one leaves after 15 minutes) the northern lights rest here, pale and slow, so they never disappear from the card.
     private func scene(_ s: ClaudeSession?) -> some View {
         let working = s?.status == .working, waiting = s?.status == .waiting
         let now = (waiting ? s?.message : working ? s?.detail : nil) ?? ""
@@ -2264,7 +2264,7 @@ struct ClaudeTile: View {
         if !now.isEmpty { lines.append(AnyView(Text(now).font(Theme.font(TypeScale.body)).foregroundStyle(Color.white.opacity(0.92)))) }
         lines.append(AnyView(Text("\(Text(step).font(Theme.font(TypeScale.small, .medium)).foregroundStyle(Theme.soft))\(rest)").monospacedDigit()))
         return HStack(alignment: .center, spacing: 22) {
-            LensTower(state: working ? .working : waiting ? .waiting : .idle, plan: s.flatMap(Mascot.plan)).environment(\.agent, s?.agent ?? .claude)
+            LensAurora(state: working ? .working : waiting ? .waiting : .idle, plan: s.flatMap(Mascot.plan)).environment(\.agent, s?.agent ?? .claude)
             // Grundlinien im festen Abstand, auch bei verschieden großer Schrift.
             ZStack(alignment: Alignment(horizontal: .leading, vertical: .firstTextBaseline)) {
                 ForEach(lines.indices, id: \.self) { i in
@@ -2288,7 +2288,7 @@ struct ClaudeTile: View {
         return parts.joined(separator: " · ")
     }
 
-    /// Weitere Sessions: eine Zeile mit kleinem Leuchtfeuer.
+    /// Weitere Sessions: eine Zeile mit kleinem Nordlicht.
     private func row(_ s: ClaudeSession) -> some View {
         HStack(spacing: 8) {
             Mascot(size: 25, state: s.status == .working ? .working : s.status == .waiting ? .waiting : .idle, plan: Mascot.plan(s),

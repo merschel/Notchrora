@@ -348,7 +348,7 @@ enum Agent: String, CaseIterable, Identifiable {
     """#
 }
 
-/// Welche KI ein Leuchtfeuer meint – nur für VoiceOver.
+/// Welche KI ein Nordlicht meint – nur für VoiceOver.
 private struct AgentKey: EnvironmentKey { static let defaultValue = Agent.claude }
 extension EnvironmentValues {
     var agent: Agent { get { self[AgentKey.self] } set { self[AgentKey.self] = newValue } }

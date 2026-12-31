@@ -238,7 +238,7 @@ private struct OnboardingView: View {
     @ViewBuilder private var welcome: some View {
         title(L("Welcome aboard"), L("Notchbeacon is the small island at the top centre of your screen. It shows what Claude is working on, your next event, music and notifications, and it expands when you rest the pointer on it."))
         point("1", L("**Pointer on the island:** it expands. Pointer away: it closes again."))
-        point("2", L("The **gear** at the top right of the open island, or the lighthouse in the menu bar, opens the settings."))
+        point("2", L("The **gear** at the top right of the open island, or the mountains in the menu bar, open the settings."))
         point("3", L("**Drag files onto the island** to park them on the shelf for a while."))
         Spacer().frame(height: 6)
         note(L("The next steps connect Notchbeacon to Claude, your calendar and your apps’ notifications. Only you can grant some of the permissions, in System Settings. The assistant opens the right place each time and shows when it has worked. You can skip any step and come back later via Settings → Help."))

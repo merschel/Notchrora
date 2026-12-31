@@ -4,7 +4,7 @@ import SwiftUI
 
 /// Der Lichtpunkt an der Glaslinse von Mail: Er geht oben rechts an, läuft einmal im Uhrzeigersinn um die Glaskante und bleibt
 /// oben rechts stehen. Hinter ihm läuft ein Schweif, so lang wie das Tempo, am Ziel ist er weg. Danach ruht alles; Dauerkreisen heißt beim
-/// Leuchtfeuer „Claude arbeitet“. Den Lauf bewegt der Fensterserver, Notchbeacon zeichnet dabei kein Bild.
+/// Nordlicht „Claude arbeitet“. Den Lauf bewegt der Fensterserver, Notchbeacon zeichnet dabei kein Bild.
 struct LensOrbit: NSViewRepresentable {
     var size: CGFloat
 
@@ -18,7 +18,7 @@ struct LensOrbit: NSViewRepresentable {
     static let longest = 1.9                    // Schweif in rad
     private static let curve = UnitCurve.bezier(startControlPoint: UnitPoint(x: 0.42, y: 0), endControlPoint: UnitPoint(x: 0.58, y: 1))
 
-    /// Radius der Glaskante, siehe `Lighthouse.glass`.
+    /// Radius der Glaskante, siehe `Aurora.glass`.
     static func radius(_ size: Double) -> Double { size / 2 - 0.5 }
     static func spot(_ size: Double, turn: Double = 1) -> CGPoint {
         let a = rest + 2 * .pi * turn
@@ -54,7 +54,7 @@ final class LensOrbitView: NSView {
         layerContentsRedrawPolicy = .never
         layer?.masksToBounds = false
         spot.type = .radial; spot.startPoint = CGPoint(x: 0.5, y: 0.5); spot.endPoint = CGPoint(x: 1, y: 1)
-        LighthouseView.spark(spot, LensOrbit.spot(s), core: LensOrbit.core, glow: LensOrbit.glow)
+        AuroraView.spark(spot, LensOrbit.spot(s), core: LensOrbit.core, glow: LensOrbit.glow)
         (tail + [spot]).forEach { layer?.addSublayer($0) }
     }
     required init?(coder: NSCoder) { fatalError() }

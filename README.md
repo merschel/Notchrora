@@ -24,7 +24,7 @@ Notchbeacon sits at the top center of your screen, at the notch of your MacBook 
 - **Workspace:** focus timer, clipboard history, and call recording (audio only) with on-device transcription.
 - **Little things:** weather, meeting mode.
 
-<p align="center"><img src="docs/bilder/freigabe.en.webp" width="840" alt="Claude asks for permission: the lighthouse glows golden, below it are the command npm test and the buttons for deny and allow"></p>
+<p align="center"><img src="docs/bilder/freigabe.en.webp" width="840" alt="Claude asks for permission: the northern lights glow golden, below it are the command npm test and the buttons for deny and allow"></p>
 
 ## Requirements
 

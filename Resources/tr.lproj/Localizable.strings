@@ -233,7 +233,7 @@
 "Welcome aboard" = "Aramıza hoş geldiniz";
 "Notchbeacon is the small island at the top centre of your screen. It shows what Claude is working on, your next event, music and notifications, and it expands when you rest the pointer on it." = "Notchbeacon, ekranınızın üst ortasındaki küçük adadır. Claude’un ne üzerinde çalıştığını, sonraki etkinliğinizi, müziği ve bildirimleri gösterir; işaretçiyi üzerinde beklettiğinizde açılır.";
 "**Pointer on the island:** it expands. Pointer away: it closes again." = "**İşaretçi adanın üzerinde:** ada açılır. İşaretçiyi çekin: yeniden kapanır.";
-"The **gear** at the top right of the open island, or the lighthouse in the menu bar, opens the settings." = "Açık adanın sağ üstündeki **dişli** veya menü çubuğundaki deniz feneri ayarları açar.";
+"The **gear** at the top right of the open island, or the mountains in the menu bar, open the settings." = "Açık adanın sağ üstündeki **dişli** veya menü çubuğundaki dağlar ayarları açar.";
 "**Drag files onto the island** to park them on the shelf for a while." = "**Dosyaları adaya sürükleyin**, bir süre rafta beklesinler.";
 "The next steps connect Notchbeacon to Claude, your calendar and your apps’ notifications. Only you can grant some of the permissions, in System Settings. The assistant opens the right place each time and shows when it has worked. You can skip any step and come back later via Settings → Help." = "Sonraki adımlar Notchbeacon’u Claude’a, takviminize ve uygulamalarınızın bildirimlerine bağlar. Bazı izinleri Sistem Ayarları’nda yalnızca siz verebilirsiniz. Yardımcı her seferinde doğru yeri açar ve işlem tamamlandığında bunu gösterir. Her adımı atlayabilir, daha sonra Ayarlar → Yardım üzerinden geri dönebilirsiniz.";
 "Connect Claude" = "Claude’u bağlama";
@@ -415,7 +415,7 @@
 "Strength of the northern lights" = "Kuzey ışıklarının gücü";
 "Expand by itself for Claude" = "Claude için kendiliğinden açıl";
 "Off: the light flares up once. When Claude is done, all colours keep glowing until you point at the notch, for a minute at most. When Claude needs you, the notch grows sideways and tells you why. You can allow and answer as soon as you point at it." = "Kapalı: Işık bir kez büyükçe parlar. Claude bitirdiğinde, çentiğin üzerine gelene kadar, en fazla bir dakika boyunca tüm renkler parlamayı sürdürür. Claude sizi beklediğinde çentik yanlara doğru genişler ve nedenini söyler. Üzerine geldiğiniz anda izin verebilir ve yanıtlayabilirsiniz.";
-"The beacon" = "İşaret ışığı";
+"Northern lights in the island" = "Adadaki kuzey ışıkları";
 "Working, plan, needs you, limit warning, done" = "Çalışma, plan, sizi bekliyor, sınır uyarısı, bitti";
 "Show the states" = "Durumları göster";
 "Red glow: 95% of the 5-hour limit is used." = "Kırmızı parıltı: 5 saatlik sınırın %95’i kullanıldı.";
@@ -598,13 +598,13 @@
 
 /* Tour */
 "Sample" = "Örnek";
-"1 of 6 · Claude is working, the beams circle around the tower" = "1/6 · Claude çalışıyor, ışık fenerin çevresinde dönüyor";
+"1 of 6 · Claude is working, the northern lights travel" = "1/6 · Claude çalışıyor, kuzey ışıkları dolaşıyor";
 "Step %@ of 5" = "Adım %@ / 5";
-"2 of 6 · With a plan, the tower lights up floor by floor" = "2/6 · Plan varsa kule kat kat aydınlanır";
-"3 of 6 · Claude needs you, the beacon sends out waves" = "3/6 · Claude sizi bekliyor, işaret ışığı dalga yayar";
+"2 of 6 · With a plan, they light up from left to right, step by step" = "2/6 · Plan varsa adım adım soldan sağa aydınlanır";
+"3 of 6 · Claude needs you, the light swells in gold" = "3/6 · Claude sizi bekliyor, ışık altın renginde nabız gibi atar";
 "4 of 6 · Limit at 86%, the bar turns yellow" = "4/6 · Sınır %86’da, çubuk sararır";
 "5 of 6 · Limit at 97%, it’s getting tight" = "5/6 · Sınır %97, az kaldı";
-"6 of 6 · Claude is done, the light fans out once in all colours." = "6/6 · Claude bitirdi, ışık bir kez tüm renklerde açılır.";
+"6 of 6 · Claude is done, the light flares up once in all colours." = "6/6 · Claude bitirdi, ışık bir kez tüm renklerde parlar.";
 "Step 1 of %@" = "Adım 1 / %@";
 "Sample · Website" = "Örnek · Web sitesi";
 "Rebuilding the home page" = "Ana sayfayı yeniden kuruyor";
