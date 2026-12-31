@@ -1,4 +1,4 @@
-/* Turkish texts of Notchbeacon: "English, as in the code" = "translation". How this works: docs/translating.md. */
+/* Turkish texts of Notchrora: "English, as in the code" = "translation". How this works: docs/translating.md. */
 
 /* Agent */
 "Codex (ChatGPT app, terminal, VS Code)" = "Codex (ChatGPT uygulaması, terminal, VS Code)";
@@ -30,7 +30,7 @@
 "AWAY SINCE %@%@ · %@" = "UZAKTAYDINIZ: %@%@ · %@";
 
 /* ClaudeHooks */
-"The file ~/%@ can’t be read. Notchbeacon has not changed it. Ask Claude to repair it." = "~/%@ dosyası okunamıyor. Notchbeacon dosyayı değiştirmedi. Claude’dan onarmasını isteyin.";
+"The file ~/%@ can’t be read. Notchrora has not changed it. Ask Claude to repair it." = "~/%@ dosyası okunamıyor. Notchrora dosyayı değiştirmedi. Claude’dan onarmasını isteyin.";
 
 /* Clipboard */
 "Image %@ × %@" = "Görsel %@ × %@";
@@ -64,7 +64,7 @@
 "Join" = "Katıl";
 
 /* DockMusic */
-"Notchbeacon isn’t allowed to control Spotify. Click here and turn on Spotify." = "Notchbeacon’un Spotify’ı denetlemesine izin yok. Buraya tıklayıp Spotify’ı açın.";
+"Notchrora isn’t allowed to control Spotify. Click here and turn on Spotify." = "Notchrora’nın Spotify’ı denetlemesine izin yok. Buraya tıklayıp Spotify’ı açın.";
 "Music playing" = "Müzik çalıyor";
 "Music" = "Müzik";
 "Paused" = "Duraklatıldı";
@@ -111,7 +111,7 @@
 "File parked" = "Dosya kondu";
 
 /* Guard */
-"Unknown or incomplete option “%@”. Notchbeacon won’t start this way." = "“%@” seçeneği bilinmiyor veya eksik. Notchbeacon bu şekilde başlamaz.";
+"Unknown or incomplete option “%@”. Notchrora won’t start this way." = "“%@” seçeneği bilinmiyor veya eksik. Notchrora bu şekilde başlamaz.";
 "This is a test build and does not start as an app. Check it with --selftest or --snapshot, install with ./build.sh." = "Bu bir deneme sürümüdür, uygulama olarak başlamaz. Denetlemek için --selftest veya --snapshot, yüklemek için ./build.sh.";
 
 /* LayoutCheck */
@@ -136,7 +136,7 @@
 "Route in Google Maps" = "Google Haritalar’da rota";
 "TIME TO LEAVE" = "ÇIKIŞ ZAMANI";
 "“Time to leave” needs your location" = "“Çıkış zamanı” için konumunuz gerekiyor";
-"Notchbeacon uses it to work out when to leave for events with an address. Your location only goes to Apple Maps." = "Notchbeacon, adresi olan etkinlikler için ne zaman çıkmanız gerektiğini bununla hesaplar. Konumunuz yalnızca Apple Haritalar’a gider.";
+"Notchrora uses it to work out when to leave for events with an address. Your location only goes to Apple Maps." = "Notchrora, adresi olan etkinlikler için ne zaman çıkmanız gerektiğini bununla hesaplar. Konumunuz yalnızca Apple Haritalar’a gider.";
 "Not now" = "Şimdi değil";
 "Allow" = "İzin ver";
 
@@ -204,7 +204,7 @@
 "macOS isn’t telling what is playing right now." = "macOS şu anda ne çaldığını bildirmiyor.";
 
 /* Onboarding */
-"Set up Notchbeacon" = "Notchbeacon’u ayarla";
+"Set up Notchrora" = "Notchrora’yı ayarla";
 "Claude Code connected" = "Claude Code bağlı";
 "~/.claude/settings.json is not valid JSON" = "~/.claude/settings.json geçerli bir JSON değil";
 "click “Connect to Claude” in the setup assistant" = "ayarlama yardımcısında “Claude’a bağlan” düğmesine tıklayın";
@@ -215,11 +215,11 @@
 "install Claude for Mac (needed to jump to sessions and for usage levels)" = "Mac için Claude’u yükleyin (oturuma geçmek ve kullanım düzeyleri için)";
 "Calendar access" = "Takvim erişimi";
 "granted, but no account found: System Settings → Internet Accounts → add account, turn on “Calendars”" = "verildi, ancak hesap bulunamadı: Sistem Ayarları → İnternet Hesapları → hesap ekleyin, “Takvimler”i açın";
-"allow it in the setup assistant or in System Settings → Privacy & Security → Calendars → Notchbeacon: Full Access" = "yardımcıda izin verin veya Sistem Ayarları → Gizlilik ve Güvenlik → Takvimler → Notchbeacon: Tam Erişim";
+"allow it in the setup assistant or in System Settings → Privacy & Security → Calendars → Notchrora: Full Access" = "yardımcıda izin verin veya Sistem Ayarları → Gizlilik ve Güvenlik → Takvimler → Notchrora: Tam Erişim";
 "Notifications from other apps readable" = "Diğer uygulamaların bildirimleri okunabiliyor";
-"System Settings → Privacy & Security → Full Disk Access → turn on Notchbeacon, then restart Notchbeacon" = "Sistem Ayarları → Gizlilik ve Güvenlik → Tam Disk Erişimi → Notchbeacon’u açın, sonra Notchbeacon’u yeniden başlatın";
+"System Settings → Privacy & Security → Full Disk Access → turn on Notchrora, then restart Notchrora" = "Sistem Ayarları → Gizlilik ve Güvenlik → Tam Disk Erişimi → Notchrora’yı açın, sonra Notchrora’yı yeniden başlatın";
 "Accessibility (optional, for displays next to the Dock)" = "Erişilebilirlik (isteğe bağlı, Dock’un yanındaki göstergeler için)";
-"System Settings → Privacy & Security → Accessibility → turn on Notchbeacon" = "Sistem Ayarları → Gizlilik ve Güvenlik → Erişilebilirlik → Notchbeacon’u açın";
+"System Settings → Privacy & Security → Accessibility → turn on Notchrora" = "Sistem Ayarları → Gizlilik ve Güvenlik → Erişilebilirlik → Notchrora’yı açın";
 "Welcome" = "Hoş geldiniz";
 "Other AIs" = "Diğer yapay zekâlar";
 "Calendar" = "Takvim";
@@ -230,21 +230,21 @@
 "Skip" = "Atla";
 "Show demo" = "Tanıtımı göster";
 "Let’s go" = "Başlayalım";
-"Welcome aboard" = "Aramıza hoş geldiniz";
-"Notchbeacon is the small island at the top centre of your screen. It shows what Claude is working on, your next event, music and notifications, and it expands when you rest the pointer on it." = "Notchbeacon, ekranınızın üst ortasındaki küçük adadır. Claude’un ne üzerinde çalıştığını, sonraki etkinliğinizi, müziği ve bildirimleri gösterir; işaretçiyi üzerinde beklettiğinizde açılır.";
+"Welcome to Notchrora" = "Notchrora’ya hoş geldiniz";
+"Notchrora is the small island at the top centre of your screen. It shows what Claude is working on, your next event, music and notifications, and it expands when you rest the pointer on it." = "Notchrora, ekranınızın üst ortasındaki küçük adadır. Claude’un ne üzerinde çalıştığını, sonraki etkinliğinizi, müziği ve bildirimleri gösterir; işaretçiyi üzerinde beklettiğinizde açılır.";
 "**Pointer on the island:** it expands. Pointer away: it closes again." = "**İşaretçi adanın üzerinde:** ada açılır. İşaretçiyi çekin: yeniden kapanır.";
 "The **gear** at the top right of the open island, or the mountains in the menu bar, open the settings." = "Açık adanın sağ üstündeki **dişli** veya menü çubuğundaki dağlar ayarları açar.";
 "**Drag files onto the island** to park them on the shelf for a while." = "**Dosyaları adaya sürükleyin**, bir süre rafta beklesinler.";
-"The next steps connect Notchbeacon to Claude, your calendar and your apps’ notifications. Only you can grant some of the permissions, in System Settings. The assistant opens the right place each time and shows when it has worked. You can skip any step and come back later via Settings → Help." = "Sonraki adımlar Notchbeacon’u Claude’a, takviminize ve uygulamalarınızın bildirimlerine bağlar. Bazı izinleri Sistem Ayarları’nda yalnızca siz verebilirsiniz. Yardımcı her seferinde doğru yeri açar ve işlem tamamlandığında bunu gösterir. Her adımı atlayabilir, daha sonra Ayarlar → Yardım üzerinden geri dönebilirsiniz.";
+"The next steps connect Notchrora to Claude, your calendar and your apps’ notifications. Only you can grant some of the permissions, in System Settings. The assistant opens the right place each time and shows when it has worked. You can skip any step and come back later via Settings → Help." = "Sonraki adımlar Notchrora’yı Claude’a, takviminize ve uygulamalarınızın bildirimlerine bağlar. Bazı izinleri Sistem Ayarları’nda yalnızca siz verebilirsiniz. Yardımcı her seferinde doğru yeri açar ve işlem tamamlandığında bunu gösterir. Her adımı atlayabilir, daha sonra Ayarlar → Yardım üzerinden geri dönebilirsiniz.";
 "Connect Claude" = "Claude’u bağlama";
-"Notchbeacon adds a few hooks to Claude Code’s settings so the island can show what Claude Code is working on, when it is done and when it needs an approval." = "Ada, Claude Code’un ne üzerinde çalıştığını, ne zaman bitirdiğini ve ne zaman izin istediğini gösterebilsin diye Notchbeacon, Claude Code ayarlarına birkaç kanca (hook) ekler.";
+"Notchrora adds a few hooks to Claude Code’s settings so the island can show what Claude Code is working on, when it is done and when it needs an approval." = "Ada, Claude Code’un ne üzerinde çalıştığını, ne zaman bitirdiğini ve ne zaman izin istediğini gösterebilsin diye Notchrora, Claude Code ayarlarına birkaç kanca (hook) ekler.";
 "Claude Code is connected." = "Claude Code bağlı.";
 "The connection is incomplete. Please connect again." = "Bağlantı eksik. Lütfen yeniden bağlayın.";
 "Claude Code is not connected yet." = "Claude Code henüz bağlı değil.";
-"The file ~/.claude/settings.json is damaged. Notchbeacon won’t touch it." = "~/.claude/settings.json dosyası bozuk. Notchbeacon dosyaya dokunmaz.";
+"The file ~/.claude/settings.json is damaged. Notchrora won’t touch it." = "~/.claude/settings.json dosyası bozuk. Notchrora dosyaya dokunmaz.";
 "Connect to Claude" = "Claude’a bağlan";
 "Important: the hooks only apply to sessions that start afterwards. A Claude session that is already running appears in the island once you restart it or open a new one." = "Önemli: Kancalar yalnızca bundan sonra başlayan oturumlarda geçerlidir. Zaten çalışan bir Claude oturumu, yeniden başlattığınızda veya yenisini açtığınızda adada görünür.";
-"What happens: Notchbeacon adds entries to ~/.claude/settings.json and first makes a one-time backup next to it, settings.json.vor-notchbeacon. Entries from other tools are left alone. The hooks pass on only what is needed (project, status, tool name), no file contents and no prompts, and everything stays on this Mac." = "Ne olur: Notchbeacon, ~/.claude/settings.json dosyasına girişler ekler ve önce bir defaya mahsus yanına settings.json.vor-notchbeacon yedeğini koyar. Diğer araçların girişlerine dokunulmaz. Kancalar yalnızca gerekeni iletir (proje, durum, araç adı); dosya içerikleri ve istemler iletilmez, her şey bu Mac’te kalır.";
+"What happens: Notchrora adds entries to ~/.claude/settings.json and first makes a one-time backup next to it, settings.json.vor-notchrora. Entries from other tools are left alone. The hooks pass on only what is needed (project, status, tool name), no file contents and no prompts, and everything stays on this Mac." = "Ne olur: Notchrora, ~/.claude/settings.json dosyasına girişler ekler ve önce bir defaya mahsus yanına settings.json.vor-notchrora yedeğini koyar. Diğer araçların girişlerine dokunulmaz. Kancalar yalnızca gerekeni iletir (proje, durum, araç adı); dosya içerikleri ve istemler iletilmez, her şey bu Mac’te kalır.";
 "The Claude app for Mac was not found." = "Mac için Claude uygulaması bulunamadı.";
 "Without it you can’t jump to a session or see usage levels (5-hour and weekly limit)." = "O olmadan oturuma geçemez ve kullanım düzeylerini (5 saat ve hafta) göremezsiniz.";
 "Usage levels (5-hour and weekly limit): Claude Code has to be signed in once in the terminal. Open Terminal, run “claude”, then “/login”. Without the sign-in, only this display stays empty." = "Kullanım düzeyleri (5 saat ve hafta): Claude Code’a terminalde bir kez giriş yapılmalıdır. Terminal’i açın, “claude”, ardından “/login” komutunu çalıştırın. Giriş yapılmazsa yalnızca bu gösterge boş kalır.";
@@ -252,39 +252,39 @@
 "If you also use another coding AI, the island shows it the same way: what it is working on and when it is done. Everything here is optional." = "Başka bir kodlama yapay zekâsı da kullanıyorsanız ada onu da aynı şekilde gösterir: ne üzerinde çalıştığını ve ne zaman bitirdiğini. Buradaki her şey isteğe bağlıdır.";
 "connected" = "bağlı";
 "not connected" = "bağlı değil";
-"~/%@ is damaged. Notchbeacon won’t touch it." = "~/%@ bozuk. Notchbeacon dosyaya dokunmaz.";
+"~/%@ is damaged. Notchrora won’t touch it." = "~/%@ bozuk. Notchrora dosyaya dokunmaz.";
 "Disconnect" = "Bağlantıyı kes";
 "Connect" = "Bağlan";
 "Disconnect %@" = "Bağlantıyı kes: %@";
 "Connect %@" = "Bağlan: %@";
 "No other coding AI was found on this Mac." = "Bu Mac’te başka bir kodlama yapay zekâsı bulunamadı.";
-"Codex asks once whether to trust Notchbeacon’s hooks. Until then it reports nothing: in the ChatGPT app under Settings → Hooks, in the terminal with “/hooks”." = "Codex, Notchbeacon’un kancalarına güvenip güvenmeyeceğinizi bir kez sorar. O zamana kadar hiçbir şey bildirmez: ChatGPT uygulamasında Settings → Hooks, terminalde “/hooks”.";
-"The connection applies to sessions that start afterwards. Notchbeacon only adds its own entries and first makes a backup next to the file (ending in .vor-notchbeacon). It doesn’t pass on prompts or file contents, and everything stays on this Mac." = "Bağlantı, bundan sonra başlayan oturumlarda geçerlidir. Notchbeacon yalnızca kendi girişlerini ekler ve önce dosyanın yanına bir yedek koyar (.vor-notchbeacon ile biter). İstemleri ve dosya içeriklerini iletmez, her şey bu Mac’te kalır.";
+"Codex asks once whether to trust Notchrora’s hooks. Until then it reports nothing: in the ChatGPT app under Settings → Hooks, in the terminal with “/hooks”." = "Codex, Notchrora’nın kancalarına güvenip güvenmeyeceğinizi bir kez sorar. O zamana kadar hiçbir şey bildirmez: ChatGPT uygulamasında Settings → Hooks, terminalde “/hooks”.";
+"The connection applies to sessions that start afterwards. Notchrora only adds its own entries and first makes a backup next to the file (ending in .vor-notchrora). It doesn’t pass on prompts or file contents, and everything stays on this Mac." = "Bağlantı, bundan sonra başlayan oturumlarda geçerlidir. Notchrora yalnızca kendi girişlerini ekler ve önce dosyanın yanına bir yedek koyar (.vor-notchrora ile biter). İstemleri ve dosya içeriklerini iletmez, her şey bu Mac’te kalır.";
 "Claude and Codex also report when you use them in VS Code. Cloud tasks don’t run on this Mac and therefore don’t appear." = "Claude ve Codex, VS Code’da kullandığınızda da bildirimde bulunur. Bulut görevleri bu Mac’te çalışmadığı için görünmez.";
-"Notchbeacon shows your next event, reminds you five minutes before and at the start, and offers “Join” for Zoom, Teams and Meet links. It reads the calendars set up in your Mac’s Calendar app." = "Notchbeacon sonraki etkinliğinizi gösterir, beş dakika önce ve başlangıçta anımsatır; Zoom, Teams ve Meet bağlantıları için “Katıl” düğmesini sunar. Mac’inizin Takvim uygulamasındaki takvimleri okur.";
+"Notchrora shows your next event, reminds you five minutes before and at the start, and offers “Join” for Zoom, Teams and Meet links. It reads the calendars set up in your Mac’s Calendar app." = "Notchrora sonraki etkinliğinizi gösterir, beş dakika önce ve başlangıçta anımsatır; Zoom, Teams ve Meet bağlantıları için “Katıl” düğmesini sunar. Mac’inizin Takvim uygulamasındaki takvimleri okur.";
 "Calendar access granted." = "Takvim erişimi verildi.";
 "No calendars were found. Add your account (e.g. Google) under System Settings → Internet Accounts and turn on “Calendars” there." = "Takvim bulunamadı. Hesabınızı (ör. Google) Sistem Ayarları → İnternet Hesapları bölümünde ekleyin ve orada “Takvimler”i açın.";
 "Open Internet Accounts" = "İnternet Hesapları’nı aç";
-"Which calendars should appear in the island, and which are work or private? Notchbeacon has made a suggestion, so correct whatever is wrong. In meeting mode, Notchbeacon shows private events without a title." = "Hangi takvimler adada görünsün; hangileri iş, hangileri kişisel? Notchbeacon bir öneride bulundu, yanlış olanı düzeltin. Toplantı modunda kişisel etkinlikler başlıksız gösterilir.";
+"Which calendars should appear in the island, and which are work or private? Notchrora has made a suggestion, so correct whatever is wrong. In meeting mode, Notchrora shows private events without a title." = "Hangi takvimler adada görünsün; hangileri iş, hangileri kişisel? Notchrora bir öneride bulundu, yanlış olanı düzeltin. Toplantı modunda kişisel etkinlikler başlıksız gösterilir.";
 "Missing an account? System Settings → Internet Accounts → add account and turn on “Calendars”." = "Hesap mı eksik? Sistem Ayarları → İnternet Hesapları → hesap ekleyin ve “Takvimler”i açın.";
-"Notchbeacon can’t read the calendar yet." = "Notchbeacon takvimi henüz okuyamıyor.";
+"Notchrora can’t read the calendar yet." = "Notchrora takvimi henüz okuyamıyor.";
 "Allow calendar access" = "Takvim erişimine izin ver";
-"macOS will ask in a moment. Please choose “Allow Full Access”. Notchbeacon only reads events and changes nothing." = "macOS birazdan soracak. Lütfen “Tam Erişime İzin Ver”i seçin. Notchbeacon etkinlikleri yalnızca okur, hiçbir şeyi değiştirmez.";
+"macOS will ask in a moment. Please choose “Allow Full Access”. Notchrora only reads events and changes nothing." = "macOS birazdan soracak. Lütfen “Tam Erişime İzin Ver”i seçin. Notchrora etkinlikleri yalnızca okur, hiçbir şeyi değiştirmez.";
 "Calendar access was denied or only partly granted." = "Takvim erişimi reddedildi veya yalnızca kısmen verildi.";
 "Open System Settings" = "Sistem Ayarları’nı aç";
-"Choose “Full Access” for Notchbeacon there. If nothing changes here afterwards, restart Notchbeacon." = "Orada Notchbeacon için “Tam Erişim”i seçin. Burada bir şey değişmezse Notchbeacon’u yeniden başlatın.";
-"Restart Notchbeacon" = "Notchbeacon’u yeniden başlat";
+"Choose “Full Access” for Notchrora there. If nothing changes here afterwards, restart Notchrora." = "Orada Notchrora için “Tam Erişim”i seçin. Burada bir şey değişmezse Notchrora’yı yeniden başlatın.";
+"Restart Notchrora" = "Notchrora’yı yeniden başlat";
 "Notifications from other apps" = "Diğer uygulamaların bildirimleri";
-"Notchbeacon has no direct line to Slack, Mail or Chrome. It reads what macOS puts into Notification Center, and that requires Full Disk Access." = "Notchbeacon’un Slack, Mail veya Chrome ile doğrudan bağlantısı yoktur. macOS’in Bildirim Merkezi’ne yazdıklarını okur; bunun için Tam Disk Erişimi gerekir.";
-"Notchbeacon can read notifications." = "Notchbeacon bildirimleri okuyabiliyor.";
+"Notchrora has no direct line to Slack, Mail or Chrome. It reads what macOS puts into Notification Center, and that requires Full Disk Access." = "Notchrora’nın Slack, Mail veya Chrome ile doğrudan bağlantısı yoktur. macOS’in Bildirim Merkezi’ne yazdıklarını okur; bunun için Tam Disk Erişimi gerekir.";
+"Notchrora can read notifications." = "Notchrora bildirimleri okuyabiliyor.";
 "Full Disk Access is still missing." = "Tam Disk Erişimi henüz eksik.";
-"Open System Settings and turn on the switch for **Notchbeacon**." = "Sistem Ayarları’nı açın ve **Notchbeacon** anahtarını açın.";
-"macOS will then want to restart Notchbeacon. That is as it should be." = "macOS bunun ardından Notchbeacon’u yeniden başlatmak ister. Olması gereken budur.";
+"Open System Settings and turn on the switch for **Notchrora**." = "Sistem Ayarları’nı açın ve **Notchrora** anahtarını açın.";
+"macOS will then want to restart Notchrora. That is as it should be." = "macOS bunun ardından Notchrora’yı yeniden başlatmak ister. Olması gereken budur.";
 "Open Full Disk Access" = "Tam Disk Erişimi’ni aç";
 "To make sure something arrives" = "Bildirimlerin gerçekten gelmesi için";
-"**Don’t turn an app’s notifications off completely**, or macOS records nothing and Notchbeacon sees nothing. If the banners bother you, go to System Settings → Notifications → the app and untick only **“Desktop”**; “Notification Center” has to stay on." = "**Bir uygulamanın bildirimlerini tamamen kapatmayın**, yoksa macOS hiçbir şey kaydetmez ve Notchbeacon hiçbir şey göremez. Afişler rahatsız ediyorsa Sistem Ayarları → Bildirimler → uygulama bölümünde yalnızca **“Masaüstü”** işaretini kaldırın; “Bildirim Merkezi” açık kalmalıdır.";
+"**Don’t turn an app’s notifications off completely**, or macOS records nothing and Notchrora sees nothing. If the banners bother you, go to System Settings → Notifications → the app and untick only **“Desktop”**; “Notification Center” has to stay on." = "**Bir uygulamanın bildirimlerini tamamen kapatmayın**, yoksa macOS hiçbir şey kaydetmez ve Notchrora hiçbir şey göremez. Afişler rahatsız ediyorsa Sistem Ayarları → Bildirimler → uygulama bölümünde yalnızca **“Masaüstü”** işaretini kaldırın; “Bildirim Merkezi” açık kalmalıdır.";
 "**Gmail in Chrome:** in Gmail, turn on Settings → General → “Desktop notifications” and let Chrome show notifications for mail.google.com." = "**Chrome’da Gmail:** Gmail’de Ayarlar → Genel → “Masaüstü bildirimleri”ni açın ve Chrome’da mail.google.com için bildirimlere izin verin.";
-"**Block Google Calendar in Chrome** (calendar.google.com). Notchbeacon announces events itself, otherwise each one arrives twice. You can block claude.ai too if you like." = "**Chrome’da Google Takvim’i engelleyin** (calendar.google.com). Etkinlikleri Notchbeacon kendisi bildirir, yoksa her biri iki kez gelir. İsterseniz claude.ai’yi de engelleyebilirsiniz.";
+"**Block Google Calendar in Chrome** (calendar.google.com). Notchrora announces events itself, otherwise each one arrives twice. You can block claude.ai too if you like." = "**Chrome’da Google Takvim’i engelleyin** (calendar.google.com). Etkinlikleri Notchrora kendisi bildirir, yoksa her biri iki kez gelir. İsterseniz claude.ai’yi de engelleyebilirsiniz.";
 "Notifications in System Settings" = "Sistem Ayarları’nda bildirimler";
 "Copy Chrome address" = "Chrome adresini kopyala";
 "Copied, paste into Chrome" = "Kopyalandı, Chrome’a yapıştırın";
@@ -296,23 +296,23 @@
 "Save" = "Kaydet";
 "Only the place name goes to the weather service Open-Meteo. Leave it empty to turn weather off." = "Open-Meteo hava durumu servisine yalnızca yer adı gider. Hava durumunu kapatmak için boş bırakın.";
 "Colours" = "Renkler";
-"Start Notchbeacon at login" = "Notchbeacon’u girişte başlat";
-"macOS asks for these only when you first use them: recording a call (screen and system audio recording, microphone), transcripts (speech recognition) and music control for Spotify (automation). Allow each one. Notchbeacon only records when you press “Record audio” yourself, and everything stays on this Mac." = "macOS bunları ancak ilk kullanımda sorar: görüşme kaydı (ekran ve sistem sesi kaydı, mikrofon), döküm (konuşma tanıma) ve Spotify müzik denetimi (otomasyon). Her birine izin verin. Notchbeacon yalnızca siz “Ses kaydet”e bastığınızda kayıt yapar ve her şey bu Mac’te kalır.";
-"Ready to cast off" = "Yola çıkmaya hazırız";
+"Start Notchrora at login" = "Notchrora’yı girişte başlat";
+"macOS asks for these only when you first use them: recording a call (screen and system audio recording, microphone), transcripts (speech recognition) and music control for Spotify (automation). Allow each one. Notchrora only records when you press “Record audio” yourself, and everything stays on this Mac." = "macOS bunları ancak ilk kullanımda sorar: görüşme kaydı (ekran ve sistem sesi kaydı, mikrofon), döküm (konuşma tanıma) ve Spotify müzik denetimi (otomasyon). Her birine izin verin. Notchrora yalnızca siz “Ses kaydet”e bastığınızda kayıt yapar ve her şey bu Mac’te kalır.";
+"Ready to go" = "Başlamaya hazır";
 "This is where your setup stands:" = "Ayarlamanın durumu:";
 "Claude Code is not connected, so the island shows no sessions." = "Claude Code bağlı değil, bu yüzden adada oturum görünmez.";
 "Calendar access is granted." = "Takvim erişimi var.";
 "No calendar access, so events and reminders are missing." = "Takvim erişimi yok, bu yüzden etkinlikler ve anımsatmalar eksik.";
 "Notifications from other apps are arriving." = "Diğer uygulamaların bildirimleri geliyor.";
 "No Full Disk Access, so notifications from other apps are missing." = "Tam Disk Erişimi yok, bu yüzden diğer uygulamaların bildirimleri eksik.";
-"You can click open items directly on the left. You will find the assistant later under Settings → Help → “Open setup again”. If something doesn’t work, ~/Library/Logs/Notchbeacon.log shows what Notchbeacon is doing (in German). Claude can read the file for you." = "Açık maddelere solda doğrudan tıklayabilirsiniz. Yardımcıyı daha sonra Ayarlar → Yardım → “Ayarlamayı yeniden aç” altında bulursunuz. Bir şey çalışmazsa Notchbeacon’un ne yaptığı ~/Library/Logs/Notchbeacon.log dosyasında yazar (Almanca). Claude bu dosyayı sizin için okuyabilir.";
+"You can click open items directly on the left. You will find the assistant later under Settings → Help → “Open setup again”. If something doesn’t work, ~/Library/Logs/Notchrora.log shows what Notchrora is doing (in German). Claude can read the file for you." = "Açık maddelere solda doğrudan tıklayabilirsiniz. Yardımcıyı daha sonra Ayarlar → Yardım → “Ayarlamayı yeniden aç” altında bulursunuz. Bir şey çalışmazsa Notchrora’nın ne yaptığı ~/Library/Logs/Notchrora.log dosyasında yazar (Almanca). Claude bu dosyayı sizin için okuyabilir.";
 "Holidays in Germany" = "Almanya’daki tatiller";
 
 /* Payment */
 "€%@" = "%@ €";
 "d MMM yyyy" = "d MMM yyyy";
 "Payment" = "Ödeme";
-"Close the card, the payment stays in Notchbeacon’s menu" = "Kartı kapat, ödeme Notchbeacon menüsünde kalır";
+"Close the card, the payment stays in Notchrora’s menu" = "Kartı kapat, ödeme Notchrora menüsünde kalır";
 "Done##payment" = "Ödendi";
 "Clear the card. You only ever pay in your banking app." = "Kartı kaldırır. Ödemeyi her zaman yalnızca banka uygulamanızda yaparsınız.";
 "Payment hidden" = "Ödeme gizlendi";
@@ -363,7 +363,7 @@
 "%@%%" = "%%%@";
 
 /* Settings */
-"Notchbeacon – Settings" = "Notchbeacon – Ayarlar";
+"Notchrora – Settings" = "Notchrora – Ayarlar";
 "General" = "Genel";
 "Quick access and shelf" = "Hızlı erişim ve raf";
 "Help" = "Yardım";
@@ -403,11 +403,11 @@
 "Shelf next to the Dock" = "Dock’un yanında raf";
 "Shows parked files to the left of the Dock, beyond the event. Only appears when something is on the shelf or you are dragging a file." = "Raftaki dosyaları Dock’un solunda, etkinliğin dışında gösterir. Yalnızca rafta bir şey varken veya dosya sürüklerken görünür.";
 "Remind me when it’s time to leave" = "Çıkış zamanı gelince anımsat";
-"Location is off for Notchbeacon. Turn it on in System Settings → Privacy & Security → Location Services." = "Notchbeacon için konum kapalı. Sistem Ayarları → Gizlilik ve Güvenlik → Konum Servisleri bölümünde açın.";
-"For events with an address, Notchbeacon works out the travel time with Apple Maps and tells you five minutes before you need to leave. The route opens in Google Maps." = "Adresi olan etkinliklerde Notchbeacon yol süresini Apple Haritalar ile hesaplar ve çıkıştan beş dakika önce haber verir. Rota Google Haritalar’da açılır.";
+"Location is off for Notchrora. Turn it on in System Settings → Privacy & Security → Location Services." = "Notchrora için konum kapalı. Sistem Ayarları → Gizlilik ve Güvenlik → Konum Servisleri bölümünde açın.";
+"For events with an address, Notchrora works out the travel time with Apple Maps and tells you five minutes before you need to leave. The route opens in Google Maps." = "Adresi olan etkinliklerde Notchrora yol süresini Apple Haritalar ile hesaplar ve çıkıştan beş dakika önce haber verir. Rota Google Haritalar’da açılır.";
 "Clipboard" = "Pano";
 "Keep a clipboard history" = "Pano geçmişini tut";
-"Notchbeacon remembers the last 40 texts, images and files you copied, in memory only, and forgets them when it quits. Content that password managers mark as confidential is skipped." = "Notchbeacon kopyaladığınız son 40 metni, görseli ve dosyayı yalnızca bellekte tutar, kapanınca unutur. Parola yöneticilerinin gizli olarak işaretlediği içerikler atlanır.";
+"Notchrora remembers the last 40 texts, images and files you copied, in memory only, and forgets them when it quits. Content that password managers mark as confidential is skipped." = "Notchrora kopyaladığınız son 40 metni, görseli ve dosyayı yalnızca bellekte tutar, kapanınca unutur. Parola yöneticilerinin gizli olarak işaretlediği içerikler atlanır.";
 "Appearance" = "Görünüm";
 "Island surface" = "Adanın yüzeyi";
 "Translucent northern lights glow around the notch, and their colour shows what Claude is doing right now (colours below). When Claude has a plan, they move from left to right below the notch: they are brightest where Claude is working, and everything to the left of that is done. With up to eight steps, the line at the edge has one piece per step. When Claude needs you, everything glows in a colour of its own (gold) and much larger. When several sessions are working at once, there is a white dot per session at the left edge (four means four or more). A red half circle at the top right means recording. You see everything else as soon as you point at the notch." = "Çentiğin çevresinde saydam kuzey ışıkları parlar, rengi Claude’un o anda ne yaptığını gösterir (renkler aşağıda). Claude’un bir planı varsa ışık çentiğin altında soldan sağa ilerler: En parlak yer Claude’un çalıştığı yerdir, solunda kalan her şey bitmiştir. Sekiz adıma kadar kenardaki çizgide her adım için bir parça vardır. Claude sizi beklediğinde her şey ayrı bir renkte (altın) ve çok daha büyük parlar. Birden çok oturum aynı anda çalışıyorsa sol kenarda her oturum için beyaz bir nokta durur (dört nokta, dört veya daha fazla demektir). Sağ üstteki kırmızı yarım daire kayıt anlamına gelir. Diğer her şeyi, çentiğin üzerine geldiğinizde görürsünüz.";
@@ -424,7 +424,7 @@
 "Automatic" = "Otomatik";
 "Turn on now" = "Şimdi aç";
 "Off" = "Kapalı";
-"Automatic: during a call, Notchbeacon shows notifications without their content; while you share your screen, nothing expands." = "Otomatik: Görüşme sırasında Notchbeacon bildirimleri içeriksiz gösterir; ekranınızı paylaşırken hiçbir şey açılmaz.";
+"Automatic: during a call, Notchrora shows notifications without their content; while you share your screen, nothing expands." = "Otomatik: Görüşme sırasında Notchrora bildirimleri içeriksiz gösterir; ekranınızı paylaşırken hiçbir şey açılmaz.";
 "These apps may expand the island" = "Bu uygulamalar adayı açabilir";
 "Without a tick, the app’s notifications only appear quietly in the list." = "İşaret yoksa uygulamanın bildirimleri yalnızca listede sessizce görünür.";
 "Weather" = "Hava durumu";
@@ -432,9 +432,9 @@
 "Reminders" = "Anımsatmalar";
 "Sound when an event starts" = "Etkinlik başlarken ses çal";
 "Play sound" = "Sesi dinle";
-"Notchbeacon reminds you five minutes before without sound (for twelve seconds) and at the start with sound. That reminder stays for one minute, or until you dismiss it or join. During a call the sound stays off." = "Notchbeacon beş dakika önce sessiz (on iki saniye boyunca), başlangıçta ise sesli anımsatır. Bu anımsatma bir dakika veya siz kapatana ya da katılana kadar kalır. Görüşme sırasında ses çıkmaz.";
+"Notchrora reminds you five minutes before without sound (for twelve seconds) and at the start with sound. That reminder stays for one minute, or until you dismiss it or join. During a call the sound stays off." = "Notchrora beş dakika önce sessiz (on iki saniye boyunca), başlangıçta ise sesli anımsatır. Bu anımsatma bir dakika veya siz kapatana ya da katılana kadar kalır. Görüşme sırasında ses çıkmaz.";
 "No calendars found." = "Takvim bulunamadı.";
-"Mark each calendar as work or private. Events then carry a briefcase or a house, the week view can be filtered by it, and in meeting mode Notchbeacon shows private events without a title." = "Her takvimin iş mi kişisel mi olduğunu belirleyin. Etkinliklerde çanta veya ev simgesi görünür, hafta görünümü buna göre süzülebilir; toplantı modunda kişisel etkinlikler başlıksız gösterilir.";
+"Mark each calendar as work or private. Events then carry a briefcase or a house, the week view can be filtered by it, and in meeting mode Notchrora shows private events without a title." = "Her takvimin iş mi kişisel mi olduğunu belirleyin. Etkinliklerde çanta veya ev simgesi görünür, hafta görünümü buna göre süzülebilir; toplantı modunda kişisel etkinlikler başlıksız gösterilir.";
 "Quick access to folders" = "Klasörlere hızlı erişim";
 "No folder chosen yet." = "Henüz klasör seçilmedi.";
 "Remove" = "Kaldır";
@@ -449,7 +449,7 @@
 "never" = "hiçbir zaman";
 "The shelf only remembers where a file is. Drag it into a folder and it moves there, as in the Finder; hold ⌥ to copy it. Nothing is deleted when a file leaves the shelf." = "Raf yalnızca dosyanın nerede olduğunu anımsar. Bir klasöre sürüklerseniz Finder’daki gibi oraya taşınır; ⌥ tuşuyla kopyalanır. Dosya raftan kalkınca hiçbir şey silinmez.";
 "Add" = "Ekle";
-"Choose folders for quick access in Notchbeacon." = "Notchbeacon’da hızlı erişim için klasör seçin.";
+"Choose folders for quick access in Notchrora." = "Notchrora’da hızlı erişim için klasör seçin.";
 "Open the island and keep it open" = "Adayı aç ve açık tut";
 "Close the island again" = "Adayı yeniden kapat";
 "Jump to the Claude session that needs you" = "Sizi bekleyen Claude oturumuna geç";
@@ -498,18 +498,18 @@
 "Calendar is blocked" = "Takvim engellendi";
 "No calendar found" = "Takvim bulunamadı";
 "Full Disk Access is missing##heading" = "Tam Disk Erişimi eksik";
-"Needed after the update: turn Notchbeacon’s switch off and on." = "Güncellemeden sonra gerekli: Notchbeacon’u kapatıp açın.";
+"Needed after the update: turn Notchrora’s switch off and on." = "Güncellemeden sonra gerekli: Notchrora’yı kapatıp açın.";
 "Without it nothing appears next to the Dock." = "O olmadan Dock’un yanında hiçbir şey görünmez.";
 "macOS will ask in a moment: choose “Full Access”." = "macOS birazdan soracak: “Tam Erişim”i seçin.";
-"Choose “Full Access” for Notchbeacon in System Settings." = "Sistem Ayarları’nda “Tam Erişim”i seçin.";
+"Choose “Full Access” for Notchrora in System Settings." = "Sistem Ayarları’nda “Tam Erişim”i seçin.";
 "Add an account and turn on “Calendars” there." = "Hesap ekleyin ve orada “Takvimler”i açın.";
-"Turn it on for Notchbeacon. macOS then restarts Notchbeacon." = "Notchbeacon için açın. macOS onu yeniden başlatır.";
+"Turn it on for Notchrora. macOS then restarts Notchrora." = "Notchrora için açın. macOS onu yeniden başlatır.";
 "The island then shows new Claude sessions." = "Ada bundan sonra yeni Claude oturumlarını gösterir.";
 "Grant" = "İzin ver";
 "Calendar connected" = "Takvim bağlandı";
 "Claude connected" = "Claude bağlandı";
 "Permission granted" = "İzin verildi";
-"Notchbeacon has been updated" = "Notchbeacon güncellendi";
+"Notchrora has been updated" = "Notchrora güncellendi";
 "Everything is set up" = "Her şey ayarlandı";
 "One item is still missing" = "Bir madde eksik";
 "Two items are still missing" = "İki madde eksik";
@@ -518,7 +518,7 @@
 "+%@ in the settings" = "ayarlarda +%@";
 "Any time in the settings" = "Her zaman ayarlarda";
 "Don’t show again" = "Bir daha gösterme";
-"Notchbeacon won’t ask about these items again. They stay in the settings." = "Notchbeacon bu maddeleri bir daha sormaz. Ayarlarda durmaya devam ederler.";
+"Notchrora won’t ask about these items again. They stay in the settings." = "Notchrora bu maddeleri bir daha sormaz. Ayarlarda durmaya devam ederler.";
 
 /* Sources */
 "%@ of %@ shown" = "%@ / %@ gösteriliyor";
@@ -558,8 +558,8 @@
 "using %@" = "kullanıyor: %@";
 
 /* SpotifyConnect */
-"Notchbeacon is connected to Spotify. You can close this window." = "Notchbeacon, Spotify’a bağlandı. Bu pencereyi kapatabilirsiniz.";
-"Sign-in not completed. Try again in Notchbeacon’s settings." = "Giriş tamamlanmadı. Notchbeacon ayarlarında yeniden deneyin.";
+"Notchrora is connected to Spotify. You can close this window." = "Notchrora, Spotify’a bağlandı. Bu pencereyi kapatabilirsiniz.";
+"Sign-in not completed. Try again in Notchrora’s settings." = "Giriş tamamlanmadı. Notchrora ayarlarında yeniden deneyin.";
 "Playback switched" = "Çalma aktarıldı";
 
 /* Stow */
@@ -653,7 +653,7 @@
 "Overview" = "Genel bakış";
 "Focus, clipboard, events" = "Odak, pano, etkinlikler";
 "Quick access to your folders" = "Klasörlerinize hızlı erişim";
-"Notchbeacon settings" = "Notchbeacon ayarları";
+"Notchrora settings" = "Notchrora ayarları";
 "Recording in progress" = "Kayıt sürüyor";
 "Meeting mode: notification contents are hidden" = "Toplantı modu: bildirim içerikleri gizli";
 "Meeting mode is on" = "Toplantı modu açık";
@@ -724,7 +724,7 @@
 "resets tomorrow" = "yarın sıfırlanır";
 "Today" = "Bugün";
 "Tomorrow" = "Yarın";
-"Notchbeacon can’t read your calendar yet." = "Notchbeacon takviminizi henüz okuyamıyor.";
+"Notchrora can’t read your calendar yet." = "Notchrora takviminizi henüz okuyamıyor.";
 "Allow access" = "Erişime izin ver";
 "Nothing on today or tomorrow." = "Bugün ve yarın bir şey yok.";
 "TOMORROW" = "YARIN";
@@ -733,7 +733,7 @@
 "Previous track" = "Önceki parça";
 "Clear" = "Temizle";
 "Undo" = "Geri al";
-"Notchbeacon needs Full Disk Access to show notifications from other apps." = "Diğer uygulamaların bildirimlerini göstermek için Notchbeacon’a Tam Disk Erişimi gerekiyor.";
+"Notchrora needs Full Disk Access to show notifications from other apps." = "Diğer uygulamaların bildirimlerini göstermek için Notchrora’ya Tam Disk Erişimi gerekiyor.";
 "Open settings" = "Ayarları aç";
 "All quiet." = "Her şey sakin.";
 "Notifications cleared." = "Bildirimler temizlendi.";
@@ -792,9 +792,9 @@
 /* main */
 "ERROR: %@" = "HATA: %@";
 "%@ connected: hooks are in ~/%@" = "%@ bağlandı: kancalar ~/%@ içinde";
-"Notchbeacon’s hooks have been removed from ~/%@" = "Notchbeacon kancaları kaldırıldı: ~/%@";
+"Notchrora’s hooks have been removed from ~/%@" = "Notchrora kancaları kaldırıldı: ~/%@";
 "Settings …" = "Ayarlar …";
-"Quit Notchbeacon" = "Notchbeacon’dan Çık";
+"Quit Notchrora" = "Notchrora’dan Çık";
 "Remove folder" = "Klasörü kaldır";
 "Show payment" = "Ödemeyi göster";
 "Automatic (no contents during calls, silent while sharing)" = "Otomatik (görüşmede içeriksiz, ekran paylaşımında sessiz)";

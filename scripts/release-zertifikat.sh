@@ -17,7 +17,7 @@ distinguished_name=dn
 x509_extensions=ext
 prompt=no
 [dn]
-CN=Notchbeacon Dev
+CN=Notchrora Dev
 [ext]
 basicConstraints=critical,CA:false
 keyUsage=critical,digitalSignature
@@ -25,7 +25,7 @@ extendedKeyUsage=critical,codeSigning
 CFG
 /usr/bin/openssl req -x509 -newkey rsa:2048 -nodes -keyout "$tmp/key.pem" -out "$tmp/cert.pem" -days 7300 -config "$tmp/cfg" 2>/dev/null
 uuidgen | tr -d '\n' > "$ziel/RELEASE_P12_PASSWORD"
-/usr/bin/openssl pkcs12 -export -inkey "$tmp/key.pem" -in "$tmp/cert.pem" -name "Notchbeacon Dev" -out "$tmp/release.p12" -passout "file:$ziel/RELEASE_P12_PASSWORD"
+/usr/bin/openssl pkcs12 -export -inkey "$tmp/key.pem" -in "$tmp/cert.pem" -name "Notchrora Dev" -out "$tmp/release.p12" -passout "file:$ziel/RELEASE_P12_PASSWORD"
 base64 -i "$tmp/release.p12" | tr -d '\n' > "$ziel/RELEASE_P12"
 echo "Fertig. In $ziel liegen zwei Dateien, jede heißt wie das Secret, in das ihr Inhalt gehört:"
 echo "  RELEASE_P12"

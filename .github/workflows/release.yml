@@ -55,11 +55,11 @@ jobs:
           security list-keychains -d user -s "$keychain" login.keychain-db
 
       - run: ./build.sh --no-install
-      - run: .build/release/Notchbeacon --selftest
+      - run: .build/release/Notchrora --selftest
 
       - name: Paket prüfen und packen
         run: |
-          app=build/Notchbeacon.app
+          app=build/Notchrora.app
           version=$(/usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "$app/Contents/Info.plist")
           codesign --verify --strict "$app"
           if [ "$GITHUB_REF_TYPE" = tag ]; then
@@ -67,7 +67,7 @@ jobs:
             codesign -d -r- "$app" 2>&1 | grep -q 'certificate leaf' || { echo "::error::Die App ist nicht mit dem Zertifikat signiert"; exit 1; }
           fi
           mkdir dist
-          ditto -c -k --keepParent "$app" "dist/Notchbeacon-$version.zip"
+          ditto -c -k --keepParent "$app" "dist/Notchrora-$version.zip"
           (cd dist && shasum -a 256 ./*.zip | sed 's|\./||' | tee SHA256SUMS)
 
       - name: Zertifikat entfernen
@@ -76,7 +76,7 @@ jobs:
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
-          name: Notchbeacon
+          name: Notchrora
           path: dist/
           if-no-files-found: error
           retention-days: 14
@@ -93,7 +93,7 @@ jobs:
     steps:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
-          name: Notchbeacon
+          name: Notchrora
           path: dist
       - name: Entwurf
         env:
@@ -106,11 +106,11 @@ jobs:
 
           For Macs with Apple silicon and macOS 26 or later. The app follows the language of your Mac.
 
-          1. Download the zip file below, open it and move **Notchbeacon** to your Applications folder. It only starts from there.
+          1. Download the zip file below, open it and move **Notchrora** to your Applications folder. It only starts from there.
           2. Open it. macOS blocks it the first time, because the app is not notarized by Apple.
           3. Go to System Settings → Privacy & Security, scroll down and click **Open Anyway**.
 
           If you prefer not to do that, build it yourself with one script, see the README.
           TXT
           gh release create "$GITHUB_REF_NAME" dist/*.zip dist/SHA256SUMS --draft --verify-tag \
-            --title "Notchbeacon ${GITHUB_REF_NAME#v}" --notes-file notes.md --generate-notes
+            --title "Notchrora ${GITHUB_REF_NAME#v}" --notes-file notes.md --generate-notes

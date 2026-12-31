@@ -2,12 +2,12 @@
 import PackageDescription
 
 let package = Package(
-    name: "Notchbeacon",
+    name: "Notchrora",
     platforms: [.macOS(.v14)],
     targets: [
         .executableTarget(
-            name: "Notchbeacon",
-            path: "Sources/Notchbeacon",
+            name: "Notchrora",
+            path: "Sources/Notchrora",
             linkerSettings: [.linkedLibrary("sqlite3")]
         )
     ]

@@ -1,6 +1,6 @@
 #!/bin/sh
-# Nimmt die laufende, installierte Notchbeacon-App am echten Bildschirm auf: je Zustand ein Standbild, dazu Filme der Bewegungen.
-# Die Zustände stellt der Testtreiber „BeaconDrive“ ein (nur Testinhalte), aufgenommen wird mit scripts/live-werkzeug.swift.
+# Nimmt die laufende, installierte Notchrora-App am echten Bildschirm auf: je Zustand ein Standbild, dazu Filme der Bewegungen.
+# Die Zustände stellt der Testtreiber „AuroraDrive“ ein (nur Testinhalte), aufgenommen wird mit scripts/live-werkzeug.swift.
 # Kein Klick, keine Taste, keine zweite App. Am Ende, auch bei Abbruch, steht alles wieder wie vorher.
 #
 #   scripts/live.sh [Filter]          alle Zustände, oder nur die, deren Name den Filter enthält
@@ -11,10 +11,10 @@ set -u
 here=$(cd "$(dirname "$0")/.." && pwd)
 haupt=$(dirname "$(git -C "$here" rev-parse --path-format=absolute --git-common-dir)")
 ziel="${LIVE_ZIEL:-$haupt/preview/live/teilbar}"; filter="${1:-}"
-basis="$HOME/Library/Application Support/Notchbeacon"; ein="$basis/events"; aus="$basis/e2e"
+basis="$HOME/Library/Application Support/Notchrora"; ein="$basis/events"; aus="$basis/e2e"
 w="$here/.build/live-werkzeug"
 command -v jq >/dev/null || { echo "jq fehlt"; exit 2; }
-pid=$(pgrep -x Notchbeacon | head -1); [ -n "$pid" ] || { echo "Notchbeacon läuft nicht"; exit 2; }
+pid=$(pgrep -x Notchrora | head -1); [ -n "$pid" ] || { echo "Notchrora läuft nicht"; exit 2; }
 app=$(ps -o comm= -p "$pid")
 mkdir -p "$ziel" "$here/.build"
 [ "$w" -nt "$here/scripts/live-werkzeug.swift" ] || swiftc -O "$here/scripts/live-werkzeug.swift" -o "$w" || exit 2
@@ -28,13 +28,13 @@ warte() { t=0; while [ ! -s "$1" ] && [ "$t" -lt "$2" ]; do sleep 0.05; t=$((t +
 zurueck() {
   trap - EXIT INT TERM HUP
   [ -n "$film" ] && kill "$film" 2>/dev/null
-  if [ -n "$lauf" ]; then sende '{"hook_event_name":"BeaconDrive","cancel":true}'; warte "$aus/$lauf/result.json" 400 || echo "Achtung: Lauf $lauf hat sich nicht beendet"; fi
+  if [ -n "$lauf" ]; then sende '{"hook_event_name":"AuroraDrive","cancel":true}'; warte "$aus/$lauf/result.json" 400 || echo "Achtung: Lauf $lauf hat sich nicht beendet"; fi
   [ -n "$offen" ] && rm -f "$offen" "${offen%.*}.csv"
-  [ -n "$schalter" ] && defaults delete local.notchbeacon.app testbefehle 2>/dev/null
+  [ -n "$schalter" ] && defaults delete local.notchrora.app testbefehle 2>/dev/null
 }
 # Testbefehle nur für diesen Lauf einschalten (ab Werk aus). Waren sie schon an, bleiben sie an.
 schalter=""
-[ "$(defaults read local.notchbeacon.app testbefehle 2>/dev/null)" = 1 ] || { schalter=1; defaults write local.notchbeacon.app testbefehle -bool true; sleep 1; }
+[ "$(defaults read local.notchrora.app testbefehle 2>/dev/null)" = 1 ] || { schalter=1; defaults write local.notchrora.app testbefehle -bool true; sleep 1; }
 trap zurueck EXIT; trap 'zurueck; exit 130' INT TERM HUP
 
 lage=$("$w" lage)
@@ -64,7 +64,7 @@ zustand() {
   versuch=1
   while [ "$versuch" -le 3 ]; do
     lauf="live-$name"; rm -rf "${aus:?}/$lauf"
-    sende "$(printf '%s\n' "$@" | jq -Rn --arg r "$lauf" '{hook_event_name: "BeaconDrive", run: $r, steps: [inputs]}')"
+    sende "$(printf '%s\n' "$@" | jq -Rn --arg r "$lauf" '{hook_event_name: "AuroraDrive", run: $r, steps: [inputs]}')"
     vor=$(printf '%s/%s/%02d.json' "$aus" "$lauf" $(($# - 1))); nach=$(printf '%s/%s/%02d.json' "$aus" "$lauf" $#)
     if [ "$sek" != 0 ]; then vor=$(printf '%s/%s/01.json' "$aus" "$lauf"); fi
     gut=nein
@@ -105,7 +105,7 @@ zustand() {
 }
 
 # „unten“: Filme ohne Bühne zeigen den Streifen der kleinen Insel nicht, denn dort steht der Titel einer echten Session.
-# Ohne Bühne möglich: Der Treiber schickt dieselben Hook-Meldungen wie Claude, mit Testsession „notchbeacon-e2e“.
+# Ohne Bühne möglich: Der Treiber schickt dieselben Hook-Meldungen wie Claude, mit Testsession „notchrora-e2e“.
 zustand rueckfrage-freigabe  heute insel 24 0 "hover-out" "wait 0.5" "hook ask 1" "wait 1.6" "expect mode=peek asks=1" "wait 1.6"
 zustand claude-braucht-dich  heute insel 24 0 "hover-out" "wait 0.5" "hook notification n1" "wait 1.6" "expect mode=peek asks=0" "wait 1.6"
 zustand claude-fertig        heute insel 24 0 "hover-out" "wait 0.5" "hook ask f1" "wait 5.5" "hook stop f1" "wait 1.2" "expect mode=peek asks=0" "wait 1.6"

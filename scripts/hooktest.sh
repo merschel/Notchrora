@@ -1,10 +1,10 @@
 #!/bin/sh
-# Prüft den jq-Filter aus Agent.swift mit Beispiel-Ereignissen der anderen Coding-KIs, ohne Notchbeacon und ohne diese Werkzeuge.
-# Danach das Skript für Fragen (HookScripts.ask) in einem Wegwerf-Ordner mit einer Attrappe von Notchbeacon.
+# Prüft den jq-Filter aus Agent.swift mit Beispiel-Ereignissen der anderen Coding-KIs, ohne Notchrora und ohne diese Werkzeuge.
+# Danach das Skript für Fragen (HookScripts.ask) in einem Wegwerf-Ordner mit einer Attrappe von Notchrora.
 # Aufruf: scripts/hooktest.sh   (Ende 0 = alles wie erwartet)
 set -u
 here=$(cd "$(dirname "$0")" && pwd)
-filter=$(sed -n '/static let filter = #"""/,/"""#/p' "$here/../Sources/Notchbeacon/Agent.swift" | sed '1d;$d')
+filter=$(sed -n '/static let filter = #"""/,/"""#/p' "$here/../Sources/Notchrora/Agent.swift" | sed '1d;$d')
 bad=0
 # check <name> <ki> <ereignis> <jq-bedingung>; leere Ausgabe des Filters kommt als null an
 check() {
@@ -14,7 +14,7 @@ check() {
 
 check "Codex: Prompt bleibt draußen" codex \
     '{"hook_event_name":"UserPromptSubmit","session_id":"s","cwd":"/p","model":"gpt-5.5","prompt":"GEHEIM","user_email":"GEHEIM"}' \
-    '.hook_event_name == "UserPromptSubmit" and .beacon_agent == "codex" and (tostring | contains("GEHEIM") | not)'
+    '.hook_event_name == "UserPromptSubmit" and .aurora_agent == "codex" and (tostring | contains("GEHEIM") | not)'
 check "Codex: Befehl mit Begründung" codex \
     '{"hook_event_name":"PermissionRequest","session_id":"s","cwd":"/p","tool_name":"Bash","tool_input":{"command":"rm -rf x","description":"Aufräumen"}}' \
     '.tool_name == "Bash" and .tool_input == {command: "rm -rf x", description: "Aufräumen"}'
@@ -69,13 +69,13 @@ check "Antigravity: Unteragent fertig zählt nicht" antigravity \
     '{"hookEventName":"Stop","conversationId":"u","rootConversationId":"r","terminationReason":"NO_TOOL_CALL","fullyIdle":true}' '. == null'
 
 # --- Fragen in der Insel beantworten ---
-tmp=$(mktemp -d); mkdir -p "$tmp/bin" "$tmp/Library/Application Support/Notchbeacon/events" "$tmp/Library/Application Support/Notchbeacon/answers"
-base="$tmp/Library/Application Support/Notchbeacon"
-sleep 60 & beacon=$!
-trap 'kill $beacon 2>/dev/null; rm -rf "$tmp"' EXIT
+tmp=$(mktemp -d); mkdir -p "$tmp/bin" "$tmp/Library/Application Support/Notchrora/events" "$tmp/Library/Application Support/Notchrora/answers"
+base="$tmp/Library/Application Support/Notchrora"
+sleep 60 & aurora=$!
+trap 'kill $aurora 2>/dev/null; rm -rf "$tmp"' EXIT
 # shellcheck disable=SC2016  # $1 gehört ins erzeugte Skript
-printf '#!/bin/sh\n[ "$1" = -xo ] && echo %s\nexit 0\n' "$beacon" > "$tmp/bin/pgrep"; chmod +x "$tmp/bin/pgrep"
-sed -n '/static let ask = """/,/^    """/p' "$here/../Sources/Notchbeacon/HookScripts.swift" | sed '1d;$d;s/limit=45;/limit=1;/;s/limit=600;/limit=3;/;s/cap=650;/cap=4;/' > "$tmp/ask.sh"
+printf '#!/bin/sh\n[ "$1" = -xo ] && echo %s\nexit 0\n' "$aurora" > "$tmp/bin/pgrep"; chmod +x "$tmp/bin/pgrep"
+sed -n '/static let ask = """/,/^    """/p' "$here/../Sources/Notchrora/HookScripts.swift" | sed '1d;$d;s/limit=45;/limit=1;/;s/limit=600;/limit=3;/;s/cap=650;/cap=4;/' > "$tmp/ask.sh"
 frage='{"hook_event_name":"PreToolUse","session_id":"s","tool_name":"AskUserQuestion","tool_input":{"questions":[{"question":"Welche?","multiSelect":false,"options":[{"label":"Rot"},{"label":"Blau"}]}]}}'
 # ende: wie der Hook die Frage beendet hat, end (beantwortet), free (an Claude abgegeben) oder leer
 ende() { for e in end free; do for f in "$base"/events/*."$e"; do [ -e "$f" ] && { echo "$e"; return; }; done; done; }

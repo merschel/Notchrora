@@ -1,4 +1,4 @@
-# Translating Notchbeacon
+# Translating Notchrora
 
 The code holds every text once, in English. Each other language is a folder in `Resources`, named after its code:
 
@@ -8,7 +8,7 @@ Resources/de.lproj/Localizable.stringsdict   texts with a number, one entry per 
 Resources/de.lproj/InfoPlist.strings         why macOS asks for calendar, microphone and so on
 ```
 
-Notchbeacon follows the language of the Mac, or the choice under Settings → General. What has no translation appears in English, so an unfinished language is fine.
+Notchrora follows the language of the Mac, or the choice under Settings → General. What has no translation appears in English, so an unfinished language is fine.
 
 ## Improve a translation
 
@@ -30,8 +30,8 @@ Example: Italian.
 
 ```bash
 scripts/check-translations.py                                        # missing texts, wrong inserts, wrong plural forms
-swift build -c release && BEACON_LANG=it .build/release/Notchbeacon --selftest    # does every text fit
-BEACON_LANG=it .build/release/Notchbeacon --snapshot out.png home-work --notch     # what it looks like
+swift build -c release && AURORA_LANG=it .build/release/Notchrora --selftest    # does every text fit
+AURORA_LANG=it .build/release/Notchrora --snapshot out.png home-work --notch     # what it looks like
 ```
 
 The language then shows up in the settings by itself.
