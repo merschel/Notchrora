@@ -1,7 +1,7 @@
 // Werkzeug zu scripts/live.sh: nimmt einen Ausschnitt des echten Bildschirms auf (ScreenCaptureKit, ohne Mauszeiger).
 // Es klickt nichts, tippt nichts und ändert nichts – nur lesen und Bilder schreiben. Koordinaten: Punkt, Ursprung oben links.
 //
-//   lage                                  Bildschirme, Notchbeacon-Fenster und fremde Fenster als JSON
+//   lage                                  Bildschirme, Notchrora-Fenster und fremde Fenster als JSON
 //   ausschnitt x y w h rand               Rand je Seite, soweit dort kein fremdes Fenster liegt (JSON)
 //   bild  x y w h datei.png [x y w h]     Standbild in Bildschirmauflösung ohne fremde Fenster; mit Kernfläche: Echtheitsprobe als JSON
 //   form                                  wirklich gezeichnete Fläche der Insel aus der Deckkraft ihres Fensters (x y w h)
@@ -26,15 +26,15 @@ func fenster() -> [Fenster] {
                        r: CGRect(x: b["X"]!, y: b["Y"]!, width: b["Width"]!, height: b["Height"]!))
     }
 }
-/// Fremd ist alles außer Notchbeacon, dem Schreibtisch und den Flächen von Window Server und Dock.
+/// Fremd ist alles außer Notchrora, dem Schreibtisch und den Flächen von Window Server und Dock.
 func fremde() -> [Fenster] {
-    fenster().filter { $0.name != "Notchbeacon" && $0.ebene > -1000 && !["Window Server", "Dock", "loginwindow"].contains($0.name) && $0.r.width > 1 && $0.r.height > 1 }
+    fenster().filter { $0.name != "Notchrora" && $0.ebene > -1000 && !["Window Server", "Dock", "loginwindow"].contains($0.name) && $0.r.width > 1 && $0.r.height > 1 }
 }
 
-/// Was im Bild bleiben darf: Notchbeacon, Dock (samt Hintergrundbild) und die Menüleiste. Fremde Fenster und Dateien auf dem Schreibtisch nicht.
+/// Was im Bild bleiben darf: Notchrora, Dock (samt Hintergrundbild) und die Menüleiste. Fremde Fenster und Dateien auf dem Schreibtisch nicht.
 func eigen(_ w: SCWindow) -> Bool {
     let id = w.owningApplication?.bundleIdentifier ?? ""
-    return id == "local.notchbeacon.app" || id == "com.apple.dock" || (w.windowLayer == 24 && id != "com.apple.controlcenter") || w.windowLayer < -2_147_483_610
+    return id == "local.notchrora.app" || id == "com.apple.dock" || (w.windowLayer == 24 && id != "com.apple.controlcenter") || w.windowLayer < -2_147_483_610
 }
 
 let a = CommandLine.arguments
@@ -78,7 +78,7 @@ final class Aufnahme: NSObject, SCStreamOutput {
     switch a[1] {
     case "lage":
         json(["bildschirme": NSScreen.screens.map { ["name": $0.localizedName, "breite": $0.frame.width, "hoehe": $0.frame.height, "skalierung": $0.backingScaleFactor, "hz": $0.maximumFramesPerSecond, "notch": $0.safeAreaInsets.top] as [String: Any] },
-              "notchbeacon": fenster().filter { $0.name == "Notchbeacon" }.map { ["nr": $0.nr, "ebene": $0.ebene, "x": $0.r.minX, "y": $0.r.minY, "b": $0.r.width, "h": $0.r.height] as [String: Any] },
+              "notchrora": fenster().filter { $0.name == "Notchrora" }.map { ["nr": $0.nr, "ebene": $0.ebene, "x": $0.r.minX, "y": $0.r.minY, "b": $0.r.width, "h": $0.r.height] as [String: Any] },
               "fremde": fremde().map { ["ebene": $0.ebene, "x": $0.r.minX, "y": $0.r.minY, "b": $0.r.width, "h": $0.r.height] as [String: Any] }])
     case "ausschnitt":
         let k = rahmen(), s = NSScreen.screens[0].frame.size
@@ -94,8 +94,8 @@ final class Aufnahme: NSObject, SCStreamOutput {
               "rand": ["links": ml, "rechts": mr, "oben": mo, "unten": mu], "dahinter_fremd": !frei(k)])
     case "form":
         let inhalt = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true)
-        // Die Insel ist das größte Notchbeacon-Fenster.
-        guard let f = inhalt.windows.filter({ $0.owningApplication?.bundleIdentifier == "local.notchbeacon.app" }).max(by: { $0.frame.width * $0.frame.height < $1.frame.width * $1.frame.height }) else { fehler("Inselfenster nicht gefunden") }
+        // Die Insel ist das größte Notchrora-Fenster.
+        guard let f = inhalt.windows.filter({ $0.owningApplication?.bundleIdentifier == "local.notchrora.app" }).max(by: { $0.frame.width * $0.frame.height < $1.frame.width * $1.frame.height }) else { fehler("Inselfenster nicht gefunden") }
         let c = SCStreamConfiguration(), m = NSScreen.screens[0].backingScaleFactor
         c.width = Int(f.frame.width * m); c.height = Int(f.frame.height * m); c.showsCursor = false; c.ignoreShadowsSingleWindow = true
         let b = try await SCScreenshotManager.captureImage(contentFilter: SCContentFilter(desktopIndependentWindow: f), configuration: c), (p, _) = pixel(b)
@@ -108,14 +108,14 @@ final class Aufnahme: NSObject, SCStreamOutput {
         let inhalt = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true)
         let k = rahmen(), id = CGMainDisplayID()
         guard let schirm = inhalt.displays.first(where: { $0.displayID == id }) else { fehler("Hauptbildschirm nicht gefunden") }
-        // Fremde Fenster lässt der Bildschirm-Compositor weg; Schreibtisch, Dock, Menüleiste und Notchbeacon bleiben, wie sie sind.
+        // Fremde Fenster lässt der Bildschirm-Compositor weg; Schreibtisch, Dock, Menüleiste und Notchrora bleiben, wie sie sind.
         let sauber = SCContentFilter(display: schirm, including: inhalt.windows.filter(eigen)), echt = SCContentFilter(display: schirm, excludingWindows: [])
         let c = SCStreamConfiguration(), m = NSScreen.screens[0].backingScaleFactor
         c.sourceRect = k; c.width = Int(k.width * m); c.height = Int(k.height * m)
         c.showsCursor = false; c.captureResolution = .best; c.colorSpaceName = CGColorSpace.sRGB
         if a[1] == "bild" {
             var bild = try await SCScreenshotManager.captureImage(contentFilter: sauber, configuration: c)
-            // Echtheitsprobe: dasselbe ohne Filter, sofort danach; verglichen wird innerhalb der Notchbeacon-Fläche, gespeichert wird es nicht.
+            // Echtheitsprobe: dasselbe ohne Filter, sofort danach; verglichen wird innerhalb der Notchrora-Fläche, gespeichert wird es nicht.
             let voll = try await SCScreenshotManager.captureImage(contentFilter: echt, configuration: c)
             if a.count > 10 {
                 let kern = CGRect(x: (zahl(7) - k.minX) * m, y: (zahl(8) - k.minY) * m, width: zahl(9) * m, height: zahl(10) * m)
@@ -123,7 +123,7 @@ final class Aufnahme: NSObject, SCStreamOutput {
                 // Durchscheinendes Glas über einem fremden Fenster sieht ohne dieses anders aus. Dann gilt das echte Bild, ohne Rand.
                 let glas = e["anteil_ueber_6"] as! Double > 0.5
                 if glas, let nur = voll.cropping(to: kern) { bild = nur }
-                e["quelle"] = glas ? "ungefiltert, nur Notchbeacon-Fläche" : "ohne fremde Fenster"
+                e["quelle"] = glas ? "ungefiltert, nur Notchrora-Fläche" : "ohne fremde Fenster"
                 json(e)
             }
             guard let d = NSBitmapImageRep(cgImage: bild).representation(using: .png, properties: [:]) else { fehler("PNG nicht erzeugt") }

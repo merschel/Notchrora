@@ -7,8 +7,8 @@ Great that you want to help. Please write bug reports and pull requests in Engli
 You need macOS 26 and Apple's Command Line Tools.
 
 ```bash
-./build.sh --no-install            # builds into build/Notchbeacon.app
-.build/release/Notchbeacon --selftest    # rules, flows, hooks, spacing
+./build.sh --no-install            # builds into build/Notchrora.app
+.build/release/Notchrora --selftest    # rules, flows, hooks, spacing
 shellcheck ./*.sh scripts/*.sh     # scripts (brew install shellcheck)
 scripts/check-translations.py      # missing or wrong translations
 ```
@@ -28,4 +28,4 @@ Read the section “Weiterbauen” in [CLAUDE.md](CLAUDE.md). It is in German; C
 
 ## Pull requests
 
-`main` is protected, so every change goes through a pull request. One topic per pull request, with a sentence on why. If something visible changes, attach a preview image (`Notchbeacon --snapshot <png> <mode> --notch`). For larger changes, please open an issue first.
+`main` is protected, so every change goes through a pull request. One topic per pull request, with a sentence on why. If something visible changes, attach a preview image (`Notchrora --snapshot <png> <mode> --notch`). For larger changes, please open an issue first.

@@ -16,8 +16,8 @@ Danach unter „Releases“ den Entwurf öffnen, den Text durchsehen, die App ei
 
 macOS merkt sich Freigaben (Kalender, Bedienungshilfen …) zusammen mit dem Zertifikat. Alle Releases brauchen deshalb dasselbe, sonst fragt jedes Update alles neu ab. Ohne Zertifikat entsteht kein Release.
 
-1. `scripts/release-zertifikat.sh ~/notchbeacon-zertifikat`
-2. Auf GitHub unter Settings → Secrets and variables → Actions zwei Secrets anlegen, `RELEASE_P12` und `RELEASE_P12_PASSWORD`, jeweils mit dem Inhalt der gleichnamigen Datei. Kopieren geht mit `pbcopy < ~/notchbeacon-zertifikat/RELEASE_P12`.
+1. `scripts/release-zertifikat.sh ~/notchrora-zertifikat`
+2. Auf GitHub unter Settings → Secrets and variables → Actions zwei Secrets anlegen, `RELEASE_P12` und `RELEASE_P12_PASSWORD`, jeweils mit dem Inhalt der gleichnamigen Datei. Kopieren geht mit `pbcopy < ~/notchrora-zertifikat/RELEASE_P12`.
 3. Den Ordner sicher verwahren, zum Beispiel im Passwort-Manager, und vom Mac löschen. GitHub zeigt Secrets nie wieder an. Geht das Zertifikat verloren, müssen alle Nutzer ihre Freigaben neu erteilen.
 
 Es ist nicht das Zertifikat aus `install.sh`; das bleibt auf dem jeweiligen Mac. Wer von einer selbst gebauten App auf ein Release wechselt oder umgekehrt, erteilt die Freigaben deshalb einmal neu.

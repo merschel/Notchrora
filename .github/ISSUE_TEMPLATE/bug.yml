@@ -21,7 +21,7 @@ body:
     id: version
     attributes:
       label: Version
-      description: Output of `git -C ~/Notchbeacon rev-parse --short HEAD`, or the number of the release you downloaded
+      description: Output of `git -C ~/Notchrora rev-parse --short HEAD`, or the number of the release you downloaded
     validations:
       required: true
   - type: input
@@ -35,5 +35,5 @@ body:
     id: log
     attributes:
       label: Log
-      description: "Output of `tail -50 ~/Library/Logs/Notchbeacon.log`. Please read through it before you post it."
+      description: "Output of `tail -50 ~/Library/Logs/Notchrora.log`. Please read through it before you post it."
       render: text

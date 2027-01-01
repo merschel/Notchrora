@@ -1,5 +1,5 @@
 // Draws the app icon: northern lights behind a gap in the mountains (a "notch"). `scripts/make-icon.sh` runs it.
-// Usage: app-icon <folder>; writes Notchbeacon-Symbol.png and Notchbeacon-Symbol-klein.png, 1024 pixels each.
+// Usage: app-icon <folder>; writes Notchrora-Symbol.png and Notchrora-Symbol-klein.png, 1024 pixels each.
 import AppKit
 import SwiftUI
 
@@ -100,7 +100,7 @@ func picture(small: Bool) -> CGImage {
 @main enum Icon {
     static func main() throws {
         let folder = URL(fileURLWithPath: CommandLine.arguments.count > 1 ? CommandLine.arguments[1] : ".")
-        for (name, small) in [("Notchbeacon-Symbol", false), ("Notchbeacon-Symbol-klein", true)] {
+        for (name, small) in [("Notchrora-Symbol", false), ("Notchrora-Symbol-klein", true)] {
             try NSBitmapImageRep(cgImage: picture(small: small)).representation(using: .png, properties: [:])!.write(to: folder.appendingPathComponent(name + ".png"))
         }
     }

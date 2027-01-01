@@ -96,7 +96,7 @@ def texts(t, found, where):
 
 def in_code():
     found = {}
-    for p in sorted((ROOT / "Sources" / "Notchbeacon").glob("*.swift")):
+    for p in sorted((ROOT / "Sources" / "Notchrora").glob("*.swift")):
         # The self-test of the translations itself uses a text that has none on purpose.
         if p.name != "Lang.swift":
             texts(p.read_text(encoding="utf-8"), found, p.stem)

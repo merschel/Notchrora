@@ -1,7 +1,7 @@
-"NSCalendarsFullAccessUsageDescription" = "Notchbeacon zeigt deinen nächsten Termin in der Insel.";
-"NSMicrophoneUsageDescription" = "Notchbeacon nimmt beim Mitschnitt eines Calls auch deine Stimme auf.";
-"NSSpeechRecognitionUsageDescription" = "Notchbeacon schreibt deine Mitschnitte auf diesem Mac mit.";
-"NSLocationUsageDescription" = "Notchbeacon rechnet aus, wann du zu einem Termin losgehen musst.";
-"NSLocationWhenInUseUsageDescription" = "Notchbeacon rechnet aus, wann du zu einem Termin losgehen musst.";
-"NSLocalNetworkUsageDescription" = "Notchbeacon findet deine Sonos-Räume im WLAN, um Musik dorthin zu schicken.";
-"NSAppleEventsUsageDescription" = "Notchbeacon zeigt und steuert die Musik in Spotify.";
+"NSCalendarsFullAccessUsageDescription" = "Notchrora zeigt deinen nächsten Termin in der Insel.";
+"NSMicrophoneUsageDescription" = "Notchrora nimmt beim Mitschnitt eines Calls auch deine Stimme auf.";
+"NSSpeechRecognitionUsageDescription" = "Notchrora schreibt deine Mitschnitte auf diesem Mac mit.";
+"NSLocationUsageDescription" = "Notchrora rechnet aus, wann du zu einem Termin losgehen musst.";
+"NSLocationWhenInUseUsageDescription" = "Notchrora rechnet aus, wann du zu einem Termin losgehen musst.";
+"NSLocalNetworkUsageDescription" = "Notchrora findet deine Sonos-Räume im WLAN, um Musik dorthin zu schicken.";
+"NSAppleEventsUsageDescription" = "Notchrora zeigt und steuert die Musik in Spotify.";

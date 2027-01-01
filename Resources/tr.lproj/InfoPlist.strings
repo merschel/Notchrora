@@ -1,7 +1,7 @@
-"NSCalendarsFullAccessUsageDescription" = "Notchbeacon sonraki etkinliğinizi adada gösterir.";
-"NSMicrophoneUsageDescription" = "Notchbeacon, görüşme kaydederken sesinizi de kaydeder.";
-"NSSpeechRecognitionUsageDescription" = "Notchbeacon kayıtlarınızı bu Mac’te yazıya döker.";
-"NSLocationUsageDescription" = "Notchbeacon bir etkinlik için ne zaman çıkmanız gerektiğini hesaplar.";
-"NSLocationWhenInUseUsageDescription" = "Notchbeacon bir etkinlik için ne zaman çıkmanız gerektiğini hesaplar.";
-"NSLocalNetworkUsageDescription" = "Notchbeacon, müziği göndermek için Wi-Fi ağındaki Sonos odalarınızı bulur.";
-"NSAppleEventsUsageDescription" = "Notchbeacon Spotify’daki müziği gösterir ve denetler.";
+"NSCalendarsFullAccessUsageDescription" = "Notchrora sonraki etkinliğinizi adada gösterir.";
+"NSMicrophoneUsageDescription" = "Notchrora, görüşme kaydederken sesinizi de kaydeder.";
+"NSSpeechRecognitionUsageDescription" = "Notchrora kayıtlarınızı bu Mac’te yazıya döker.";
+"NSLocationUsageDescription" = "Notchrora bir etkinlik için ne zaman çıkmanız gerektiğini hesaplar.";
+"NSLocationWhenInUseUsageDescription" = "Notchrora bir etkinlik için ne zaman çıkmanız gerektiğini hesaplar.";
+"NSLocalNetworkUsageDescription" = "Notchrora, müziği göndermek için Wi-Fi ağındaki Sonos odalarınızı bulur.";
+"NSAppleEventsUsageDescription" = "Notchrora Spotify’daki müziği gösterir ve denetler.";

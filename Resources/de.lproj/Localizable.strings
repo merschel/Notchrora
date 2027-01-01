@@ -1,4 +1,4 @@
-/* German texts of Notchbeacon: "English, as in the code" = "German". How this works: docs/translating.md. */
+/* German texts of Notchrora: "English, as in the code" = "German". How this works: docs/translating.md. */
 
 /* Agent */
 "Codex (ChatGPT app, terminal, VS Code)" = "Codex (ChatGPT-App, Terminal, VS Code)";
@@ -30,7 +30,7 @@
 "AWAY SINCE %@%@ · %@" = "WEG SEIT %@%@ · %@";
 
 /* ClaudeHooks */
-"The file ~/%@ can’t be read. Notchbeacon has not changed it. Ask Claude to repair it." = "Die Datei ~/%@ lässt sich nicht lesen. Notchbeacon hat sie nicht verändert – bitte Claude bitten, sie zu reparieren.";
+"The file ~/%@ can’t be read. Notchrora has not changed it. Ask Claude to repair it." = "Die Datei ~/%@ lässt sich nicht lesen. Notchrora hat sie nicht verändert – bitte Claude bitten, sie zu reparieren.";
 
 /* Clipboard */
 "Image %@ × %@" = "Bild %@ × %@";
@@ -64,7 +64,7 @@
 "Join" = "Beitreten";
 
 /* DockMusic */
-"Notchbeacon isn’t allowed to control Spotify. Click here and turn on Spotify." = "Notchbeacon darf Spotify nicht steuern. Hier klicken und Spotify einschalten.";
+"Notchrora isn’t allowed to control Spotify. Click here and turn on Spotify." = "Notchrora darf Spotify nicht steuern. Hier klicken und Spotify einschalten.";
 "Music playing" = "Musik läuft";
 "Music" = "Musik";
 "Paused" = "Pausiert";
@@ -108,7 +108,7 @@
 "%@: %@ percent used, %@ percent left" = "%@: %@ Prozent verbraucht, noch %@ Prozent";
 
 /* Guard */
-"Unknown or incomplete option “%@”. Notchbeacon won’t start this way." = "Schalter „%@“ unbekannt oder unvollständig. Notchbeacon startet so nicht.";
+"Unknown or incomplete option “%@”. Notchrora won’t start this way." = "Schalter „%@“ unbekannt oder unvollständig. Notchrora startet so nicht.";
 "This is a test build and does not start as an app. Check it with --selftest or --snapshot, install with ./build.sh." = "Das ist eine Testfassung, sie startet nicht als App. Prüfen mit --selftest oder --snapshot, installieren mit ./build.sh.";
 
 /* Leave */
@@ -129,8 +129,8 @@
 "Remind me again when it’s time to leave" = "Zur Losgehzeit noch einmal erinnern";
 "Route in Google Maps" = "Route in Google Maps";
 "TIME TO LEAVE" = "LOSGEHEN";
-"“Time to leave” needs your location" = "Für „Losgehen“ braucht Notchbeacon deinen Standort";
-"Notchbeacon uses it to work out when to leave for events with an address. Your location only goes to Apple Maps." = "Damit rechnet Notchbeacon aus, wann du zu Terminen mit Adresse los musst. Der Standort geht nur an Apple Karten.";
+"“Time to leave” needs your location" = "Für „Losgehen“ braucht Notchrora deinen Standort";
+"Notchrora uses it to work out when to leave for events with an address. Your location only goes to Apple Maps." = "Damit rechnet Notchrora aus, wann du zu Terminen mit Adresse los musst. Der Standort geht nur an Apple Karten.";
 "Not now" = "Nicht jetzt";
 "Allow" = "Erlauben";
 
@@ -199,7 +199,7 @@
 "macOS isn’t telling what is playing right now." = "macOS verrät gerade nicht, was läuft.";
 
 /* Onboarding */
-"Set up Notchbeacon" = "Notchbeacon einrichten";
+"Set up Notchrora" = "Notchrora einrichten";
 "Claude Code connected" = "Claude Code verbunden";
 "~/.claude/settings.json is not valid JSON" = "~/.claude/settings.json ist kein gültiges JSON";
 "click “Connect to Claude” in the setup assistant" = "im Assistenten „Mit Claude verbinden“ klicken";
@@ -210,11 +210,11 @@
 "install Claude for Mac (needed to jump to sessions and for usage levels)" = "Claude für den Mac installieren (für Sprung zur Session und Nutzungsstände)";
 "Calendar access" = "Kalenderzugriff";
 "granted, but no account found: System Settings → Internet Accounts → add account, turn on “Calendars”" = "erteilt, aber kein Konto gefunden: Systemeinstellungen → Internetaccounts → Konto hinzufügen, „Kalender“ einschalten";
-"allow it in the setup assistant or in System Settings → Privacy & Security → Calendars → Notchbeacon: Full Access" = "im Assistenten erlauben oder Systemeinstellungen → Datenschutz & Sicherheit → Kalender → Notchbeacon: Vollzugriff";
+"allow it in the setup assistant or in System Settings → Privacy & Security → Calendars → Notchrora: Full Access" = "im Assistenten erlauben oder Systemeinstellungen → Datenschutz & Sicherheit → Kalender → Notchrora: Vollzugriff";
 "Notifications from other apps readable" = "Mitteilungen anderer Apps lesbar";
-"System Settings → Privacy & Security → Full Disk Access → turn on Notchbeacon, then restart Notchbeacon" = "Systemeinstellungen → Datenschutz & Sicherheit → Festplattenvollzugriff → Notchbeacon einschalten, dann Notchbeacon neu starten";
+"System Settings → Privacy & Security → Full Disk Access → turn on Notchrora, then restart Notchrora" = "Systemeinstellungen → Datenschutz & Sicherheit → Festplattenvollzugriff → Notchrora einschalten, dann Notchrora neu starten";
 "Accessibility (optional, for displays next to the Dock)" = "Bedienungshilfen (optional, für Anzeigen am Dock)";
-"System Settings → Privacy & Security → Accessibility → turn on Notchbeacon" = "Systemeinstellungen → Datenschutz & Sicherheit → Bedienungshilfen → Notchbeacon einschalten";
+"System Settings → Privacy & Security → Accessibility → turn on Notchrora" = "Systemeinstellungen → Datenschutz & Sicherheit → Bedienungshilfen → Notchrora einschalten";
 "Welcome" = "Willkommen";
 "Other AIs" = "Weitere KIs";
 "Calendar" = "Kalender";
@@ -225,21 +225,21 @@
 "Skip" = "Überspringen";
 "Show demo" = "Vorführung zeigen";
 "Let’s go" = "Los geht’s";
-"Welcome aboard" = "Willkommen an Bord";
-"Notchbeacon is the small island at the top centre of your screen. It shows what Claude is working on, your next event, music and notifications, and it expands when you rest the pointer on it." = "Notchbeacon ist die kleine Insel oben in der Mitte deines Bildschirms. Sie zeigt, woran Claude arbeitet, deinen nächsten Termin, Musik und Mitteilungen – und klappt auf, wenn du mit dem Zeiger darauf ruhst.";
+"Welcome to Notchrora" = "Willkommen bei Notchrora";
+"Notchrora is the small island at the top centre of your screen. It shows what Claude is working on, your next event, music and notifications, and it expands when you rest the pointer on it." = "Notchrora ist die kleine Insel oben in der Mitte deines Bildschirms. Sie zeigt, woran Claude arbeitet, deinen nächsten Termin, Musik und Mitteilungen – und klappt auf, wenn du mit dem Zeiger darauf ruhst.";
 "**Pointer on the island:** it expands. Pointer away: it closes again." = "**Zeiger auf die Insel** – sie klappt auf. Zeiger weg – sie klappt wieder zu.";
 "The **gear** at the top right of the open island, or the mountains in the menu bar, open the settings." = "Das **Zahnrad** oben rechts in der offenen Insel oder die Berge in der Menüleiste öffnen die Einstellungen.";
 "**Drag files onto the island** to park them on the shelf for a while." = "**Dateien auf die Insel ziehen** legt sie für kurze Zeit in der Ablage ab.";
-"The next steps connect Notchbeacon to Claude, your calendar and your apps’ notifications. Only you can grant some of the permissions, in System Settings. The assistant opens the right place each time and shows when it has worked. You can skip any step and come back later via Settings → Help." = "Die nächsten Schritte verbinden Notchbeacon mit Claude, deinem Kalender und den Mitteilungen deiner Apps. Einige Freigaben kann nur du selbst in den Systemeinstellungen erteilen – der Assistent öffnet jeweils die richtige Stelle und zeigt, sobald es geklappt hat. Du kannst jeden Schritt überspringen und später über Einstellungen → Hilfe zurückkommen.";
+"The next steps connect Notchrora to Claude, your calendar and your apps’ notifications. Only you can grant some of the permissions, in System Settings. The assistant opens the right place each time and shows when it has worked. You can skip any step and come back later via Settings → Help." = "Die nächsten Schritte verbinden Notchrora mit Claude, deinem Kalender und den Mitteilungen deiner Apps. Einige Freigaben kann nur du selbst in den Systemeinstellungen erteilen – der Assistent öffnet jeweils die richtige Stelle und zeigt, sobald es geklappt hat. Du kannst jeden Schritt überspringen und später über Einstellungen → Hilfe zurückkommen.";
 "Connect Claude" = "Claude verbinden";
-"Notchbeacon adds a few hooks to Claude Code’s settings so the island can show what Claude Code is working on, when it is done and when it needs an approval." = "Damit die Insel zeigt, woran Claude Code arbeitet, wann es fertig ist und wann es eine Freigabe braucht, trägt Notchbeacon ein paar Hooks in die Einstellungen von Claude Code ein.";
+"Notchrora adds a few hooks to Claude Code’s settings so the island can show what Claude Code is working on, when it is done and when it needs an approval." = "Damit die Insel zeigt, woran Claude Code arbeitet, wann es fertig ist und wann es eine Freigabe braucht, trägt Notchrora ein paar Hooks in die Einstellungen von Claude Code ein.";
 "Claude Code is connected." = "Claude Code ist verbunden.";
 "The connection is incomplete. Please connect again." = "Die Verbindung ist unvollständig – bitte erneut verbinden.";
 "Claude Code is not connected yet." = "Claude Code ist noch nicht verbunden.";
-"The file ~/.claude/settings.json is damaged. Notchbeacon won’t touch it." = "Die Datei ~/.claude/settings.json ist beschädigt. Notchbeacon fasst sie nicht an.";
+"The file ~/.claude/settings.json is damaged. Notchrora won’t touch it." = "Die Datei ~/.claude/settings.json ist beschädigt. Notchrora fasst sie nicht an.";
 "Connect to Claude" = "Mit Claude verbinden";
 "Important: the hooks only apply to sessions that start afterwards. A Claude session that is already running appears in the island once you restart it or open a new one." = "Wichtig: Die Hooks gelten erst für Sessions, die danach beginnen. Eine laufende Claude-Session erscheint erst in der Insel, wenn du sie neu startest oder eine neue öffnest.";
-"What happens: Notchbeacon adds entries to ~/.claude/settings.json and first makes a one-time backup next to it, settings.json.vor-notchbeacon. Entries from other tools are left alone. The hooks pass on only what is needed (project, status, tool name), no file contents and no prompts, and everything stays on this Mac." = "Was dabei passiert: Notchbeacon ergänzt Einträge in ~/.claude/settings.json und legt vorher einmalig die Sicherung settings.json.vor-notchbeacon daneben. Einträge anderer Werkzeuge bleiben stehen. Die Hooks geben nur das Nötige weiter (Projekt, Status, Name des Werkzeugs) – keine Dateiinhalte, keine Prompts – und alles bleibt auf diesem Mac.";
+"What happens: Notchrora adds entries to ~/.claude/settings.json and first makes a one-time backup next to it, settings.json.vor-notchrora. Entries from other tools are left alone. The hooks pass on only what is needed (project, status, tool name), no file contents and no prompts, and everything stays on this Mac." = "Was dabei passiert: Notchrora ergänzt Einträge in ~/.claude/settings.json und legt vorher einmalig die Sicherung settings.json.vor-notchrora daneben. Einträge anderer Werkzeuge bleiben stehen. Die Hooks geben nur das Nötige weiter (Projekt, Status, Name des Werkzeugs) – keine Dateiinhalte, keine Prompts – und alles bleibt auf diesem Mac.";
 "The Claude app for Mac was not found." = "Die Claude-App für den Mac wurde nicht gefunden.";
 "Without it you can’t jump to a session or see usage levels (5-hour and weekly limit)." = "Ohne sie fehlen der Sprung zur Session und die Nutzungsstände (5-Stunden- und Wochenlimit).";
 "Usage levels (5-hour and weekly limit): Claude Code has to be signed in once in the terminal. Open Terminal, run “claude”, then “/login”. Without the sign-in, only this display stays empty." = "Nutzungsstände (5-Stunden- und Wochenlimit): Dafür muss Claude Code einmal im Terminal angemeldet sein – Terminal öffnen, „claude“ starten, dann „/login“. Fehlt die Anmeldung, bleibt nur diese Anzeige leer.";
@@ -247,39 +247,39 @@
 "If you also use another coding AI, the island shows it the same way: what it is working on and when it is done. Everything here is optional." = "Arbeitest du auch mit einer anderen Coding-KI, zeigt die Insel sie genauso: woran sie arbeitet und wann sie fertig ist. Alles hier ist freiwillig.";
 "connected" = "verbunden";
 "not connected" = "nicht verbunden";
-"~/%@ is damaged. Notchbeacon won’t touch it." = "~/%@ ist beschädigt. Notchbeacon fasst sie nicht an.";
+"~/%@ is damaged. Notchrora won’t touch it." = "~/%@ ist beschädigt. Notchrora fasst sie nicht an.";
 "Disconnect" = "Trennen";
 "Connect" = "Verbinden";
 "Disconnect %@" = "%@ trennen";
 "Connect %@" = "%@ verbinden";
 "No other coding AI was found on this Mac." = "Auf diesem Mac wurde keine andere Coding-KI gefunden.";
-"Codex asks once whether to trust Notchbeacon’s hooks. Until then it reports nothing: in the ChatGPT app under Settings → Hooks, in the terminal with “/hooks”." = "Codex fragt einmal nach, ob es Notchbeacons Hooks vertrauen soll. Vorher meldet es nichts: in der ChatGPT-App unter Einstellungen → Hooks, im Terminal mit „/hooks“.";
-"The connection applies to sessions that start afterwards. Notchbeacon only adds its own entries and first makes a backup next to the file (ending in .vor-notchbeacon). It doesn’t pass on prompts or file contents, and everything stays on this Mac." = "Die Verbindung gilt für Sessions, die danach beginnen. Notchbeacon ergänzt nur eigene Einträge und legt vorher eine Sicherung daneben (Endung .vor-notchbeacon). Prompts und Dateiinhalte gibt es nicht weiter, alles bleibt auf diesem Mac.";
+"Codex asks once whether to trust Notchrora’s hooks. Until then it reports nothing: in the ChatGPT app under Settings → Hooks, in the terminal with “/hooks”." = "Codex fragt einmal nach, ob es Notchroras Hooks vertrauen soll. Vorher meldet es nichts: in der ChatGPT-App unter Einstellungen → Hooks, im Terminal mit „/hooks“.";
+"The connection applies to sessions that start afterwards. Notchrora only adds its own entries and first makes a backup next to the file (ending in .vor-notchrora). It doesn’t pass on prompts or file contents, and everything stays on this Mac." = "Die Verbindung gilt für Sessions, die danach beginnen. Notchrora ergänzt nur eigene Einträge und legt vorher eine Sicherung daneben (Endung .vor-notchrora). Prompts und Dateiinhalte gibt es nicht weiter, alles bleibt auf diesem Mac.";
 "Claude and Codex also report when you use them in VS Code. Cloud tasks don’t run on this Mac and therefore don’t appear." = "Claude und Codex melden sich auch dann, wenn du sie in VS Code benutzt. Cloud-Aufgaben laufen nicht auf diesem Mac und erscheinen deshalb nicht.";
-"Notchbeacon shows your next event, reminds you five minutes before and at the start, and offers “Join” for Zoom, Teams and Meet links. It reads the calendars set up in your Mac’s Calendar app." = "Notchbeacon zeigt deinen nächsten Termin, erinnert fünf Minuten vorher und zum Beginn und bietet bei Zoom-, Teams- und Meet-Links „Beitreten“ an. Es liest dafür die Kalender, die in der Kalender-App deines Macs eingerichtet sind.";
+"Notchrora shows your next event, reminds you five minutes before and at the start, and offers “Join” for Zoom, Teams and Meet links. It reads the calendars set up in your Mac’s Calendar app." = "Notchrora zeigt deinen nächsten Termin, erinnert fünf Minuten vorher und zum Beginn und bietet bei Zoom-, Teams- und Meet-Links „Beitreten“ an. Es liest dafür die Kalender, die in der Kalender-App deines Macs eingerichtet sind.";
 "Calendar access granted." = "Kalenderzugriff erteilt.";
 "No calendars were found. Add your account (e.g. Google) under System Settings → Internet Accounts and turn on “Calendars” there." = "Es wurden keine Kalender gefunden. Füge dein Konto (z. B. Google) unter Systemeinstellungen → Internetaccounts hinzu und schalte dort „Kalender“ ein.";
 "Open Internet Accounts" = "Internetaccounts öffnen";
-"Which calendars should appear in the island, and which are work or private? Notchbeacon has made a suggestion, so correct whatever is wrong. In meeting mode, Notchbeacon shows private events without a title." = "Welche Kalender sollen in der Insel erscheinen, und welche gehören zur Arbeit, welche sind privat? Notchbeacon hat einen Vorschlag gemacht – korrigiere, was nicht stimmt. Private Termine zeigt Notchbeacon im Besprechungsmodus ohne Titel.";
+"Which calendars should appear in the island, and which are work or private? Notchrora has made a suggestion, so correct whatever is wrong. In meeting mode, Notchrora shows private events without a title." = "Welche Kalender sollen in der Insel erscheinen, und welche gehören zur Arbeit, welche sind privat? Notchrora hat einen Vorschlag gemacht – korrigiere, was nicht stimmt. Private Termine zeigt Notchrora im Besprechungsmodus ohne Titel.";
 "Missing an account? System Settings → Internet Accounts → add account and turn on “Calendars”." = "Fehlt ein Konto? Systemeinstellungen → Internetaccounts → Konto hinzufügen und „Kalender“ einschalten.";
-"Notchbeacon can’t read the calendar yet." = "Notchbeacon darf den Kalender noch nicht lesen.";
+"Notchrora can’t read the calendar yet." = "Notchrora darf den Kalender noch nicht lesen.";
 "Allow calendar access" = "Kalenderzugriff erlauben";
-"macOS will ask in a moment. Please choose “Allow Full Access”. Notchbeacon only reads events and changes nothing." = "macOS fragt gleich nach – bitte „Vollzugriff erlauben“ wählen. Notchbeacon liest Termine nur, es ändert nichts.";
+"macOS will ask in a moment. Please choose “Allow Full Access”. Notchrora only reads events and changes nothing." = "macOS fragt gleich nach – bitte „Vollzugriff erlauben“ wählen. Notchrora liest Termine nur, es ändert nichts.";
 "Calendar access was denied or only partly granted." = "Der Kalenderzugriff wurde abgelehnt oder nur eingeschränkt erteilt.";
 "Open System Settings" = "Systemeinstellungen öffnen";
-"Choose “Full Access” for Notchbeacon there. If nothing changes here afterwards, restart Notchbeacon." = "Dort bei Notchbeacon „Vollzugriff“ wählen. Tut sich hier danach nichts, Notchbeacon neu starten.";
-"Restart Notchbeacon" = "Notchbeacon neu starten";
+"Choose “Full Access” for Notchrora there. If nothing changes here afterwards, restart Notchrora." = "Dort bei Notchrora „Vollzugriff“ wählen. Tut sich hier danach nichts, Notchrora neu starten.";
+"Restart Notchrora" = "Notchrora neu starten";
 "Notifications from other apps" = "Mitteilungen anderer Apps";
-"Notchbeacon has no direct line to Slack, Mail or Chrome. It reads what macOS puts into Notification Center, and that requires Full Disk Access." = "Notchbeacon hat keinen eigenen Draht zu Slack, Mail oder Chrome. Es liest mit, was macOS in die Mitteilungszentrale einträgt – dafür braucht es Festplattenvollzugriff.";
-"Notchbeacon can read notifications." = "Notchbeacon kann Mitteilungen lesen.";
+"Notchrora has no direct line to Slack, Mail or Chrome. It reads what macOS puts into Notification Center, and that requires Full Disk Access." = "Notchrora hat keinen eigenen Draht zu Slack, Mail oder Chrome. Es liest mit, was macOS in die Mitteilungszentrale einträgt – dafür braucht es Festplattenvollzugriff.";
+"Notchrora can read notifications." = "Notchrora kann Mitteilungen lesen.";
 "Full Disk Access is still missing." = "Der Festplattenvollzugriff fehlt noch.";
-"Open System Settings and turn on the switch for **Notchbeacon**." = "Systemeinstellungen öffnen und bei **Notchbeacon** den Schalter einschalten.";
-"macOS will then want to restart Notchbeacon. That is as it should be." = "macOS will Notchbeacon danach neu starten – das ist richtig so.";
+"Open System Settings and turn on the switch for **Notchrora**." = "Systemeinstellungen öffnen und bei **Notchrora** den Schalter einschalten.";
+"macOS will then want to restart Notchrora. That is as it should be." = "macOS will Notchrora danach neu starten – das ist richtig so.";
 "Open Full Disk Access" = "Festplattenvollzugriff öffnen";
 "To make sure something arrives" = "Damit auch wirklich etwas ankommt";
-"**Don’t turn an app’s notifications off completely**, or macOS records nothing and Notchbeacon sees nothing. If the banners bother you, go to System Settings → Notifications → the app and untick only **“Desktop”**; “Notification Center” has to stay on." = "Mitteilungen einer App **nicht ganz abschalten** – sonst trägt macOS nichts ein und Notchbeacon sieht nichts. Stören die Banner, in Systemeinstellungen → Mitteilungen → App nur den Haken bei **„Schreibtisch“** entfernen; „Mitteilungszentrale“ muss an bleiben.";
+"**Don’t turn an app’s notifications off completely**, or macOS records nothing and Notchrora sees nothing. If the banners bother you, go to System Settings → Notifications → the app and untick only **“Desktop”**; “Notification Center” has to stay on." = "Mitteilungen einer App **nicht ganz abschalten** – sonst trägt macOS nichts ein und Notchrora sieht nichts. Stören die Banner, in Systemeinstellungen → Mitteilungen → App nur den Haken bei **„Schreibtisch“** entfernen; „Mitteilungszentrale“ muss an bleiben.";
 "**Gmail in Chrome:** in Gmail, turn on Settings → General → “Desktop notifications” and let Chrome show notifications for mail.google.com." = "**Gmail in Chrome:** in Gmail unter Einstellungen → Allgemein → „Desktop-Benachrichtigungen“ einschalten und Chrome die Benachrichtigungen für mail.google.com erlauben.";
-"**Block Google Calendar in Chrome** (calendar.google.com). Notchbeacon announces events itself, otherwise each one arrives twice. You can block claude.ai too if you like." = "**Google Kalender in Chrome blockieren** (calendar.google.com) – Notchbeacon meldet Termine selbst, sonst kommt jeder doppelt. Wer mag, blockiert auch claude.ai.";
+"**Block Google Calendar in Chrome** (calendar.google.com). Notchrora announces events itself, otherwise each one arrives twice. You can block claude.ai too if you like." = "**Google Kalender in Chrome blockieren** (calendar.google.com) – Notchrora meldet Termine selbst, sonst kommt jeder doppelt. Wer mag, blockiert auch claude.ai.";
 "Notifications in System Settings" = "Mitteilungen in den Systemeinstellungen";
 "Copy Chrome address" = "Chrome-Adresse kopieren";
 "Copied, paste into Chrome" = "Kopiert – in Chrome einfügen";
@@ -291,23 +291,23 @@
 "Save" = "Sichern";
 "Only the place name goes to the weather service Open-Meteo. Leave it empty to turn weather off." = "Nur der Ortsname geht an den Wetterdienst Open-Meteo. Leer lassen, um das Wetter abzuschalten.";
 "Colours" = "Farben";
-"Start Notchbeacon at login" = "Notchbeacon beim Anmelden starten";
-"macOS asks for these only when you first use them: recording a call (screen and system audio recording, microphone), transcripts (speech recognition) and music control for Spotify (automation). Allow each one. Notchbeacon only records when you press “Record audio” yourself, and everything stays on this Mac." = "Erst beim ersten Benutzen fragt macOS nach: Mitschnitt eines Calls (Bildschirm- und Systemaudioaufnahme, Mikrofon), Transkript (Spracherkennung) und Musiksteuerung für Spotify (Automation). Jeweils erlauben – Notchbeacon nimmt nur auf, wenn du selbst „Aufnehmen“ drückst, und alles bleibt auf diesem Mac.";
-"Ready to cast off" = "Alles klar zum Ablegen";
+"Start Notchrora at login" = "Notchrora beim Anmelden starten";
+"macOS asks for these only when you first use them: recording a call (screen and system audio recording, microphone), transcripts (speech recognition) and music control for Spotify (automation). Allow each one. Notchrora only records when you press “Record audio” yourself, and everything stays on this Mac." = "Erst beim ersten Benutzen fragt macOS nach: Mitschnitt eines Calls (Bildschirm- und Systemaudioaufnahme, Mikrofon), Transkript (Spracherkennung) und Musiksteuerung für Spotify (Automation). Jeweils erlauben – Notchrora nimmt nur auf, wenn du selbst „Aufnehmen“ drückst, und alles bleibt auf diesem Mac.";
+"Ready to go" = "Es kann losgehen";
 "This is where your setup stands:" = "So steht es um die Einrichtung:";
 "Claude Code is not connected, so the island shows no sessions." = "Claude Code ist nicht verbunden – die Insel zeigt dann keine Sessions.";
 "Calendar access is granted." = "Der Kalender ist freigegeben.";
 "No calendar access, so events and reminders are missing." = "Kein Kalenderzugriff – Termine und Erinnerungen fehlen.";
 "Notifications from other apps are arriving." = "Mitteilungen anderer Apps kommen an.";
 "No Full Disk Access, so notifications from other apps are missing." = "Kein Festplattenvollzugriff – Mitteilungen anderer Apps fehlen.";
-"You can click open items directly on the left. You will find the assistant later under Settings → Help → “Open setup again”. If something doesn’t work, ~/Library/Logs/Notchbeacon.log shows what Notchbeacon is doing (in German). Claude can read the file for you." = "Offene Punkte kannst du links direkt anklicken. Den Assistenten findest du später unter Einstellungen → Hilfe → „Einrichtung erneut öffnen“. Wenn etwas nicht klappt, steht in ~/Library/Logs/Notchbeacon.log, was Notchbeacon gerade tut – Claude kann die Datei für dich lesen.";
+"You can click open items directly on the left. You will find the assistant later under Settings → Help → “Open setup again”. If something doesn’t work, ~/Library/Logs/Notchrora.log shows what Notchrora is doing (in German). Claude can read the file for you." = "Offene Punkte kannst du links direkt anklicken. Den Assistenten findest du später unter Einstellungen → Hilfe → „Einrichtung erneut öffnen“. Wenn etwas nicht klappt, steht in ~/Library/Logs/Notchrora.log, was Notchrora gerade tut – Claude kann die Datei für dich lesen.";
 "Holidays in Germany" = "Feiertage in Deutschland";
 
 /* Payment */
 "€%@" = "%@ €";
 "d MMM yyyy" = "dd.MM.yyyy";
 "Payment" = "Zahlung";
-"Close the card, the payment stays in Notchbeacon’s menu" = "Karte schließen, die Zahlung bleibt im Menü von Notchbeacon";
+"Close the card, the payment stays in Notchrora’s menu" = "Karte schließen, die Zahlung bleibt im Menü von Notchrora";
 "Done##payment" = "Erledigt";
 "Clear the card. You only ever pay in your banking app." = "Karte wegräumen. Gezahlt wird nur in deiner Banking-App.";
 "Payment hidden" = "Zahlung ausgeblendet";
@@ -358,7 +358,7 @@
 "%@%%" = "%@ %%";
 
 /* Settings */
-"Notchbeacon – Settings" = "Notchbeacon – Einstellungen";
+"Notchrora – Settings" = "Notchrora – Einstellungen";
 "General" = "Allgemein";
 "Quick access and shelf" = "Schnellzugriff und Ablage";
 "Help" = "Hilfe";
@@ -398,11 +398,11 @@
 "Shelf next to the Dock" = "Ablage neben dem Dock";
 "Shows parked files to the left of the Dock, beyond the event. Only appears when something is on the shelf or you are dragging a file." = "Zeigt geparkte Dateien links neben dem Dock, außen neben dem Termin. Erscheint nur, wenn etwas in der Ablage liegt oder du eine Datei ziehst.";
 "Remind me when it’s time to leave" = "Rechtzeitig zum Aufbruch erinnern";
-"Location is off for Notchbeacon. Turn it on in System Settings → Privacy & Security → Location Services." = "Standort ist für Notchbeacon ausgeschaltet – in Systemeinstellungen → Datenschutz & Sicherheit → Ortungsdienste einschalten.";
-"For events with an address, Notchbeacon works out the travel time with Apple Maps and tells you five minutes before you need to leave. The route opens in Google Maps." = "Bei Terminen mit Adresse rechnet Notchbeacon mit Apple Karten die Fahrzeit aus und meldet sich fünf Minuten vor dem Losgehen. Die Route öffnet Google Maps.";
+"Location is off for Notchrora. Turn it on in System Settings → Privacy & Security → Location Services." = "Standort ist für Notchrora ausgeschaltet – in Systemeinstellungen → Datenschutz & Sicherheit → Ortungsdienste einschalten.";
+"For events with an address, Notchrora works out the travel time with Apple Maps and tells you five minutes before you need to leave. The route opens in Google Maps." = "Bei Terminen mit Adresse rechnet Notchrora mit Apple Karten die Fahrzeit aus und meldet sich fünf Minuten vor dem Losgehen. Die Route öffnet Google Maps.";
 "Clipboard" = "Zwischenablage";
 "Keep a clipboard history" = "Verlauf der Zwischenablage führen";
-"Notchbeacon remembers the last 40 texts, images and files you copied, in memory only, and forgets them when it quits. Content that password managers mark as confidential is skipped." = "Notchbeacon merkt sich die letzten 40 kopierten Texte, Bilder und Dateien – nur im Arbeitsspeicher, nach dem Beenden sind sie weg. Als vertraulich markierte Inhalte aus Passwort-Managern werden übersprungen.";
+"Notchrora remembers the last 40 texts, images and files you copied, in memory only, and forgets them when it quits. Content that password managers mark as confidential is skipped." = "Notchrora merkt sich die letzten 40 kopierten Texte, Bilder und Dateien – nur im Arbeitsspeicher, nach dem Beenden sind sie weg. Als vertraulich markierte Inhalte aus Passwort-Managern werden übersprungen.";
 "Appearance" = "Aussehen";
 "Island surface" = "Fläche der Insel";
 "Translucent northern lights glow around the notch, and their colour shows what Claude is doing right now (colours below). When Claude has a plan, they move from left to right below the notch: they are brightest where Claude is working, and everything to the left of that is done. With up to eight steps, the line at the edge has one piece per step. When Claude needs you, everything glows in a colour of its own (gold) and much larger. When several sessions are working at once, there is a white dot per session at the left edge (four means four or more). A red half circle at the top right means recording. You see everything else as soon as you point at the notch." = "Um den Notch leuchtet ein durchsichtiges Nordlicht, seine Farbe zeigt, was Claude gerade tut (Farben unten). Hat Claude einen Plan, wandert es unter dem Notch von links nach rechts: Am hellsten ist es dort, wo Claude gerade arbeitet, links davon ist alles fertig. Bis acht Schritte hat die Linie am Rand ein Stück je Schritt. Braucht Claude dich, leuchtet alles in einer eigenen Farbe (Gold) und viel größer. Arbeiten mehrere Sessions zugleich, steht links am Rand ein weißer Punkt je Session (vier heißt: vier oder mehr). Ein roter Halbkreis oben rechts heißt Mitschnitt. Alles andere siehst du, sobald du mit der Maus auf den Notch gehst.";
@@ -419,7 +419,7 @@
 "Automatic" = "Automatisch";
 "Turn on now" = "Jetzt einschalten";
 "Off" = "Aus";
-"Automatic: during a call, Notchbeacon shows notifications without their content; while you share your screen, nothing expands." = "Automatisch: Im Call zeigt Notchbeacon Hinweise ohne Inhalt, beim Teilen des Bildschirms klappt nichts auf.";
+"Automatic: during a call, Notchrora shows notifications without their content; while you share your screen, nothing expands." = "Automatisch: Im Call zeigt Notchrora Hinweise ohne Inhalt, beim Teilen des Bildschirms klappt nichts auf.";
 "These apps may expand the island" = "Diese Apps dürfen die Insel aufklappen";
 "Without a tick, the app’s notifications only appear quietly in the list." = "Ohne Haken erscheinen Mitteilungen der App nur leise in der Liste.";
 "Weather" = "Wetter";
@@ -427,9 +427,9 @@
 "Reminders" = "Erinnerungen";
 "Sound when an event starts" = "Ton, wenn ein Termin beginnt";
 "Play sound" = "Ton anhören";
-"Notchbeacon reminds you five minutes before without sound (for twelve seconds) and at the start with sound. That reminder stays for one minute, or until you dismiss it or join. During a call the sound stays off." = "Notchbeacon erinnert fünf Minuten vorher ohne Ton (bleibt zwölf Sekunden stehen) und zum Beginn mit Ton – diese Erinnerung bleibt eine Minute stehen, bis du sie wegklickst oder beitrittst. Im Call bleibt der Ton aus.";
+"Notchrora reminds you five minutes before without sound (for twelve seconds) and at the start with sound. That reminder stays for one minute, or until you dismiss it or join. During a call the sound stays off." = "Notchrora erinnert fünf Minuten vorher ohne Ton (bleibt zwölf Sekunden stehen) und zum Beginn mit Ton – diese Erinnerung bleibt eine Minute stehen, bis du sie wegklickst oder beitrittst. Im Call bleibt der Ton aus.";
 "No calendars found." = "Keine Kalender gefunden.";
-"Mark each calendar as work or private. Events then carry a briefcase or a house, the week view can be filtered by it, and in meeting mode Notchbeacon shows private events without a title." = "Lege je Kalender fest, ob er zur Arbeit gehört oder privat ist. Termine tragen dann eine Aktentasche oder ein Haus, die Wochenansicht lässt sich danach filtern, und im Besprechungsmodus zeigt Notchbeacon private Termine ohne Titel.";
+"Mark each calendar as work or private. Events then carry a briefcase or a house, the week view can be filtered by it, and in meeting mode Notchrora shows private events without a title." = "Lege je Kalender fest, ob er zur Arbeit gehört oder privat ist. Termine tragen dann eine Aktentasche oder ein Haus, die Wochenansicht lässt sich danach filtern, und im Besprechungsmodus zeigt Notchrora private Termine ohne Titel.";
 "Quick access to folders" = "Schnellzugriff auf Ordner";
 "No folder chosen yet." = "Noch kein Ordner festgelegt.";
 "Remove" = "Entfernen";
@@ -444,7 +444,7 @@
 "never" = "nie";
 "The shelf only remembers where a file is. Drag it into a folder and it moves there, as in the Finder; hold ⌥ to copy it. Nothing is deleted when a file leaves the shelf." = "Die Ablage merkt sich nur, wo eine Datei liegt. Ziehst du sie in einen Ordner, wird sie dorthin verschoben, wie im Finder; mit ⌥ wird sie kopiert. Verschwindet eine Datei aus der Ablage, wird nichts gelöscht.";
 "Add" = "Hinzufügen";
-"Choose folders for quick access in Notchbeacon." = "Wähle Ordner für den Schnellzugriff in Notchbeacon.";
+"Choose folders for quick access in Notchrora." = "Wähle Ordner für den Schnellzugriff in Notchrora.";
 "Open the island and keep it open" = "Insel öffnen und offen halten";
 "Close the island again" = "Insel wieder schließen";
 "Jump to the Claude session that needs you" = "Zur Claude-Session springen, die dich braucht";
@@ -493,18 +493,18 @@
 "Calendar is blocked" = "Kalender ist gesperrt";
 "No calendar found" = "Kein Kalender gefunden";
 "Full Disk Access is missing##heading" = "Festplattenvollzugriff fehlt";
-"Needed after the update: turn Notchbeacon’s switch off and on." = "Nach dem Update nötig: Schalter bei Notchbeacon aus und wieder an.";
+"Needed after the update: turn Notchrora’s switch off and on." = "Nach dem Update nötig: Schalter bei Notchrora aus und wieder an.";
 "Without it nothing appears next to the Dock." = "Ohne sie erscheint nichts neben dem Dock.";
 "macOS will ask in a moment: choose “Full Access”." = "macOS fragt gleich nach: „Vollzugriff“ wählen.";
-"Choose “Full Access” for Notchbeacon in System Settings." = "In den Systemeinstellungen bei Notchbeacon „Vollzugriff“ wählen.";
+"Choose “Full Access” for Notchrora in System Settings." = "In den Systemeinstellungen bei Notchrora „Vollzugriff“ wählen.";
 "Add an account and turn on “Calendars” there." = "Konto hinzufügen und dort „Kalender“ einschalten.";
-"Turn it on for Notchbeacon. macOS then restarts Notchbeacon." = "Bei Notchbeacon einschalten. macOS startet Notchbeacon danach neu.";
+"Turn it on for Notchrora. macOS then restarts Notchrora." = "Bei Notchrora einschalten. macOS startet Notchrora danach neu.";
 "The island then shows new Claude sessions." = "Danach zeigt die Insel neue Claude-Sessions.";
 "Grant" = "Freigeben";
 "Calendar connected" = "Kalender verbunden";
 "Claude connected" = "Claude verbunden";
 "Permission granted" = "Freigabe erteilt";
-"Notchbeacon has been updated" = "Notchbeacon ist aktualisiert";
+"Notchrora has been updated" = "Notchrora ist aktualisiert";
 "Everything is set up" = "Alles eingerichtet";
 "One item is still missing" = "Ein Punkt fehlt noch";
 "Two items are still missing" = "Zwei Punkte fehlen noch";
@@ -513,7 +513,7 @@
 "+%@ in the settings" = "+%@ in den Einstellungen";
 "Any time in the settings" = "Jederzeit in den Einstellungen";
 "Don’t show again" = "Nicht mehr zeigen";
-"Notchbeacon won’t ask about these items again. They stay in the settings." = "Notchbeacon fragt nach diesen Punkten nicht mehr. In den Einstellungen bleiben sie stehen.";
+"Notchrora won’t ask about these items again. They stay in the settings." = "Notchrora fragt nach diesen Punkten nicht mehr. In den Einstellungen bleiben sie stehen.";
 
 /* Sources */
 "%@ of %@ shown" = "%@ von %@ angezeigt";
@@ -553,8 +553,8 @@
 "using %@" = "nutzt %@";
 
 /* SpotifyConnect */
-"Notchbeacon is connected to Spotify. You can close this window." = "Notchbeacon ist mit Spotify verbunden. Du kannst dieses Fenster schließen.";
-"Sign-in not completed. Try again in Notchbeacon’s settings." = "Anmeldung nicht abgeschlossen. Versuch es in den Notchbeacon-Einstellungen noch einmal.";
+"Notchrora is connected to Spotify. You can close this window." = "Notchrora ist mit Spotify verbunden. Du kannst dieses Fenster schließen.";
+"Sign-in not completed. Try again in Notchrora’s settings." = "Anmeldung nicht abgeschlossen. Versuch es in den Notchrora-Einstellungen noch einmal.";
 "Playback switched" = "Wiedergabe gewechselt";
 
 /* Stow */
@@ -648,7 +648,7 @@
 "Overview" = "Überblick";
 "Focus, clipboard, events" = "Fokus, Zwischenablage, Termine";
 "Quick access to your folders" = "Schnellzugriff auf deine Ordner";
-"Notchbeacon settings" = "Einstellungen von Notchbeacon";
+"Notchrora settings" = "Einstellungen von Notchrora";
 "Recording in progress" = "Mitschnitt läuft";
 "Meeting mode: notification contents are hidden" = "Besprechungsmodus: Inhalte von Hinweisen sind ausgeblendet";
 "Meeting mode is on" = "Besprechungsmodus aktiv";
@@ -720,7 +720,7 @@
 "resets tomorrow" = "neu morgen";
 "Today" = "Heute";
 "Tomorrow" = "Morgen";
-"Notchbeacon can’t read your calendar yet." = "Notchbeacon darf deinen Kalender noch nicht lesen.";
+"Notchrora can’t read your calendar yet." = "Notchrora darf deinen Kalender noch nicht lesen.";
 "Allow access" = "Zugriff erlauben";
 "Nothing on today or tomorrow." = "Heute und morgen steht nichts an.";
 "TOMORROW" = "MORGEN";
@@ -729,7 +729,7 @@
 "Previous track" = "Vorheriger Titel";
 "Clear" = "Leeren";
 "Undo" = "Rückgängig";
-"Notchbeacon needs Full Disk Access to show notifications from other apps." = "Damit Notchbeacon die Mitteilungen anderer Apps zeigen kann, braucht es Festplattenvollzugriff.";
+"Notchrora needs Full Disk Access to show notifications from other apps." = "Damit Notchrora die Mitteilungen anderer Apps zeigen kann, braucht es Festplattenvollzugriff.";
 "Open settings" = "Einstellungen öffnen";
 "All quiet." = "Alles ruhig.";
 "Notifications cleared." = "Mitteilungen geleert.";
@@ -788,9 +788,9 @@
 /* main */
 "ERROR: %@" = "FEHLER: %@";
 "%@ connected: hooks are in ~/%@" = "%@ verbunden: Hooks stehen in ~/%@";
-"Notchbeacon’s hooks have been removed from ~/%@" = "Notchbeacons Hooks sind aus ~/%@ entfernt";
+"Notchrora’s hooks have been removed from ~/%@" = "Notchroras Hooks sind aus ~/%@ entfernt";
 "Settings …" = "Einstellungen …";
-"Quit Notchbeacon" = "Notchbeacon beenden";
+"Quit Notchrora" = "Notchrora beenden";
 "Remove folder" = "Ordner entfernen";
 "Show payment" = "Zahlung zeigen";
 "Automatic (no contents during calls, silent while sharing)" = "Automatisch (im Call ohne Inhalte, beim Teilen stumm)";
