@@ -112,16 +112,26 @@ import SwiftUI
             while !ok(), Date() < end { wait(0.05) }
             return ok()
         }
-        func send(_ type: NSEvent.EventType, _ p: CGPoint) {
+        func event(_ type: NSEvent.EventType, _ p: CGPoint) -> NSEvent? {
             // Frames are counted from the top, windows from the bottom.
-            if let e = NSEvent.mouseEvent(with: type, location: CGPoint(x: p.x, y: size.height - p.y), modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
-                                          windowNumber: w.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1) { w.sendEvent(e) }
+            NSEvent.mouseEvent(with: type, location: CGPoint(x: p.x, y: size.height - p.y), modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+                               windowNumber: w.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1)
+        }
+        func send(_ type: NSEvent.EventType, _ p: CGPoint) {
+            if let e = event(type, p) { w.sendEvent(e) }
             wait(0.03)
+        }
+        /// The release is queued before the press: up to macOS 26 a text field does not come back from a press until it finds the release,
+        /// and the self-test on GitHub stood there until the job was cancelled (1.1.2027).
+        func press(_ p: CGPoint) {
+            if let up = event(.leftMouseUp, p) { NSApp.postEvent(up, atStart: false) }
+            send(.leftMouseDown, p)
+            if let up = NSApp.nextEvent(matching: .leftMouseUp, until: nil, inMode: .default, dequeue: true) { w.sendEvent(up); wait(0.03) }
         }
         /// Clicks until it has worked; the first click may meet a view that is just fading out.
         func click(_ at: () -> CGPoint?, _ done: () -> Bool) -> Bool {
             for _ in 0..<5 {
-                if let p = at() { send(.leftMouseDown, p); send(.leftMouseUp, p) }
+                if let p = at() { press(p) }
                 if until(1.5, done) { return true }
             }
             return false
