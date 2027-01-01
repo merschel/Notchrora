@@ -3,6 +3,27 @@ import Combine
 import SwiftUI
 import ServiceManagement
 
+/// Ends a self-test that hangs and prints where it stands. Without this GitHub cancels the job after 20 minutes and the log stays empty.
+enum SelfTestLimit {
+    static func start() {
+        let seconds = Double(ProcessInfo.processInfo.environment["AURORA_TEST_LIMIT"] ?? "") ?? 300
+        DispatchQueue.global().asyncAfter(deadline: .now() + seconds) {
+            let p = Process(), pipe = Pipe()
+            p.executableURL = URL(fileURLWithPath: "/usr/bin/sample")
+            p.arguments = ["\(getpid())", "1", "-mayDie"]
+            p.standardOutput = pipe; p.standardError = FileHandle.nullDevice
+            var text = ""
+            if (try? p.run()) != nil { text = String(decoding: pipe.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self) }
+            // Only the main thread: from its line to the next thread.
+            let graph = text.components(separatedBy: "\n").drop { !$0.contains("Thread_") }
+            let main = graph.prefix(1) + graph.dropFirst().prefix { !$0.contains("Thread_") }
+            print("Selbsttest: nach \(Int(seconds)) Sekunden abgebrochen, er steht hier:\n" + main.prefix(150).joined(separator: "\n"))
+            fflush(stdout)
+            _exit(1)
+        }
+    }
+}
+
 // MARK: - Fenster
 
 class IslandPanel: NSPanel {
@@ -406,6 +427,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             AuroraView.compare(dir); GlowLayerView.compare(dir); FlareLayerView.film(dir); exit(0)
         }
         if args.contains("--selftest") {
+            SelfTestLimit.start()
             // AURORA_TEST=todo: only what belongs to the to-dos, in a few seconds.
             let problems = ProcessInfo.processInfo.environment["AURORA_TEST"] == "todo" ? TodoBoard.selfTest() + LayoutCheck.todoTest() : Lang.selfTest() + TestDefaults.selfTest() + IslandFlow.selfTest() + BubbleReach.selfTest() + Risk.selfTest() + ClaudeHooks.selfTest() + Agent.selfTest() + Leave.selfTest() + Corner.selfTest() + DockSpot.selfTest() + LipSpot.selfTest() + LipContrast.selfTest() + ResumePlan.selfTest() + UsageText.selfTest() + DockShelfLayout.selfTest() + DockEvent.selfTest() + SpotifyConnect.selfTest() + NowPlayingSource.selfTest() + Sonos.selfTest() + RoomVolume.selfTest() + KnobTrack.selfTest() + LayoutCheck.selfTest() + IslandStage.selfTest() + DockCheck.selfTest() + AuroraView.selfTest() + HookScripts.selfTest() + LogFile.selfTest() + Guard.selfTest() + SetupGap.selfTest() + Payment.selfTest() + TodoBoard.selfTest()
             print(problems.isEmpty ? "Selbsttest: Insel-Abläufe, Risiko-Regeln, Hooks aller Coding-KIs, Losgehen und Dock-Musik in Ordnung" : problems.joined(separator: "\n"))
