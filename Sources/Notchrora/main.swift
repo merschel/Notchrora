@@ -25,6 +25,24 @@ final class IslandPanel: NSPanel {
     override var canBecomeKey: Bool { true }
     override var canBecomeMain: Bool { false }
 
+    /// Notchrora has no menu bar of its own, and without an Edit menu macOS does not know ⌘V and the others in text fields.
+    override func performKeyEquivalent(with event: NSEvent) -> Bool {
+        if let text = firstResponder as? NSTextView, text.isEditable, let action = Self.editing(event) { return NSApp.sendAction(action, to: text, from: self) }
+        return super.performKeyEquivalent(with: event)
+    }
+    static func editing(_ e: NSEvent) -> Selector? {
+        let flags = e.modifierFlags.intersection([.command, .shift, .option, .control])
+        switch (e.charactersIgnoringModifiers?.lowercased(), flags) {
+        case ("v", .command): return #selector(NSText.paste(_:))
+        case ("c", .command): return #selector(NSText.copy(_:))
+        case ("x", .command): return #selector(NSText.cut(_:))
+        case ("a", .command): return #selector(NSText.selectAll(_:))
+        case ("z", .command): return Selector(("undo:"))
+        case ("z", [.command, .shift]): return Selector(("redo:"))
+        default: return nil
+        }
+    }
+
     /// macOS zeichnet Glas in Fenstern, die nicht aktiv sind, absichtlich matt (keine Lichtkante, keine
     /// Lichtbrechung). Die Insel ist nie das aktive Fenster – deshalb meldet sie sich hier als aktiv.
     /// Das ist eine interne AppKit-Abfrage: Fällt sie in einem späteren macOS weg, wird das Glas wieder matt.
