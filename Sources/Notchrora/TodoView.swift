@@ -305,6 +305,7 @@ private struct TodayTodos: View {
                 Image(systemName: "plus").font(.system(size: 11, weight: .semibold)).foregroundStyle(Theme.accent)
                 TodoField(hint: L("New to-do for today …"), text: $line, font: Theme.font(TypeScale.body)) { model.addTodo(line); line = "" }
                     .onExitCommand { line = ""; model.releaseKeyboard?() }
+                    .modifier(Spot(name: "line"))
             }
             .padding(.horizontal, 10).frame(height: 30).background(RoundedRectangle(cornerRadius: 9, style: .continuous).fill(Color.white.opacity(0.09)))
         }

@@ -5,7 +5,7 @@ import ServiceManagement
 
 // MARK: - Fenster
 
-final class IslandPanel: NSPanel {
+class IslandPanel: NSPanel {
     init() {
         super.init(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         isOpaque = false

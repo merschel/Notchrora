@@ -98,56 +98,81 @@ import SwiftUI
         defer { Aurora.live = live }
         let (m, _) = Demo.build(mode: "todo", notch: false)
         let size = CGSize(width: 1200, height: 600)
-        let w = IslandPanel()
+        /// Never takes the keyboard: the test must not catch what somebody is typing on this Mac.
+        final class Window: IslandPanel { override var canBecomeKey: Bool { false } }
+        let w = Window()
         w.setFrame(CGRect(origin: CGPoint(x: -4000, y: -4000), size: size), display: false)
         let host = HostView(rootView: IslandView(model: m))       // like the app: takes the first click, too
         host.model = m; host.sizingOptions = []
         w.contentView = host; w.ignoresMouseEvents = false; w.alphaValue = 0; w.orderFrontRegardless()
         func wait(_ s: TimeInterval) { RunLoop.main.run(until: Date().addingTimeInterval(s)) }
+        /// Waits for the result, not for the clock: GitHub's Macs draw without a screen and take much longer.
+        func until(_ most: TimeInterval = 8, _ ok: () -> Bool) -> Bool {
+            let end = Date().addingTimeInterval(most)
+            while !ok(), Date() < end { wait(0.05) }
+            return ok()
+        }
         func send(_ type: NSEvent.EventType, _ p: CGPoint) {
             // Frames are counted from the top, windows from the bottom.
             if let e = NSEvent.mouseEvent(with: type, location: CGPoint(x: p.x, y: size.height - p.y), modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
                                           windowNumber: w.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1) { w.sendEvent(e) }
             wait(0.03)
         }
-        func middle(_ id: UUID) -> CGPoint? { m.todoFrames[id].map { CGPoint(x: $0.midX, y: $0.midY) } }
-        host.layoutSubtreeIfNeeded(); wait(0.5)
-        let old = m.todos[2], other = m.todos[6]                       // „Rückruf Werkstatt“ from yesterday, „Einkaufen“ for tomorrow
-        guard let a = middle(old.id), let b = middle(other.id) else { return out + ["To-dos im Fenster: Lage nicht bekannt (\(m.todoFrames.count))"] }
-        send(.leftMouseDown, a); send(.leftMouseUp, a); wait(0.5)
-        if m.todoDraft?.id != old.id { out.append("To-dos im Fenster: Klick öffnet das Formular nicht") }
-        m.cancelTodo(); wait(0.5)
-        send(.leftMouseDown, a)
-        for i in 1...8 { let t = CGFloat(i) / 8; send(.leftMouseDragged, CGPoint(x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t)) }
-        if !m.pinned { out.append("To-dos im Fenster: Insel darf beim Ziehen zugehen") }
-        send(.leftMouseUp, b); wait(0.3)
-        if m.todos[2].day != other.day { out.append("To-dos im Fenster: Ziehen verschiebt nicht (\(m.todos[2].day) statt \(other.day))") }
-        if m.pinned { out.append("To-dos im Fenster: Insel bleibt nach dem Ziehen offen") }
-        // The buttons of the form, with a model that knows no folder at all.
-        var spots: [String: CGRect] = [:], picked: [Bool] = []
+        /// Clicks until it has worked; the first click may meet a view that is just fading out.
+        func click(_ at: () -> CGPoint?, _ done: () -> Bool) -> Bool {
+            for _ in 0..<5 {
+                if let p = at() { send(.leftMouseDown, p); send(.leftMouseUp, p) }
+                if until(1.5, done) { return true }
+            }
+            return false
+        }
+        func type(_ text: String) -> Bool {
+            guard let field = w.firstResponder as? NSTextView else { return false }
+            field.insertText(text, replacementRange: NSRange(location: NSNotFound, length: 0)); wait(0.1)
+            field.insertNewline(nil)
+            return true
+        }
+        func middle(_ r: CGRect?) -> CGPoint? { r.map { CGPoint(x: $0.midX, y: $0.midY) } }
+        /// Without fading, so that the next view is there at once.
+        func form(_ t: Todo?) { w.makeFirstResponder(nil); m.todoDraft = t; wait(0.1) }
+
+        var spots: [String: CGRect] = [:]
         Spot.probe = { spots[$0] = $1 }
+        defer { Spot.probe = nil; w.orderOut(nil); w.contentView = nil }
+        host.layoutSubtreeIfNeeded()
+        let old = m.todos[2], other = m.todos[6]                       // „Rückruf Werkstatt“ from yesterday, „Einkaufen“ for tomorrow
+        guard until(8, { m.todoFrames[old.id] != nil && m.todoFrames[other.id] != nil }) else { return out + ["To-dos im Fenster: Lage nicht bekannt (\(m.todoFrames.count))"] }
+        if !click({ middle(m.todoFrames[old.id]) }, { m.todoDraft?.id == old.id }) { out.append("To-dos im Fenster: Klick öffnet das Formular nicht") }
+        form(nil)
+        if let a = middle(m.todoFrames[old.id]), let b = middle(m.todoFrames[other.id]) {
+            send(.leftMouseDown, a)
+            for i in 1...8 { let t = CGFloat(i) / 8; send(.leftMouseDragged, CGPoint(x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t)) }
+            if !until(8, { m.pinned }) { out.append("To-dos im Fenster: Insel darf beim Ziehen zugehen") }
+            send(.leftMouseUp, b)
+            if !until(8, { m.todos[2].day == other.day }) { out.append("To-dos im Fenster: Ziehen verschiebt nicht (\(m.todos[2].day) statt \(other.day))") }
+            if !until(8, { !m.pinned }) { out.append("To-dos im Fenster: Insel bleibt nach dem Ziehen offen") }
+        }
+
+        // The buttons of the form, with a model that knows no folder at all.
+        var picked: [Bool] = []
         m.sessions = []; m.todoPicker = { picked.append($0) }
-        m.todoDraft = Todo(title: "x", day: m.todoToday); wait(0.6)
-        for name in ["files", "folder", "link"] {
-            guard let r = spots[name] else { out.append("To-dos im Fenster: Knopf „\(name)“ fehlt"); continue }
-            let p = CGPoint(x: r.midX, y: r.midY)
-            send(.leftMouseDown, p); send(.leftMouseUp, p); wait(0.3)
+        form(Todo(title: "x", day: m.todoToday))
+        for (name, folder) in [("files", false), ("folder", true)] {
+            picked = []
+            if !click({ middle(spots[name]) }, { picked.contains(folder) }) { out.append("To-dos im Fenster: Knopf „\(name)“ wählt nichts (\(spots[name] as Any))") }
         }
-        if picked != [false, true] { out.append("To-dos im Fenster: Dateien und Ordner lassen sich nicht wählen (\(picked))") }
-        if let text = w.firstResponder as? NSTextView {
-            text.insertText("https://a.de/browse/AB-1", replacementRange: NSRange(location: NSNotFound, length: 0)); wait(0.1); text.insertNewline(nil); wait(0.2)
+        let link = "https://a.de/browse/AB-1"
+        if !click({ middle(spots["link"]) }, { w.firstResponder is NSTextView }) || !type(link) || !until(8, { m.todoDraft?.links == [link] }) {
+            out.append("To-dos im Fenster: Link lässt sich nicht eintragen")
         }
-        if m.todoDraft?.links != ["https://a.de/browse/AB-1"] { out.append("To-dos im Fenster: Link lässt sich nicht eintragen") }
-        Spot.probe = nil; m.todoPicker = nil; m.cancelTodo(); wait(0.5)
+        m.todoPicker = nil
+
         // Typing in the line for today: a click into it, text, Return.
-        let n = m.todos.count, field = CGPoint(x: (size.width - TodoView.width) / 2 + Raster.side + 158 + 120, y: m.topInset + Raster.edge + TodoView.height - Raster.cardPad - 15)
-        send(.leftMouseDown, field); send(.leftMouseUp, field); wait(0.2)
-        if let text = w.firstResponder as? NSTextView {
-            text.insertText("Getippt", replacementRange: NSRange(location: NSNotFound, length: 0)); wait(0.1)
-            text.insertNewline(nil); wait(0.3)
-            if m.todos.count != n + 1 || m.todos.last?.title != "Getippt" { out.append("To-dos im Fenster: Getipptes kommt nicht in die Liste") }
-        } else { out.append("To-dos im Fenster: Klick ins Feld beginnt keine Eingabe") }
-        w.orderOut(nil); w.contentView = nil
+        form(nil)
+        let n = m.todos.count
+        if !click({ middle(spots["line"]) }, { w.firstResponder is NSTextView }) {
+            out.append("To-dos im Fenster: Klick ins Feld beginnt keine Eingabe (Feld \(spots["line"] as Any), Antwort \(w.firstResponder.map { String(describing: Swift.type(of: $0)) } ?? "–"))")
+        } else if !type("Getippt") || !until(8, { m.todos.count == n + 1 && m.todos.last?.title == "Getippt" }) { out.append("To-dos im Fenster: Getipptes kommt nicht in die Liste") }
         return out
     }
 
