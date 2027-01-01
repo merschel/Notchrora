@@ -417,6 +417,23 @@ final class SpotifyConnect {
     }
 }
 
+/// A file only this user can read, replaced in one step: there is never half a file.
+enum PrivateFile {
+    static func write(_ data: Data, to url: URL) -> Bool {
+        let dir = url.deletingLastPathComponent()
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        chmod(dir.path, 0o700)
+        let tmp = dir.appendingPathComponent(".\(url.lastPathComponent).\(UUID().uuidString).tmp")
+        let fd = open(tmp.path, O_WRONLY | O_CREAT | O_EXCL, 0o600)
+        guard fd >= 0 else { return false }
+        let bytes = [UInt8](data)
+        let ok = bytes.withUnsafeBytes { Darwin.write(fd, $0.baseAddress, $0.count) } == bytes.count && fsync(fd) == 0
+        close(fd)
+        guard ok, rename(tmp.path, url.path) == 0 else { unlink(tmp.path); return false }
+        return true
+    }
+}
+
 /// Das Spotify-Token liegt als Datei (Rechte 0600, Ordner 0700) in Application Support statt im Schlüsselbund.
 /// Grund: Notchrora ist selbst signiert und hat keine Team-ID. Der Schlüsselbund bindet den Eintrag dann an die Prüfsumme
 /// (cdhash) des Builds – jeder Neubau fragt neu, und das Überschreiben beim Token-Wechsel verlangt das Passwort,
@@ -441,18 +458,7 @@ enum TokenFile {
     /// Atomar: in eine neue Datei mit 0600 schreiben, dann umbenennen. Ordner 0700.
     @discardableResult
     static func write(_ key: String, _ value: String) -> Bool {
-        let fm = FileManager.default
-        try? fm.createDirectory(at: dir, withIntermediateDirectories: true)
-        chmod(dir.path, 0o700)
-        let tmp = dir.appendingPathComponent(".\(key).\(UUID().uuidString).tmp")
-        let fd = open(tmp.path, O_WRONLY | O_CREAT | O_EXCL, 0o600)
-        guard fd >= 0 else { return false }
-        let bytes = Array(value.utf8)
-        let ok = bytes.withUnsafeBytes { Darwin.write(fd, $0.baseAddress, $0.count) } == bytes.count && fsync(fd) == 0
-        close(fd)
-        guard ok, rename(tmp.path, url(key).path) == 0 else { unlink(tmp.path); return false }
-        chmod(url(key).path, 0o600)
-        return true
+        PrivateFile.write(Data(value.utf8), to: url(key))
     }
 
     static func delete(_ key: String) { unlink(url(key).path) }

@@ -140,6 +140,7 @@ private struct GeneralPane: View {
                     .font(.caption).foregroundStyle(.secondary)
             }
             Section(L("What the island shows")) {
+                part(L("“To-dos” tab"), "tab.todo")
                 part(L("“Focus, clipboard, events” tab"), "tab.work")
                 part(L("“Shelf” tab"), "tab.stow")
                 part(L("Overview: music"), "home.music")

@@ -422,5 +422,25 @@
 			<string>%lld платежа</string>
 		</dict>
 	</dict>
+	<key>%lld to-dos have to be finished today</key>
+	<dict>
+		<key>NSStringLocalizedFormatKey</key>
+		<string>%#@n@</string>
+		<key>n</key>
+		<dict>
+			<key>NSStringFormatSpecTypeKey</key>
+			<string>NSStringPluralRuleType</string>
+			<key>NSStringFormatValueTypeKey</key>
+			<string>lld</string>
+			<key>one</key>
+			<string>Сегодня нужно закончить %lld задачу</string>
+			<key>few</key>
+			<string>Сегодня нужно закончить %lld задачи</string>
+			<key>many</key>
+			<string>Сегодня нужно закончить %lld задач</string>
+			<key>other</key>
+			<string>Сегодня нужно закончить %lld задачи</string>
+		</dict>
+	</dict>
 </dict>
 </plist>

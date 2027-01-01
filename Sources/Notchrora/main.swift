@@ -76,8 +76,9 @@ final class HostView: NSHostingView<IslandView> {
             // Über welcher Session schwebt die Datei? Die Ziele melden ihre Lage in Koordinaten mit Ursprung oben links.
             var p = convert(sender.draggingLocation, from: nil)
             if !isFlipped { p.y = bounds.height - p.y }
-            let hit = model.mode == .drop ? model.dropFrames.first { $0.value.insetBy(dx: -3, dy: -3).contains(p) }?.key : nil
-            if model.dropTarget != hit { model.dropTarget = hit }
+            let hit = model.mode == .drop ? model.dropFrames.first { $0.value.insetBy(dx: -3, dy: -3).contains(p) }?.key
+                : model.mode == .expanded && model.tab == .todo ? model.todoFrames.first { $0.value.contains(p) }?.key.uuidString : nil
+            model.dropOver(hit)
         }
         return .copy
     }
@@ -86,15 +87,17 @@ final class HostView: NSHostingView<IslandView> {
     override func performDragOperation(_ sender: NSDraggingInfo) -> Bool {
         let urls = files(sender)
         guard !urls.isEmpty, let model else { return false }
-        let target = model.dropTarget.flatMap { id in model.dropSessions.first { $0.id == id } }   // nur, was auch angezeigt wird
+        let key = model.dropTarget
+        let target = key.flatMap { id in model.dropSessions.first { $0.id == id } }   // nur, was auch angezeigt wird
         model.dropTarget = nil
+        if target == nil, model.dropOnTodo(urls, key: key) { return true }
         if let s = target { ToClaude.give(model, files: urls, to: s) } else { model.acceptDrop(urls) }
         return true
     }
 }
 
 final class IslandController {
-    static let size = CGSize(width: 920, height: 1400)    // Höhe wird auf den Bildschirm begrenzt; zu knapp schiebt macOS den Inhalt nach oben
+    static let size = CGSize(width: TodoView.width + 40, height: 1400)    // Höhe wird auf den Bildschirm begrenzt; zu knapp schiebt macOS den Inhalt nach oben
     private(set) var model: IslandModel
     let panel = IslandPanel()
     private let flare = FlareWindow()
@@ -132,6 +135,7 @@ final class IslandController {
         panel.contentView = stage
         }
         model.releaseKeyboard = { [weak self] in self?.releaseKeyboard() }
+        model.takeKeyboard = { [weak self] in self?.panel.makeKey() }
         Aurora.live = true
         RingSight.shared.watch(panel)
         let real = model
@@ -275,6 +279,11 @@ final class IslandController {
         }
         // Offen bleiben, solange getippt wird oder die Ablage auf eine Entscheidung wartet. Nur Tastaturfenster sein reicht
         // nicht (z. B. nach dem Markieren des Befehls): Gezählt wird ein Eingabefeld, in dem gerade geschrieben wird.
+        let field = panel.isKeyWindow ? panel.firstResponder as? NSTextView : nil
+        // A to-do was entered and the line is empty again: whoever leaves now is done.
+        if let field, field.isEditable, model.todoAdded, !inside {
+            if field.string.isEmpty { releaseKeyboard() }
+        }
         let typing = panel.isKeyWindow && ((panel.firstResponder as? NSTextView)?.isEditable ?? false)
         let hold = visible && (typing || model.pinned)
 
@@ -397,7 +406,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             AuroraView.compare(dir); GlowLayerView.compare(dir); FlareLayerView.film(dir); exit(0)
         }
         if args.contains("--selftest") {
-            let problems = Lang.selfTest() + TestDefaults.selfTest() + IslandFlow.selfTest() + BubbleReach.selfTest() + Risk.selfTest() + ClaudeHooks.selfTest() + Agent.selfTest() + Leave.selfTest() + Corner.selfTest() + DockSpot.selfTest() + LipSpot.selfTest() + LipContrast.selfTest() + ResumePlan.selfTest() + UsageText.selfTest() + DockShelfLayout.selfTest() + DockEvent.selfTest() + SpotifyConnect.selfTest() + NowPlayingSource.selfTest() + Sonos.selfTest() + RoomVolume.selfTest() + KnobTrack.selfTest() + LayoutCheck.selfTest() + IslandStage.selfTest() + DockCheck.selfTest() + AuroraView.selfTest() + HookScripts.selfTest() + LogFile.selfTest() + Guard.selfTest() + SetupGap.selfTest() + Payment.selfTest()
+            // AURORA_TEST=todo: only what belongs to the to-dos, in a few seconds.
+            let problems = ProcessInfo.processInfo.environment["AURORA_TEST"] == "todo" ? TodoBoard.selfTest() + LayoutCheck.todoTest() : Lang.selfTest() + TestDefaults.selfTest() + IslandFlow.selfTest() + BubbleReach.selfTest() + Risk.selfTest() + ClaudeHooks.selfTest() + Agent.selfTest() + Leave.selfTest() + Corner.selfTest() + DockSpot.selfTest() + LipSpot.selfTest() + LipContrast.selfTest() + ResumePlan.selfTest() + UsageText.selfTest() + DockShelfLayout.selfTest() + DockEvent.selfTest() + SpotifyConnect.selfTest() + NowPlayingSource.selfTest() + Sonos.selfTest() + RoomVolume.selfTest() + KnobTrack.selfTest() + LayoutCheck.selfTest() + IslandStage.selfTest() + DockCheck.selfTest() + AuroraView.selfTest() + HookScripts.selfTest() + LogFile.selfTest() + Guard.selfTest() + SetupGap.selfTest() + Payment.selfTest() + TodoBoard.selfTest()
             print(problems.isEmpty ? "Selbsttest: Insel-Abläufe, Risiko-Regeln, Hooks aller Coding-KIs, Losgehen und Dock-Musik in Ordnung" : problems.joined(separator: "\n"))
             exit(problems.isEmpty ? 0 : 1)
         }
@@ -1107,6 +1117,14 @@ enum Demo {
             m.sessions.insert(e, at: 1)
             m.dropTarget = "a"
             m.mode = .drop
+        case "todo-hint":
+            m.peekNotice = Notice(kind: .info, appName: L("Deadline"), title: Todo.samples(now)[3].title, body: L("has to be finished today"), card: IslandModel.todoCard)
+            m.mode = .peek
+        case "todo", "todo-edit", "todo-day", "todo-later", "todo-empty":
+            m.mode = .expanded; m.tab = .todo; tall = true; m.todos = Todo.samples(now)
+            if mode == "todo-edit" { m.todoDraft = m.todos[3] }
+            if mode == "todo-later" { m.todoShowLater = true }
+            if mode == "todo-empty" { m.todos = [] }
         case "work": m.mode = .expanded; m.tab = .work; tall = true
         case "stow": m.mode = .expanded; m.tab = .stow; tall = true; m.shelf = []
         case "to-claude", "to-claude-multi":

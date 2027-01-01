@@ -40,6 +40,7 @@ enum ToClaude {
     static func prompt(_ task: String, files: [URL]) -> String {
         let t = task.trimmingCharacters(in: .whitespacesAndNewlines)
         let list = files.map { "- \($0.path)" }.joined(separator: "\n")
+        if files.isEmpty { return t }
         return (t.isEmpty ? "" : t + "\n\n") + (files.count == 1 ? L("File:\n") : L("Files:\n")) + list
     }
 
@@ -53,15 +54,17 @@ enum ToClaude {
         return c.url
     }
 
-    static func start(_ model: IslandModel, task: String, folder: String?, files: [URL]) {
-        guard files.allSatisfy({ Guard.isPlain($0.path) }), Guard.isPlain(folder ?? "") else { refuse(model); return }
-        guard let url = link(task: task, folder: folder, files: files) else { return }
+    @discardableResult
+    static func start(_ model: IslandModel, task: String, folder: String?, files: [URL]) -> Bool {
+        guard files.allSatisfy({ Guard.isPlain($0.path) }), Guard.isPlain(folder ?? "") else { refuse(model); return false }
+        guard let url = link(task: task, folder: folder, files: files) else { return false }
         if let f = folder { remember(f) }
         log("An Claude: \(files.count) Datei(en)\(folder == nil ? "" : ", mit Ordner")")
         let opened = NSWorkspace.shared.open(url)
         withAnimation(Motion.size(IslandModel.spring)) { model.claudeFiles = []; model.mode = .compact }
         model.releaseKeyboard?()     // Auftrag ist raus: Tastatur zurück, sonst hält das Tastaturfenster die Insel
         if opened { model.land(L("sent to Claude"), folder.map { ($0 as NSString).lastPathComponent } ?? L("new conversation"), at: .peek) }
+        return opened
     }
 
     /// Ein Dateiname mit Zeilenumbruch oder Steuerzeichen könnte als Befehl oder Auftrag gelesen werden.
