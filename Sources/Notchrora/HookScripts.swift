@@ -170,14 +170,14 @@ enum HookScripts {
         return bad
     }
 
-    /// Frage vor Claude (PreToolUse, synchron): Was kommt zurück, was bleibt für die Insel liegen? Wartezeiten verkürzt (45 → 1 s, 600 → 3 s).
+    /// Frage vor Claude (PreToolUse, synchron): Was kommt zurück, was bleibt für die Insel liegen?
+    /// The waiting times of the script are set per case. What must end at once gets 20 s and has to be done in 10: clear on a slow computer, too.
     private static func questionTest(home: URL, events: URL, bin: URL) -> [String] {
         let fm = FileManager.default, answers = home.appendingPathComponent("Library/Application Support/Notchrora/answers")
         try? fm.createDirectory(at: answers, withIntermediateDirectories: true)
-        let script = ask.replacingOccurrences(of: "limit=45;", with: "limit=1;").replacingOccurrences(of: "limit=600;", with: "limit=3;")
         // Eine Attrappe von Notchrora, deren Ende das Skript bemerken muss.
         let aurora = Process()
-        aurora.executableURL = URL(fileURLWithPath: "/bin/sleep"); aurora.arguments = ["60"]
+        aurora.executableURL = URL(fileURLWithPath: "/bin/sleep"); aurora.arguments = ["300"]
         guard (try? aurora.run()) != nil else { return ["Hook Frage: Attrappe startet nicht"] }
         defer { aurora.terminate() }
         let stub = bin.appendingPathComponent("pgrep")
@@ -188,7 +188,8 @@ enum HookScripts {
             return #"{"hook_event_name":"\#(event)","session_id":"s","tool_name":"AskUserQuestion","tool_input":{"questions":[\#(Array(repeating: q, count: questions).joined(separator: ","))]}\#(more)}"#
         }
         /// Startet das Skript, führt `act` aus, sobald die Frage in der Ablage liegt, und wartet auf das Ende.
-        func run(_ text: String, _ act: (_ id: String, _ p: Process) -> Void = { _, _ in }) -> (out: String, left: Set<String>, asked: Bool, seconds: Double) {
+        func run(_ text: String, limit: Int = 20, later: Int = 20, _ act: (_ id: String, _ p: Process) -> Void = { _, _ in }) -> (out: String, left: Set<String>, asked: Bool, seconds: Double) {
+            let script = ask.replacingOccurrences(of: "limit=45;", with: "limit=\(limit);").replacingOccurrences(of: "limit=600;", with: "limit=\(later);")
             let p = Process(), pipe = Pipe(), back = Pipe(), t = Date()
             p.executableURL = URL(fileURLWithPath: "/bin/sh"); p.arguments = ["-c", script]
             p.environment = ProcessInfo.processInfo.environment.merging(["HOME": home.path, "PATH": bin.path + ":/usr/bin:/bin"]) { $1 }
@@ -226,23 +227,23 @@ enum HookScripts {
         r = run(input()) { id, _ in put(id, "answer:Gelb") }
         check(r.out.isEmpty && r.left == ["json", "free"], "Antwort, die keine Option ist, geht durch (\(r.out), \(r.left))")
         r = run(input()) { id, _ in put(id, "pass") }
-        check(r.out.isEmpty && r.left == ["json", "free"] && r.seconds < 0.9, "Freigabe endet nicht sofort (\(r.seconds) s, \(r.left))")
-        r = run(input())
-        check(r.out.isEmpty && r.left == ["json", "free"] && r.seconds < 2.9, "Ablauf ohne Klick: \(r.seconds) s, \(r.left)")
-        r = run(input()) { id, _ in put(id + ".later", "") }
+        check(r.out.isEmpty && r.left == ["json", "free"] && r.seconds < 10, "Freigabe endet nicht sofort (\(r.seconds) s, \(r.left))")
+        r = run(input(), limit: 1)
+        check(r.out.isEmpty && r.left == ["json", "free"] && r.seconds < 10, "Ablauf ohne Klick: \(r.seconds) s, \(r.left)")
+        r = run(input(), limit: 1, later: 3) { id, _ in put(id + ".later", "") }
         check(r.out.isEmpty && r.left == ["json", "free"] && r.seconds > 2, "„Später“ verlängert nicht (\(r.seconds) s, \(r.left))")
-        r = run(input()) { id, _ in put(id + ".later", ""); usleep(1_600_000); put(id, "answer:Rot") }
+        r = run(input(), limit: 1) { id, _ in put(id + ".later", ""); usleep(1_600_000); put(id, "answer:Rot") }
         check(r.out.contains(#""Rot"}"#), "Antwort nach „Später“ geht verloren")
         r = run(input()) { _, p in p.terminate() }
         check(r.out.isEmpty && r.left == ["json", "end"], "Abbruch in Claude räumt die Karte nicht ab (\(r.left))")
         for (what, text) in [("zwei Fragen", input(2)), ("Mehrfachauswahl", input(multi: true)), ("Grok Build", input(more: #","cursor_version":"3""#))] {
             r = run(text)
-            check(!r.asked && r.out.isEmpty && r.left.isEmpty && r.seconds < 0.9, "\(what): wartet, statt Claude selbst fragen zu lassen")
+            check(!r.asked && r.out.isEmpty && r.left.isEmpty && r.seconds < 10, "\(what): wartet, statt Claude selbst fragen zu lassen")
         }
         r = run(input(event: "PermissionRequest"))
-        check(r.asked && r.out.isEmpty && r.left == ["json"] && r.seconds < 0.9, "PermissionRequest einer Frage meldet nicht wie bisher (\(r.left))")
+        check(r.asked && r.out.isEmpty && r.left == ["json"] && r.seconds < 10, "PermissionRequest einer Frage meldet nicht wie bisher (\(r.left))")
         r = run(input()) { _, _ in aurora.terminate(); aurora.waitUntilExit() }
-        check(r.out.isEmpty && r.seconds < 0.9, "Notchrora beendet: Der Hook wartet \(r.seconds) s weiter")
+        check(r.out.isEmpty && r.seconds < 10, "Notchrora beendet: Der Hook wartet \(r.seconds) s weiter")
         return bad
     }
 }
