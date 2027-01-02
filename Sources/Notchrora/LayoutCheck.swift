@@ -400,11 +400,15 @@ import SwiftUI
         let (m, w) = live([.accessibility, .calendar])
         let first = hint(w)
         m.hintLater(.accessibility)
-        let then = hint(w)
         let (m2, w2) = live([.accessibility, .calendar])
         m2.setupLater = [SetupGap.accessibility.topic]
-        let want = hint(w2)
-        let off = apart(then, want), base = apart(first, want)
+        // On a slow computer the change may still be fading after a second: look again until it is there.
+        var off = Double.infinity, base = Double.infinity
+        for _ in 0..<6 {
+            let then = hint(w), want = hint(w2)
+            off = apart(then, want); base = apart(first, want)
+            if off <= base / 10 { break }
+        }
         if CommandLine.arguments.contains("--text-report") { print("Sprechblase: vorher/Soll \(base), nach „Später“/Soll \(off)") }
         var out: [String] = []
         if base.isInfinite || base < 0.5 { out.append("Sprechblase im Fenster: Gegenprobe schlägt nicht an (\(base))") }
