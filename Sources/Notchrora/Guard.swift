@@ -28,6 +28,15 @@ enum Guard {
         return ["https", "claude"].contains(url.scheme?.lowercased() ?? "")
     }
 
+    /// A link typed into a to-do. Web pages only, also without „https://“ in front; names without a dot (intranet) need the full address.
+    static func todoLink(_ raw: String) -> URL? {
+        let s = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !s.isEmpty, s.count < 4000, isPlain(s), !s.contains(" "), let url = URL(string: s.contains("://") ? s : "https://" + s),
+              ["http", "https"].contains(url.scheme?.lowercased() ?? ""), url.user == nil, url.password == nil, let host = url.host, !host.isEmpty,
+              s.contains("://") || host.contains(".") else { return nil }
+        return url
+    }
+
     // MARK: Pfade in fremde Eingabefelder
 
     /// Pfad, wie er in ein Terminal oder in Claude eingefügt wird. Zeilenumbrüche und Steuerzeichen im Dateinamen

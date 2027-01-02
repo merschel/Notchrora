@@ -20,6 +20,7 @@ Notchrora sitzt oben in der Mitte des Bildschirms, am Notch des MacBooks oder al
 - **Unten am Bildschirm:** der nächste Termin in der linken und die Claude-Nutzung in der rechten Ecke, auf Wunsch neben dem Dock. Dazu eine Ablage für Dateien.
 - **Zahlungen:** legt Claude eine geprüfte Rechnung bereit, zeigt die Insel den GiroCode zum Scannen mit der Banking-App. Notchrora zahlt nichts und schickt nichts weg.
 - **Arbeitsplatz:** Fokus-Timer, Verlauf der Zwischenablage, Mitschnitt von Calls (nur Ton) mit Transkript auf dem Gerät.
+- **To-dos:** deine Woche in Spalten, heute mit allen Angaben: Beschreibung, Links (ein Jira-Link zeigt die Ticketnummer), Dateien und Ordner, Deadline. Zieh ein To-do auf einen anderen Tag, übernimm, was von gestern übrig ist, oder gib es als neue Session an Claude. Am Tag einer Deadline meldet sich die Insel einmal. Die Liste liegt nur auf deinem Mac.
 - **Kleinigkeiten:** Wetter, Besprechungsmodus.
 
 <p align="center"><img src="docs/bilder/freigabe.webp" width="840" alt="Claude bittet um eine Freigabe: Das Nordlicht leuchtet golden, darunter stehen der Befehl npm test und die Knöpfe Ablehnen und Erlauben"></p>
@@ -89,11 +90,12 @@ Notchrora hat keinen eigenen Server, kein Konto und keine Nutzungsstatistik. Die
 | Sonos | dein WLAN | Suche nach Lautsprechern, Steuerbefehle |
 | Transkript | Apple | lädt einmalig das Sprachmodell, die Aufnahme bleibt auf dem Mac |
 | Claude-Nutzung | Anthropic, über das installierte Claude Code | Abfrage deiner Nutzungsstände, läuft von selbst, sobald Claude Code da ist |
-| Datei oder Auftrag an Claude | Claude-App | was du selbst übergibst |
+| Datei, Auftrag oder To-do an Claude | Claude-App | was du selbst übergibst |
 
 Das liegt auf deinem Mac:
 
 - `~/.claude/settings.json`: Beim Verbinden mit Claude kommen Hook-Einträge dazu. Vorher entsteht einmalig die Sicherung `settings.json.vor-notchrora`, fremde Einträge bleiben stehen.
+- `~/Library/Application Support/Notchrora/todos.json`: deine To-dos, nur für deinen Benutzer lesbar.
 - Ebenso, nur wenn du sie verbindest: `~/.codex/hooks.json`, `~/.copilot/hooks/notchrora.json`, `~/.cursor/hooks.json` und `~/.gemini/config/hooks.json`.
 - `~/Library/Application Support/Notchrora/`: Hook-Skripte, kurzlebige Ereignisse, Filterregeln und die Spotify-Anmeldung (nur für dein Benutzerkonto lesbar). Prompts, Dateiinhalte und Ausgaben von Werkzeugen lassen die Hooks weg. Bei einer Freigabe steht dort kurz, was du erlauben sollst, also der Befehl oder die Angaben des Werkzeugs, bei einer Frage von Claude ihr Wortlaut und die Antworten zur Auswahl. Notchrora löscht diese Dateien, sobald es sie gelesen hat.
 - `~/Claude/Notchrora/Zahlungen/`: offene Zahlungen als JSON-Dateien, nur wenn du sie dort ablegst oder ablegen lässt. „Erledigt“ verschiebt sie in den Papierkorb.

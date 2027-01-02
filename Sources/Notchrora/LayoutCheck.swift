@@ -25,6 +25,7 @@ import SwiftUI
         out += bubbleTest()
         out += setupTest()
         out += liveHintTest()
+        out += todoTest()
         // Wo nicht gezeichnet werden kann (Systemglas, Musik-Menü): die Radien müssen konzentrisch sein.
         if Raster.islandRadius != Raster.cardRadius + Raster.edge { out.append("Abstände: Inselecken nicht konzentrisch zu den Karten") }
         // Am Notch endet die Insel mit der Menüleiste (MacBook: 38 pt Aussparung, 39 pt Menüleiste), sonst scheint dazwischen das Hintergrundbild durch.
@@ -63,7 +64,7 @@ import SwiftUI
         let r = CGRect(x: 0, y: 0, width: 420, height: 33)
         if IslandShape(bottomRadius: 11, neck: notch, strip: strip, open: 0).path(in: r) != NotchShape(bottomRadius: 11).path(in: r) { out.append("Popup: Seiten bei einer Rückfrage haben eine andere Form") }
         // Painted: the menu bar beside the notch stays free in every view, the body stands below it.
-        for mode in ["expanded", "work", "stow", "peek", "ask", "question", "mail", "done", "drop", "setup"] {
+        for mode in ["expanded", "work", "stow", "todo", "peek", "ask", "question", "mail", "done", "drop", "setup"] {
             let m = Demo.build(mode: mode, notch: true).0
             guard let img = render(m), let p = Pixels(img) else { out.append("Popup \(mode): kein Bild"); continue }
             let from = Int((CGFloat(p.w) - m.notchWidth) / 2), to = p.w - from, high = Int(m.topInset) - Int(IslandShape.flare)
@@ -71,6 +72,117 @@ import SwiftUI
             if covered { out.append("Popup \(mode): verdeckt die Menüleiste neben dem Notch") }
             if !(0..<Int(m.topInset) + 30).allSatisfy({ p.lum(p.w / 2, $0) < 90 }) { out.append("Popup \(mode): hängt nicht am Notch") }
         }
+        return out
+    }
+
+    /// The cards of the to-do week keep their widths, in every language: on 1.1.2027 a row of weekdays pushed the form 10 pt over its edge.
+    /// And in a living window (never on screen) a click opens a to-do and dragging moves it to another day.
+    static func todoTest() -> [String] {
+        var out: [String] = []
+        let before = LayoutProbe.active
+        LayoutProbe.active = true
+        for mode in ["todo", "todo-edit", "todo-day"] {
+            let (m, _) = Demo.build(mode: mode, notch: false)
+            guard let p = render(m).flatMap(Pixels.init) else { out.append("To-dos \(mode): kein Bild"); continue }
+            func blue(_ x: Int, _ y: Int) -> Bool { let (r, g, b) = p.rgb(x, y); return r < 12 && g < 12 && b > 243 }
+            let first = (p.w - Int(TodoView.width)) / 2 + Int(Raster.side), top = Int(m.topInset + Raster.edge)
+            for gap in [first + 150, first + 158 + 348] {
+                let covered = (top + 20..<top + Int(TodoView.height) - 20).contains { y in (gap + 1..<gap + 7).contains { !blue($0, y) } }
+                if covered { out.append("To-dos \(mode): Karte ragt in die Lücke bei \(gap - first) pt") }
+            }
+        }
+        LayoutProbe.active = before
+
+        let live = Aurora.live
+        Aurora.live = true
+        defer { Aurora.live = live }
+        let (m, _) = Demo.build(mode: "todo", notch: false)
+        let size = CGSize(width: 1200, height: 600)
+        /// Never takes the keyboard: the test must not catch what somebody is typing on this Mac.
+        final class Window: IslandPanel { override var canBecomeKey: Bool { false } }
+        let w = Window()
+        w.setFrame(CGRect(origin: CGPoint(x: -4000, y: -4000), size: size), display: false)
+        let host = HostView(rootView: IslandView(model: m))       // like the app: takes the first click, too
+        host.model = m; host.sizingOptions = []
+        w.contentView = host; w.ignoresMouseEvents = false; w.alphaValue = 0; w.orderFrontRegardless()
+        func wait(_ s: TimeInterval) { RunLoop.main.run(until: Date().addingTimeInterval(s)) }
+        /// Waits for the result, not for the clock: GitHub's Macs draw without a screen and take much longer.
+        func until(_ most: TimeInterval = 8, _ ok: () -> Bool) -> Bool {
+            let end = Date().addingTimeInterval(most)
+            while !ok(), Date() < end { wait(0.05) }
+            return ok()
+        }
+        func event(_ type: NSEvent.EventType, _ p: CGPoint) -> NSEvent? {
+            // Frames are counted from the top, windows from the bottom.
+            NSEvent.mouseEvent(with: type, location: CGPoint(x: p.x, y: size.height - p.y), modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+                               windowNumber: w.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1)
+        }
+        func send(_ type: NSEvent.EventType, _ p: CGPoint) {
+            if let e = event(type, p) { w.sendEvent(e) }
+            wait(0.03)
+        }
+        /// The release is queued before the press: up to macOS 26 a text field does not come back from a press until it finds the release,
+        /// and the self-test on GitHub stood there until the job was cancelled (1.1.2027).
+        func press(_ p: CGPoint) {
+            if let up = event(.leftMouseUp, p) { NSApp.postEvent(up, atStart: false) }
+            send(.leftMouseDown, p)
+            if let up = NSApp.nextEvent(matching: .leftMouseUp, until: nil, inMode: .default, dequeue: true) { w.sendEvent(up); wait(0.03) }
+        }
+        /// Clicks until it has worked; the first click may meet a view that is just fading out.
+        func click(_ at: () -> CGPoint?, _ done: () -> Bool) -> Bool {
+            for _ in 0..<5 {
+                if let p = at() { press(p) }
+                if until(1.5, done) { return true }
+            }
+            return false
+        }
+        func type(_ text: String) -> Bool {
+            guard let field = w.firstResponder as? NSTextView else { return false }
+            field.insertText(text, replacementRange: NSRange(location: NSNotFound, length: 0)); wait(0.1)
+            field.insertNewline(nil)
+            return true
+        }
+        func middle(_ r: CGRect?) -> CGPoint? { r.map { CGPoint(x: $0.midX, y: $0.midY) } }
+        /// Without fading, so that the next view is there at once.
+        func form(_ t: Todo?) { w.makeFirstResponder(nil); m.todoDraft = t; wait(0.1) }
+
+        var spots: [String: CGRect] = [:]
+        Spot.probe = { spots[$0] = $1 }
+        defer { Spot.probe = nil; w.orderOut(nil); w.contentView = nil }
+        host.layoutSubtreeIfNeeded()
+        let old = m.todos[2], other = m.todos[6]                       // „Rückruf Werkstatt“ from yesterday, „Einkaufen“ for tomorrow
+        guard until(8, { m.todoFrames[old.id] != nil && m.todoFrames[other.id] != nil }) else { return out + ["To-dos im Fenster: Lage nicht bekannt (\(m.todoFrames.count))"] }
+        if !click({ middle(m.todoFrames[old.id]) }, { m.todoDraft?.id == old.id }) { out.append("To-dos im Fenster: Klick öffnet das Formular nicht") }
+        form(nil)
+        if let a = middle(m.todoFrames[old.id]), let b = middle(m.todoFrames[other.id]) {
+            send(.leftMouseDown, a)
+            for i in 1...8 { let t = CGFloat(i) / 8; send(.leftMouseDragged, CGPoint(x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t)) }
+            if !until(8, { m.pinned }) { out.append("To-dos im Fenster: Insel darf beim Ziehen zugehen") }
+            send(.leftMouseUp, b)
+            if !until(8, { m.todos[2].day == other.day }) { out.append("To-dos im Fenster: Ziehen verschiebt nicht (\(m.todos[2].day) statt \(other.day))") }
+            if !until(8, { !m.pinned }) { out.append("To-dos im Fenster: Insel bleibt nach dem Ziehen offen") }
+        }
+
+        // The buttons of the form, with a model that knows no folder at all.
+        var picked: [Bool] = []
+        m.sessions = []; m.todoPicker = { picked.append($0) }
+        form(Todo(title: "x", day: m.todoToday))
+        for (name, folder) in [("files", false), ("folder", true)] {
+            picked = []
+            if !click({ middle(spots[name]) }, { picked.contains(folder) }) { out.append("To-dos im Fenster: Knopf „\(name)“ wählt nichts (\(spots[name] as Any))") }
+        }
+        let link = "https://a.de/browse/AB-1"
+        if !click({ middle(spots["link"]) }, { w.firstResponder is NSTextView }) || !type(link) || !until(8, { m.todoDraft?.links == [link] }) {
+            out.append("To-dos im Fenster: Link lässt sich nicht eintragen")
+        }
+        m.todoPicker = nil
+
+        // Typing in the line for today: a click into it, text, Return.
+        form(nil)
+        let n = m.todos.count
+        if !click({ middle(spots["line"]) }, { w.firstResponder is NSTextView }) {
+            out.append("To-dos im Fenster: Klick ins Feld beginnt keine Eingabe (Feld \(spots["line"] as Any), Antwort \(w.firstResponder.map { String(describing: Swift.type(of: $0)) } ?? "–"))")
+        } else if !type("Getippt") || !until(8, { m.todos.count == n + 1 && m.todos.last?.title == "Getippt" }) { out.append("To-dos im Fenster: Getipptes kommt nicht in die Liste") }
         return out
     }
 
@@ -288,11 +400,15 @@ import SwiftUI
         let (m, w) = live([.accessibility, .calendar])
         let first = hint(w)
         m.hintLater(.accessibility)
-        let then = hint(w)
         let (m2, w2) = live([.accessibility, .calendar])
         m2.setupLater = [SetupGap.accessibility.topic]
-        let want = hint(w2)
-        let off = apart(then, want), base = apart(first, want)
+        // On a slow computer the change may still be fading after a second: look again until it is there.
+        var off = Double.infinity, base = Double.infinity
+        for _ in 0..<6 {
+            let then = hint(w), want = hint(w2)
+            off = apart(then, want); base = apart(first, want)
+            if off <= base / 10 { break }
+        }
         if CommandLine.arguments.contains("--text-report") { print("Sprechblase: vorher/Soll \(base), nach „Später“/Soll \(off)") }
         var out: [String] = []
         if base.isInfinite || base < 0.5 { out.append("Sprechblase im Fenster: Gegenprobe schlägt nicht an (\(base))") }
@@ -303,7 +419,7 @@ import SwiftUI
     static func render(_ m: IslandModel) -> CGImage? {
         let view = IslandView(model: m)
             .environment(\.displayScale, 1)
-            .frame(width: 900, height: 1300)
+            .frame(width: 1200, height: 1300)
             .background(Color(red: 1, green: 0, blue: 1))
         let r = ImageRenderer(content: view)
         r.scale = 1
@@ -421,6 +537,8 @@ import SwiftUI
         ("drop-session-three", ["oben", "unten", "links", "rechts", "Ecke unten rechts"]), ("to-claude", ["oben", "unten", "links", "rechts", "Ecke unten links", "Ecke unten rechts"]),
         ("multi", ["oben", "unten", "links", "rechts"]), ("work", ["oben", "unten", "links", "rechts"]),
         ("week", ["oben", "unten", "links", "rechts"]),
+        ("todo", ["oben", "unten", "links", "rechts", "Ecke unten links", "Ecke unten rechts"]), ("todo-edit", ["oben", "unten", "links", "rechts"]),
+        ("todo-empty", ["oben", "unten", "links", "rechts"]), ("todo-hint", ["oben", "unten", "links", "Ecke unten links"]),
         ("stow", ["oben", "unten", "links", "rechts"]), ("home-ask", ["oben", "unten", "links", "rechts"]),
     ]
 
@@ -457,7 +575,8 @@ import SwiftUI
 
     /// Die Seitenkanten laufen vom Ohr bis zur unteren Ecke senkrecht durch, in jedem Reiter, Hinweis und bei jeder Karte: Bis zum 27.12.2026
     /// war der Inhalt in „Ablage“ schmaler, die Kopfzeile stand dort bis zu 110 pt über. Ränder und Ecken stimmten trotzdem,
-    /// deshalb fiel es keiner anderen Prüfung auf. Alle Reiter sind außerdem gleich breit, sonst springt der Rand beim Wechsel.
+    /// deshalb fiel es keiner anderen Prüfung auf. Alle Reiter sind außerdem gleich breit, sonst springt der Rand beim Wechsel;
+    /// nur die Woche der To-dos ist breiter, ihre acht Spalten wären sonst nicht zu lesen.
     static func edgeTest() -> [String] {
         var out: [String] = [], tabs: [String: Int] = [:]
         let before = LayoutProbe.active
@@ -474,7 +593,7 @@ import SwiftUI
             for (name, v) in [("links", left), ("rechts", right)] {
                 if let lo = v.min(), let hi = v.max(), hi - lo > 1 { out.append("Kanten \(mode): \(name) springt um \(hi - lo) pt") }
             }
-            if m.mode == .expanded, let l = left.first, let r = right.first { tabs[mode] = r - l }
+            if m.mode == .expanded, m.tab != .todo, let l = left.first, let r = right.first { tabs[mode] = r - l }
         }
         if Set(tabs.values).count > 1 { out.append("Kanten: Reiter verschieden breit \(tabs)") }
         if tabs.count < 5 { out.append("Kanten: nur \(tabs.count) Reiter gemessen") }

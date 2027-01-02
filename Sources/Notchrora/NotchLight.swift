@@ -227,9 +227,11 @@ struct NotchWings: Equatable {
 
     /// Air at the outer end and next to the notch.
     static let outer: CGFloat = 12, inner: CGFloat = 10
+    /// Room for light and wings. The window itself is wider, for the week of to-dos.
+    static let window: CGFloat = 920
     /// The widest a wing may become: up to half of the menu bar on its side, as far as the light still fits into the window.
     @MainActor static func most(_ m: IslandModel) -> CGFloat {
-        max(190, min(m.notchRoom / 2, (IslandController.size.width - m.notchWidth) / 2 - NotchLight.beside).rounded(.down))
+        max(190, min(m.notchRoom / 2, (Self.window - m.notchWidth) / 2 - NotchLight.beside).rounded(.down))
     }
 
     @MainActor static func of(_ m: IslandModel) -> NotchWings? {
@@ -1721,7 +1723,7 @@ extension NotchLight {
         let real = wings("Wie soll die Anzahl der laufenden Sessions links am Notch aussehen? (Beispiel: 3 Sessions laufen)")
         check(real.width >= real.needs && real.matter.hasSuffix("aussehen?"), "lange Frage wird gekürzt: \(real)")
         let short = wings("Weiter?"); check(NotchWings.of(long)?.lead == "" && short.width <= NotchWings.calm, "kurze Frage läuft über den Notch")
-        check(huge.width == NotchWings.most(long) && huge.width <= long.notchRoom / 2 && long.notchWidth + 2 * (huge.width + beside) <= IslandController.size.width, "Seiten nehmen zu viel Platz: \(huge.width)")
+        check(huge.width == NotchWings.most(long) && huge.width <= long.notchRoom / 2 && long.notchWidth + 2 * (huge.width + beside) <= NotchWings.window, "Seiten nehmen zu viel Platz: \(huge.width)")
 
         // The layers in a window that never reaches the screen.
         let size = CGSize(width: 185 + 2 * beside, height: 33 + below), v = GlowLayerView(frame: CGRect(origin: .zero, size: size)), p = PlanLineView(frame: v.frame), holder = NSView(frame: v.frame)

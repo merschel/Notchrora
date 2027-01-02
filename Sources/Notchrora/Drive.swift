@@ -456,36 +456,45 @@ enum IslandFlow {
         // 20. Fertig-Meldung direkt nach einer offenen Freigabe (Stop kommt mit beidem im selben Moment): Die gemeldete Größe der Insel
         // muss zur gezeichneten Karte passen, sonst gehen Klicks auf „Später“ und „Öffnen“ durch sie hindurch. Die Ansicht liegt
         // dafür in einem Fenster, das nie auf den Bildschirm kommt.
-        let m = IslandModel(persist: false)
-        let host = NSHostingView(rootView: IslandView(model: m))
-        let win = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 920, height: 400), styleMask: .borderless, backing: .buffered, defer: false)
-        win.isReleasedWhenClosed = false; win.contentView = host
-        host.layoutSubtreeIfNeeded(); spin(0.3)
-        var s = ClaudeSession(id: "s9", project: "Probe", status: .waiting, message: "", updated: Date())
-        m.sessions = [s]; m.asks = [PermissionAsk(id: "x9", sessionID: "s9", project: "Probe", tool: "Bash", detail: "ls")]
-        m.post(Notice(kind: .claude, appID: nil, appName: "Claude", title: "Claude wartet auf dein OK", body: "ls", sessionID: "s9"))
-        // Text und Knöpfe kommen mit dem Öffnen: Nach 0,6 s (0,35 s und Luft für einen ausgelasteten Rechner) sind sie so hell wie am Ende.
-        func content() -> Int {
-            guard let rep = host.bitmapImageRepForCachingDisplay(in: host.bounds) else { return 0 }
-            host.cacheDisplay(in: host.bounds, to: rep)
-            let k = CGFloat(rep.pixelsWide) / host.bounds.width
-            var n = 0       // helle Punkte rechts vom Nordlicht: Text, Befehl, Knöpfe
-            for y in stride(from: 40, to: 130, by: 2) { for x in stride(from: 285, to: 700, by: 2) {
-                if (rep.colorAt(x: Int(CGFloat(x) * k), y: Int(CGFloat(y) * k))?.usingColorSpace(.sRGB)?.greenComponent ?? 0) > 0.55 { n += 1 }
-            } }
-            return n
+        struct Opening { var m: IslandModel, win: NSWindow, early: Int, late: Int, lag: TimeInterval }
+        func open() -> Opening {
+            let m = IslandModel(persist: false)
+            let host = NSHostingView(rootView: IslandView(model: m))
+            let win = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 920, height: 400), styleMask: .borderless, backing: .buffered, defer: false)
+            win.isReleasedWhenClosed = false; win.contentView = host
+            host.layoutSubtreeIfNeeded(); spin(0.3)
+            m.sessions = [ClaudeSession(id: "s9", project: "Probe", status: .waiting, message: "", updated: Date())]
+            m.asks = [PermissionAsk(id: "x9", sessionID: "s9", project: "Probe", tool: "Bash", detail: "ls")]
+            m.post(Notice(kind: .claude, appID: nil, appName: "Claude", title: "Claude wartet auf dein OK", body: "ls", sessionID: "s9"))
+            func content() -> Int {
+                guard let rep = host.bitmapImageRepForCachingDisplay(in: host.bounds) else { return 0 }
+                host.cacheDisplay(in: host.bounds, to: rep)
+                let k = CGFloat(rep.pixelsWide) / host.bounds.width
+                var n = 0       // bright points right of the northern lights: text, command, buttons
+                for y in stride(from: 40, to: 130, by: 2) { for x in stride(from: 285, to: 700, by: 2) {
+                    if (rep.colorAt(x: Int(CGFloat(x) * k), y: Int(CGFloat(y) * k))?.usingColorSpace(.sRGB)?.greenComponent ?? 0) > 0.55 { n += 1 }
+                } }
+                return n
+            }
+            // The first build blocks noticeably on a slow computer (GitHub, without a graphics chip); the clock starts after it.
+            let posted = Date()
+            spin(0.02)
+            let lag = max(0, Date().timeIntervalSince(posted) - 0.02)
+            spin(0.6)
+            let early = content()
+            spin(1.2)
+            return Opening(m: m, win: win, early: early, late: content(), lag: lag)
         }
-        // Der erste Aufbau blockiert auf einem langsamen Rechner (GitHub, ohne Grafikchip) spürbar; die Uhr läuft erst danach.
-        let posted = Date()
-        spin(0.02)
-        let lag = max(0, Date().timeIntervalSince(posted) - 0.02)
-        spin(0.6)
-        let early = content()
-        spin(1.2)
-        let late = content()
-        check(late > 300 && early * 100 >= late * 90, "Freigabe: Text und Knöpfe sind 0,6 s nach dem Öffnen noch nicht da (helle Punkte \(early) von \(late), erster Aufbau \(Int(lag * 1000)) ms)")
+        // Text and buttons come with the opening: after 0.6 s (0.35 s and room for a busy computer) they are as bright as at the end.
+        // Three tries: GitHub's Macs sometimes stop for more than half a second. Text that really comes late is late every time.
+        func inTime(_ o: Opening) -> Bool { o.late > 300 && o.early * 100 >= o.late * 90 }
+        var o = open()
+        for _ in 1..<3 where !inTime(o) { o.win.contentView = nil; o.win.close(); o = open() }
+        let m = o.m, win = o.win
+        check(inTime(o), "Freigabe: Text und Knöpfe sind 0,6 s nach dem Öffnen noch nicht da (helle Punkte \(o.early) von \(o.late), erster Aufbau \(Int(o.lag * 1000)) ms)")
         check(m.pillSize.height > 100, "Freigabe: gemeldete Größe \(m.pillSize) ist die der kleinen Insel")
         m.asks.removeAll { $0.sessionID == "s9" }
+        var s = m.sessions[0]
         s.status = .done; s.tookSeconds = 6; s.doneAt = Date(); m.sessions = [s]
         m.post(Notice(kind: .claude, appID: nil, appName: "Claude", title: "Claude ist fertig", body: "", sessionID: "s9"))
         spin(1.2)

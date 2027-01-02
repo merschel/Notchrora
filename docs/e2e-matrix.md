@@ -116,6 +116,7 @@ Wenn ein Knopf eine Funktion des Modells aufruft, ruft der Treiber genau diese F
 | Schmale Fassung (180 Punkt), wenn 300 nicht neben das Dock passen | `DockSpot.selfTest` (schmal rechts/links); P `dock-usage-narrow`, `dock-event-narrow` |
 | Musik-Lippe rechts mittig (9 × 80), öffnet nur auf der Lippe, hält offen über dem Menü, Bildschirm mit Dock sonst Hauptbildschirm, Fortschritt; Menü 180 hoch, ohne Musik 140 | `LipSpot.selfTest`; P `dock-music-lippe-zu`, `-leer`, `-auf`, `-auf-leer` |
 | Lautstärke des Raums in der Lippe: Ziel (Sonos, Gruppe, Spotify-Gerät, Mac), Griff folgt sofort, Zwischenwerte zusammengefasst, Quelle bestätigt oder nimmt zurück, Griff an beiden Enden bündig | `RoomVolume.selfTest`, `KnobTrack.selfTest`; P `dock-music-lippe-auf` mit `AURORA_VOLUME=0`, `100`, `x`; Treiber `tap volume-plus`/`volume-minus` (stellt die echte Lautstärke, in keinem Szenario). Von Hand: ziehen, Maus dabei aus dem Menü, Gruppe |
+| To-dos: Spalten, eintragen, bearbeiten, verschieben (Klick und Ziehen), löschen und zurückholen, Dateien darauf, Übergabe an Claude, Hinweis am Tag der Deadline | `TodoBoard.selfTest`, `LayoutCheck.todoTest` (klickt, zieht und tippt in einem Fenster außerhalb des Bildschirms); P `todo`, `todo-edit`, `todo-later`, `todo-empty`, `todo-hint`. Kein Szenario, es würde die echte Liste ändern. Von Hand: Datei aus dem Finder auf ein To-do, Dateiauswahl, „An Claude geben“ |
 | Ablage am Dock: Datei ablegen, ✕, ✦ | – braucht echtes Ziehen; Lage: `DockShelfLayout.selfTest` |
 
 ## Andere Fenster

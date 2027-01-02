@@ -603,11 +603,12 @@ struct IslandView: View {
         case .peek:
             // Gerade: Ungerade Breiten stehen mittig auf halben Punkten, bei 1x rutschen Linse und Symbole dann um einen halben Pixel.
             return (peekWidth / 2).rounded(.up) * 2
-        case .drop: return model.dropSessions.isEmpty ? 380 : 600
+        case .drop: return model.dropSessions.isEmpty ? (model.shows("tab.todo") ? 470 : 380) : 600
         case .expanded:
             // Eine Breite für alle Reiter: So bleiben die Symbole der Kopfzeile beim Wechsel an ihrem Platz,
             // nur die Höhe und der Inhalt darunter ändern sich.
-            return 760
+            // Only the week of to-dos needs more: eight columns would be too narrow to read.
+            return model.tab == .todo ? TodoView.width : 760
         }
     }
 
@@ -618,7 +619,7 @@ struct IslandView: View {
             if model.peekAsk != nil { return 560 }
             // Kurze Bestätigungen bleiben eine schmale Pille; alles andere wird eine Karte.
             if let n = model.peekNotice, n.bigCard { return 540 }
-            if let n = model.peekNotice, let c = n.card { return max(c == "mail" ? 430 : 344, compactWidth) }
+            if let n = model.peekNotice, let c = n.card { return max(DeviceCard.symbol(c) != nil ? 430 : 344, compactWidth) }
             if let n = model.peekNotice, n.brief {
                 let font = NSFont(name: "Geist-Medium", size: 13) ?? NSFont.systemFont(ofSize: 12, weight: .semibold)
                 let w = ((n.title + "  " + n.body) as NSString).size(withAttributes: [.font: font]).width
@@ -683,6 +684,7 @@ struct IslandView: View {
                 Group {
                     switch model.tab {
                     case .home: HomeView(model: model)
+                    case .todo: TodoView(model: model)
                     case .work: WorkView(model: model)
                     case .stow: StowView(model: model)
                     }
@@ -850,6 +852,7 @@ struct TopRow: View {
             let from = n.appName.components(separatedBy: " · ").first ?? ""
             return Status(text: n.kind == .system ? n.appName : n.title, short: from.isEmpty ? n.title : from, color: n.needsYou ? Theme.gold : Theme.accent, pulsing: true)
         }
+        if model.mode == .peek, model.peekNotice?.card == IslandModel.todoCard { return Status(text: L("Deadline"), color: Theme.accent, pulsing: true) }
         if model.mode == .drop { return Status(text: L("Shelf"), color: Theme.accent, pulsing: true) }
         // Im Besprechungsmodus nennt die Pille keine Projekt- oder Terminnamen.
         let hide = model.discreet
@@ -1000,6 +1003,7 @@ struct TopRow: View {
     private var tabs: some View {
         HStack(spacing: 4) {
             tab(.home, "house.fill", L("Overview"))
+            if model.shows("tab.todo") { tab(.todo, "checklist", L("To-dos")) }
             if model.shows("tab.work") { tab(.work, "timer", L("Focus, clipboard, events")) }
             if model.shows("tab.stow") { tab(.stow, "tray.and.arrow.down.fill", L("Shelf")) }
         }
@@ -1394,14 +1398,14 @@ struct DeviceCard: View {
     var subtitle: String
     /// Ecke der Insel um die Karte: konzentrisch zur Linse.
     static let islandRadius: CGFloat = LensIcon.large / 2 + Raster.edge
-    static func symbol(_ card: String?) -> String? { ["mail": "envelope"][card ?? ""] }
+    static func symbol(_ card: String?) -> String? { ["mail": "envelope", IslandModel.todoCard: "flag.fill"][card ?? ""] }
 
     var body: some View {
         HStack(spacing: FinishedText.symbolGap) {
             LensIcon(symbol: Self.symbol(kind) ?? "bell", staged: true).frame(width: FinishedText.symbolWidth, alignment: .leading)
             VStack(alignment: .leading, spacing: 4) {
                 Text(title).font(Theme.font(TypeScale.title, .semibold)).foregroundStyle(Theme.text)
-                Text(subtitle).font(Theme.font(TypeScale.small)).foregroundStyle(kind == "mail" ? Theme.soft : Theme.accent)
+                Text(subtitle).font(Theme.font(TypeScale.small)).foregroundStyle(Theme.soft)
             }
             .lineLimit(1)
             // Nur der Text gleitet, die Linse steht wie das Nordlicht an ihrem Platz. Er kommt 30 ms nach ihr: Der wachsende Rand der
@@ -1658,15 +1662,39 @@ struct AskScene: View {
 }
 
 struct DropHint: View {
+    @ObservedObject var model: IslandModel
     var body: some View {
-        HStack(spacing: 8) {
-            Image(systemName: "tray.and.arrow.down.fill").font(.system(size: 14, weight: .medium)).foregroundStyle(Theme.accent)
-            Text(L("Drop here to park")).font(Theme.font(TypeScale.body, .medium)).foregroundStyle(Theme.text)
+        HStack(spacing: Raster.gap) {
+            let on = model.dropTarget == nil
+            HStack(spacing: 8) {
+                Image(systemName: "tray.and.arrow.down.fill").font(.system(size: 14, weight: .medium)).foregroundStyle(on ? Theme.accent : Theme.muted)
+                Text(L("Drop here to park")).font(Theme.font(TypeScale.body, .medium)).foregroundStyle(on ? Theme.text : Theme.soft).lineLimit(2)
+            }
+            .padding(.horizontal, 12).frame(maxWidth: .infinity).frame(height: 54)
+            .background(RoundedRectangle(cornerRadius: Raster.cardRadius, style: .continuous)
+                .strokeBorder(on ? Theme.accent.opacity(0.45) : Theme.line, style: StrokeStyle(lineWidth: 1.2, dash: [5, 4])))
+            if model.shows("tab.todo") { TodoDropTarget(model: model).frame(width: 104, height: 54) }
         }
-        .frame(maxWidth: .infinity).frame(height: 54)
-        .background(RoundedRectangle(cornerRadius: Raster.cardRadius, style: .continuous)
-            .strokeBorder(Theme.accent.opacity(0.45), style: StrokeStyle(lineWidth: 1.2, dash: [5, 4])))
         .padding(.horizontal, Raster.side).padding(.top, Raster.edge).padding(.bottom, Raster.edge)
+    }
+}
+
+/// While files are dragged: a new to-do with them. Resting here opens the week, to drop them on one that exists.
+struct TodoDropTarget: View {
+    @ObservedObject var model: IslandModel
+    var body: some View {
+        let on = model.dropTarget == IslandModel.todoDrop
+        HStack(spacing: 8) {
+            Image(systemName: "checklist").font(.system(size: 12, weight: .medium)).foregroundStyle(on ? Theme.accent : Theme.muted)
+            Text(L("To-do")).font(Theme.font(TypeScale.body, .medium)).foregroundStyle(on ? Theme.text : Theme.soft).lineLimit(1)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(RoundedRectangle(cornerRadius: Raster.cardRadius, style: .continuous)
+            .strokeBorder(on ? Theme.accent.opacity(0.6) : Theme.line, style: StrokeStyle(lineWidth: 1.2, dash: [5, 4])))
+        .background(GeometryReader { g in
+            Color.clear.onAppear { model.dropFrames[IslandModel.todoDrop] = g.frame(in: .global) }
+                .onChange(of: g.frame(in: .global)) { _, f in model.dropFrames[IslandModel.todoDrop] = f }
+        })
     }
 }
 
@@ -1677,10 +1705,14 @@ struct DropTargets: View {
     var body: some View {
         let list = model.dropSessions
         if list.isEmpty {
-            DropHint()
+            DropHint(model: model)
         } else {
             HStack(alignment: .top, spacing: 8) {
-                park.frame(width: 170)
+                VStack(spacing: Raster.gap) {
+                    park
+                    if model.shows("tab.todo") { TodoDropTarget(model: model).frame(height: 34) }
+                }
+                .frame(width: 170)
                 VStack(alignment: .leading, spacing: 8) {
                     Text(L("GIVE TO SESSION")).font(Theme.font(TypeScale.caption, .semibold)).tracking(0.7).foregroundStyle(Theme.faint)
                         .padding(.leading, 4).padding(.bottom, 1)
@@ -1702,7 +1734,7 @@ struct DropTargets: View {
             Text(L("on the shelf")).font(Theme.font(TypeScale.small)).foregroundStyle(Theme.faint)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .frame(minHeight: 120)
+        .frame(minHeight: model.shows("tab.todo") ? 78 : 120)
         .background(RoundedRectangle(cornerRadius: Raster.cardRadius, style: .continuous)
             .strokeBorder(on ? Theme.accent.opacity(0.6) : Theme.line, style: StrokeStyle(lineWidth: 1.2, dash: [5, 4])))
     }

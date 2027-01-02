@@ -8,7 +8,7 @@ enum SessionRoute {
     case terminal(String)       // die App, in der die Session läuft
     case none                   // nur die Claude-App, ohne bestimmte Unterhaltung
 }
-enum Tab: String, CaseIterable { case home, work, stow }
+enum Tab: String, CaseIterable { case home, todo, work, stow }
 
 struct Notice: Identifiable {
     enum Kind { case system, claude, calendar, info }
@@ -649,6 +649,7 @@ final class IslandModel: ObservableObject {
     var leaveNotNow: (() -> Void)?
     var showAway: ((Date) -> Void)?
     var releaseKeyboard: (() -> Void)?
+    var takeKeyboard: (() -> Void)?
 
     private var hovering = false { didSet { lastSeen = Date(); hoverSeen?() } }
     /// Der Zeiger kam auf die Insel oder ging (siehe `isHovering`).
@@ -708,6 +709,7 @@ final class IslandModel: ObservableObject {
         clock = Timer.scheduledTimer(withTimeInterval: 15, repeats: true) { [weak self] _ in
             self?.now = Date()
             self?.pruneShelf()
+            if self?.loaded == true { self?.todoTick() }
         }
         pruneShelf()
     }
@@ -716,8 +718,8 @@ final class IslandModel: ObservableObject {
 
     /// Offen halten, solange etwas auf eine Entscheidung wartet.
     /// Steht gerade ein Eingabefeld in der Insel? Nur dann darf ein Klick sie zum Tastaturfenster machen.
-    var wantsKeyboard: Bool { mode == .expanded && ((tab == .stow && !claudeFiles.isEmpty) || tab == .work) }
-    var pinned: Bool { !stowFiles.isEmpty || !claudeFiles.isEmpty || pinnedOpen }
+    var wantsKeyboard: Bool { mode == .expanded && ((tab == .stow && !claudeFiles.isEmpty) || tab == .work || tab == .todo) }
+    var pinned: Bool { !stowFiles.isEmpty || !claudeFiles.isEmpty || pinnedOpen || todoDragging }
 
     /// Per Tastenkürzel geöffnet – bleibt offen, bis Esc oder das Kürzel erneut gedrückt wird.
     @Published var pinnedOpen = false
@@ -735,6 +737,26 @@ final class IslandModel: ObservableObject {
             }
         }
     }
+
+    // MARK: To-dos
+
+    @Published var todos: [Todo] = [] { didSet { if loaded, todosWritable, todos != oldValue, !TodoFile.save(todos) { log("To-dos: nicht gespeichert") } } }
+    private var todosWritable = true
+    /// The to-do in the form, with all changes until they are saved.
+    @Published var todoDraft: Todo?
+    /// Deleted a moment ago, can still be brought back.
+    @Published var todoDeleted: Todo?
+    @Published var todoShowLater = false
+    /// A to-do is being dragged to another day: the island stays open, wherever the pointer goes.
+    var todoDragging = false
+    /// For the self-test: takes the place of the dialog; true for a folder.
+    var todoPicker: ((Bool) -> Void)?
+    /// Something was entered in the line for today. Empty again, the line no longer keeps the island open.
+    var todoAdded = false
+    /// Where the to-dos are on screen, for files dropped on them.
+    var todoFrames: [UUID: CGRect] = [:]
+    /// The day whose deadlines were already announced.
+    var todoHinted = UserDefaults.standard.string(forKey: "todoHinted") ?? "" { didSet { if loaded { UserDefaults.standard.set(todoHinted, forKey: "todoHinted") } } }
 
     // „Leeren" lässt sich ein paar Sekunden lang zurücknehmen.
     @Published var cleared: [Notice] = []
@@ -889,6 +911,9 @@ final class IslandModel: ObservableObject {
         if showWeek { showWeek = false }
         if showForecast { showForecast = false }
         if hintForced { hintForced = false }
+        saveTodo()
+        if todoShowLater { todoShowLater = false }
+        todoDragging = false; todoAdded = false
         // Per Kürzel offen gehalten: Wird sie anders geschlossen, darf sie nicht über `pinned` gleich wieder aufgehen.
         // Ausnahme: Die Insel ist nur gerade nicht zu sehen (Vollbild-Space) – dann bleibt sie festgehalten und geht beim Zurückkommen wieder auf.
         if pinnedOpen, islandVisible { pinnedOpen = false; releaseKeyboard?() }
@@ -955,13 +980,18 @@ final class IslandModel: ObservableObject {
     /// hinauf, klappt die Insel nach ein paar Sekunden von selbst wieder zu.
     func openWeekFromDock() {
         withAnimation(Motion.size(Self.spring)) { tab = .home; showWeek = calendarGap == nil; hintForced = !showWeek; showForecast = false; mode = .expanded }
+        closeUnlessHovered(after: dockWeekTimeout)
+    }
+
+    /// Opened while the pointer was somewhere else: nobody would close it again.
+    func closeUnlessHovered(after seconds: TimeInterval) {
         hoverWork?.cancel()
         let work = DispatchWorkItem { [weak self] in
             guard let self, !self.hovering, !self.pinned, self.mode == .expanded else { return }
             withAnimation(Motion.size(Self.spring)) { self.mode = .compact }
         }
         hoverWork = work
-        DispatchQueue.main.asyncAfter(deadline: .now() + dockWeekTimeout, execute: work)
+        DispatchQueue.main.asyncAfter(deadline: .now() + seconds, execute: work)
     }
 
     func setHover(_ inside: Bool) {
@@ -990,13 +1020,39 @@ final class IslandModel: ObservableObject {
         DispatchQueue.main.asyncAfter(deadline: .now() + (inside ? hoverDelay : Self.closeDelay), execute: work)
     }
 
+    /// The pointer with files rests on the target „To-do“: after a moment the week opens, so that they can go onto a single one.
+    private var todoSpring: Date?
+    private var dragOpened = false
+    static let springDelay: TimeInterval = 0.6
+
+    /// What the files hover over, by its key; nil is the shelf.
+    func dropOver(_ key: String?, at date: Date = Date()) {
+        if dropTarget != key { dropTarget = key }
+        guard mode == .drop, key == Self.todoDrop else { todoSpring = nil; return }
+        guard let since = todoSpring else { todoSpring = date; return }
+        guard date.timeIntervalSince(since) >= Self.springDelay else { return }
+        todoSpring = nil; dropTarget = nil; dragOpened = true
+        withAnimation(Motion.size(Self.spring)) { tab = .todo; mode = .expanded }
+    }
+    /// Files were let go over the to-dos. False if they belong somewhere else.
+    func dropOnTodo(_ urls: [URL], key: String?) -> Bool {
+        if key == Self.todoDrop {
+            withAnimation(Motion.size(Self.spring)) { tab = .todo; mode = .expanded }
+            newTodo(files: urls); dragOpened = true
+            return true
+        }
+        guard mode == .expanded, tab == .todo else { return false }
+        if let id = key.flatMap(UUID.init(uuidString:)) { attach(urls, to: id) } else if todoDraft != nil { attach(urls, to: nil) } else { newTodo(files: urls) }
+        return true
+    }
+
     func setDragging(_ dragging: Bool) {
         // Dropped into another folder, a file from the shelf has moved. The Finder needs a moment for it.
         if filesDragging, !dragging, !shelf.isEmpty {
             for wait in [0.3, 1.5] { DispatchQueue.main.asyncAfter(deadline: .now() + wait) { [weak self] in self?.pruneShelf() } }
         }
         if filesDragging != dragging { filesDragging = dragging }
-        if !dragging { dropFrames = [:] }
+        if !dragging { dropFrames = [:]; todoSpring = nil; if dragOpened { dragOpened = false; closeUnlessHovered(after: 1.5) } }
         if dragging, mode == .compact || mode == .peek {
             peekWork?.cancel()
             withAnimation(Motion.size(Self.spring)) { mode = .drop }
@@ -1051,6 +1107,7 @@ final class IslandModel: ObservableObject {
 
     func open(_ notice: Notice) {
         if let sid = notice.sessionID, let s = sessions.first(where: { $0.id == sid }) { openSession?(s) }
+        else if notice.card == Self.todoCard { showTodos() }
         else if let url = notice.url, Guard.canOpen(url) { log("Öffne \(url.scheme ?? "")://\(url.host ?? "")"); NSWorkspace.shared.open(url) }
         // Eine Termin-Erinnerung ohne Beitritts-Link wird nur weggeklickt – die Kalender-App bleibt zu.
         else if notice.kind == .calendar {}
@@ -1112,6 +1169,7 @@ final class IslandModel: ObservableObject {
         .appendingPathComponent("Library/Application Support/Notchrora/arbeitsplatz.json")
 
     private func load() {
+        if let t = TodoFile.load() { todos = t } else { todosWritable = false; log("To-dos: Datei nicht lesbar") }
         guard let data = try? Data(contentsOf: Self.file),
               let s = try? JSONDecoder().decode(Saved.self, from: data) else { return }
         note = s.note; focusMinutes = s.focusMinutes
